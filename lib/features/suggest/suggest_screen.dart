@@ -135,7 +135,7 @@ class _SuggestFormState extends State<SuggestForm> {
             labelText: 'رابط الفيديو',
             hintText: 'https://youtu.be/…',
             helperText: _linkStart == null
-                ? 'إذا كان في الرابط وقت بداية (t=) نستخدمه تلقائيًا'
+                ? 'من يوتيوب أو فيسبوك أو إنستغرام أو تيك توك أو ساوند كلاود أو سبوتيفاي. وقت البداية في الرابط (t=) نستخدمه تلقائيًا'
                 : 'وجدنا وقت البداية في الرابط: ${clock(_linkStart!)}',
             helperStyle: _linkStart == null
                 ? null

@@ -130,23 +130,18 @@ class _ClipScreenState extends State<ClipScreen> {
           label: Text(watchLabel(clip)),
         ),
         const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-            child: OutlinedButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => SuggestScreen(initialBabId: bab.id),
-              )),
-              child: const Text('اقترح مقطعًا'),
-            ),
+        ButtonRow(spacing: 10, children: [
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => SuggestScreen(initialBabId: bab.id),
+            )),
+            child: const Text('اقترح مقطعًا'),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: OutlinedButton(
-              onPressed: hasNext && !_loadingNext ? _next : null,
-              child: _loadingNext
-                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2))
-                  : const Text('المقطع التالي'),
-            ),
+          OutlinedButton(
+            onPressed: hasNext && !_loadingNext ? _next : null,
+            child: _loadingNext
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2))
+                : const Text('المقطع التالي'),
           ),
         ]),
         const SizedBox(height: 8),

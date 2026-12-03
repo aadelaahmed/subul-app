@@ -4,6 +4,7 @@ import '../../../app/app_scope.dart';
 import '../../../app/theme.dart';
 import '../../../common/format.dart';
 import '../../../common/messages.dart';
+import '../../../common/widgets.dart';
 import '../../../core/api_exception.dart';
 import 'clip_import.dart';
 
@@ -172,16 +173,13 @@ class _ImportScreenState extends State<ImportScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        Row(children: [
-          Expanded(
-            child: FilledButton(
-              onPressed: _checking ? null : _preview,
-              child: _checking
-                  ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
-                  : const Text('معاينة'),
-            ),
+        ButtonRow(flex: const [1, 0], children: [
+          FilledButton(
+            onPressed: _checking ? null : _preview,
+            child: _checking
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
+                : const Text('معاينة'),
           ),
-          const SizedBox(width: 8),
           TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
             onPressed: () => setState(() => _text.text = _example),
@@ -195,67 +193,67 @@ class _ImportScreenState extends State<ImportScreen> {
     final ready = sheet.readyCount, skipped = sheet.rows.length - ready;
     final added = _results.values.where((r) => r == '').length;
     final failed = _results.values.where((r) => r != null && r.isNotEmpty).length;
-    return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(
-            switch (_stage) {
-              _Stage.preview => '$ready جاهز للاستيراد${skipped > 0 ? ' · $skipped فيه مشكلة ولن يُستورد' : ''}',
-              _Stage.importing => 'جارٍ الاستيراد… $added من $ready',
-              _ => 'انتهى: أُضيف $added${failed > 0 ? ' · تعذّر $failed' : ''}${skipped > 0 ? ' · تُرك $skipped' : ''}',
-            },
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+    // The summary and the publish switch scroll with the rows; only the buttons stay at the bottom.
+    final header = Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(
+          switch (_stage) {
+            _Stage.preview => '$ready جاهز للاستيراد${skipped > 0 ? ' · $skipped فيه مشكلة ولن يُستورد' : ''}',
+            _Stage.importing => 'جارٍ الاستيراد… $added من $ready',
+            _ => 'انتهى: أُضيف $added${failed > 0 ? ' · تعذّر $failed' : ''}${skipped > 0 ? ' · تُرك $skipped' : ''}',
+          },
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+        if (_stage == _Stage.preview)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('انشر المقاطع مباشرة'),
+            subtitle: const Text('تظهر للمستخدمين في الأبواب المنشورة'),
+            value: _publish,
+            onChanged: (v) => setState(() => _publish = v),
           ),
-          if (_stage == _Stage.preview)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('انشر المقاطع مباشرة'),
-              subtitle: const Text('تظهر للمستخدمين في الأبواب المنشورة'),
-              value: _publish,
-              onChanged: (v) => setState(() => _publish = v),
-            ),
-        ]),
-      ),
+      ]),
+    );
+    return Column(children: [
       if (_stage == _Stage.importing) const LinearProgressIndicator(),
       Expanded(
         child: ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-          itemCount: sheet.rows.length,
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          itemCount: sheet.rows.length + 1,
           separatorBuilder: (context, index) => const SizedBox(height: 6),
-          itemBuilder: (context, i) => _RowCard(row: sheet.rows[i], result: _results[sheet.rows[i].line],
-              started: _stage != _Stage.preview),
+          itemBuilder: (context, i) => i == 0
+              ? header
+              : _RowCard(row: sheet.rows[i - 1], result: _results[sheet.rows[i - 1].line],
+                  started: _stage != _Stage.preview),
         ),
       ),
       SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: Row(children: [
-            if (_stage == _Stage.preview) ...[
-              Expanded(
-                child: FilledButton(
+          child: switch (_stage) {
+            _Stage.preview => ButtonRow(flex: const [1, 0], children: [
+                FilledButton(
                   onPressed: ready == 0 ? null : _import,
                   child: Text(ready == 0 ? 'لا صفوف جاهزة' : 'استورد $ready'),
                 ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                onPressed: () => _startOver(keepText: true),
-                child: const Text('عدّل الصفوف'),
-              ),
-            ],
-            if (_stage == _Stage.done) ...[
-              Expanded(child: FilledButton(onPressed: () => Navigator.pop(context, added), child: const Text('تم'))),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
-                onPressed: _startOver,
-                child: const Text('استيراد آخر'),
-              ),
-            ],
-          ]),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                  onPressed: () => _startOver(keepText: true),
+                  child: const Text('عدّل الصفوف'),
+                ),
+              ]),
+            _Stage.done => ButtonRow(flex: const [1, 0], children: [
+                FilledButton(onPressed: () => Navigator.pop(context, added), child: const Text('تم')),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                  onPressed: _startOver,
+                  child: const Text('استيراد آخر'),
+                ),
+              ]),
+            _ => const SizedBox.shrink(),
+          },
         ),
       ),
     ]);

@@ -112,6 +112,7 @@ class _BabFormDialogState extends State<BabFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true, // small phone + keyboard + large text: the fields scroll, the buttons stay
       title: Text(widget.initial == null ? 'باب جديد' : 'تعديل الباب'),
       content: Form(
         key: _form,

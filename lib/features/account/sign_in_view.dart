@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../app/theme.dart';
 import '../../common/messages.dart';
+import '../../common/widgets.dart';
 import '../../core/config.dart';
 
 /// Sign-in choices. Browsing never needs an account; signing in is only for suggesting.
@@ -97,16 +98,9 @@ class _SignInViewState extends State<SignInView> {
         const SizedBox(height: 8),
         TextField(controller: _devName, decoration: const InputDecoration(labelText: 'الاسم')),
         const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-            child: OutlinedButton(
-                onPressed: _busy ? null : () => _devSignIn(admin: false), child: const Text('دخول تجريبي')),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: OutlinedButton(
-                onPressed: _busy ? null : () => _devSignIn(admin: true), child: const Text('دخول كمشرف')),
-          ),
+        ButtonRow(spacing: 10, children: [
+          OutlinedButton(onPressed: _busy ? null : () => _devSignIn(admin: false), child: const Text('دخول تجريبي')),
+          OutlinedButton(onPressed: _busy ? null : () => _devSignIn(admin: true), child: const Text('دخول كمشرف')),
         ]),
       ],
     ]);

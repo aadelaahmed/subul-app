@@ -122,3 +122,38 @@ Widget? nearLimitCounter(BuildContext context,
   if (maxLength == null || currentLength < maxLength * 0.9) return null;
   return Text('$currentLength / $maxLength');
 }
+
+/// Buttons side by side, or stacked full width when side by side would squeeze them: on a narrow
+/// screen or with a large font setting. [flex] gives each button's share of the row (0 = its own
+/// width); by default they share it equally.
+class ButtonRow extends StatelessWidget {
+  const ButtonRow({super.key, required this.children, this.flex, this.minWidth = 260, this.spacing = 8});
+
+  final List<Widget> children;
+  final List<int>? flex;
+
+  /// The narrowest row (in unscaled logical pixels) that still keeps the buttons side by side.
+  final double minWidth;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return LayoutBuilder(builder: (context, constraints) {
+      if (constraints.maxWidth / scale < minWidth) {
+        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) SizedBox(height: spacing),
+            children[i],
+          ],
+        ]);
+      }
+      return Row(children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) SizedBox(width: spacing),
+          if ((flex?[i] ?? 1) == 0) children[i] else Expanded(flex: flex?[i] ?? 1, child: children[i]),
+        ],
+      ]);
+    });
+  }
+}

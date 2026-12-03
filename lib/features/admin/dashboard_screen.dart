@@ -109,24 +109,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final babs = _babs;
+    // Screen width in "unscaled" pixels: with a large font the labelled buttons no longer fit.
+    final roomy = MediaQuery.sizeOf(context).width / (MediaQuery.textScalerOf(context).scale(14) / 14);
     return Scaffold(
       appBar: AppBar(
         title: const Text('لوحة التحكم', style: TextStyle(fontWeight: FontWeight.w700)),
         actions: [
           IconButton(tooltip: 'استيراد مقاطع', icon: const Icon(Icons.upload_file), onPressed: _openImport),
-          if (MediaQuery.sizeOf(context).width >= 600)
+          if (roomy >= 600)
             TextButton.icon(onPressed: _openSources, icon: const Icon(Icons.podcasts), label: const Text('المصادر'))
           else
             IconButton(tooltip: 'المصادر', icon: const Icon(Icons.podcasts), onPressed: _openSources),
           IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: _load),
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 12),
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-              onPressed: _createBab,
-              icon: const Icon(Icons.add),
-              label: const Text('باب جديد'),
-            ),
+            child: roomy >= 340
+                ? FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                    onPressed: _createBab,
+                    icon: const Icon(Icons.add),
+                    label: const Text('باب جديد'),
+                  )
+                : IconButton.filled(tooltip: 'باب جديد', icon: const Icon(Icons.add), onPressed: _createBab),
           ),
         ],
       ),
@@ -135,16 +139,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           : babs == null
               ? const LoadingView()
               : LayoutBuilder(builder: (context, size) {
-                  final wide = size.maxWidth >= AdminDashboardScreen.wideFrom;
+                  // Side by side needs height too: with a keyboard up (a dialog open) or very large text on
+                  // a landscape screen, the one-list phone layout is used instead.
+                  final wide = size.maxWidth >= AdminDashboardScreen.wideFrom && size.maxHeight >= 420;
+                  final header = _Totals(
+                    babs: babs,
+                    pending: _pending,
+                    onReview: _openReview,
+                    // Inside the list, whose own padding already gives the sides.
+                    padding: wide ? const EdgeInsets.fromLTRB(16, 4, 16, 12) : const EdgeInsets.only(top: 4, bottom: 4),
+                  );
                   final list = _BabList(
                     babs: babs,
                     selectedId: wide ? _selectedId : null,
                     onTap: (b) => wide ? setState(() => _selectedId = b.id) : _openOnPhone(b),
+                    // On phones the totals scroll with the list: at large text they are tall enough to
+                    // leave the list no room.
+                    header: wide ? null : header,
                   );
-                  final header = _Totals(babs: babs, pending: _pending, onReview: _openReview);
-                  if (!wide) {
-                    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [header, Expanded(child: list)]);
-                  }
+                  if (!wide) return list;
                   final selected = babs.where((b) => b.id == _selectedId).firstOrNull;
                   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     header,
@@ -154,7 +167,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         const VerticalDivider(width: 1),
                         Expanded(
                           child: selected == null
-                              ? const EmptyView(message: 'اختر بابًا لترى مقاطعه.')
+                              // Scrolls when the pane is short (landscape, large text, a keyboard up for a dialog).
+                              ? const SingleChildScrollView(child: EmptyView(message: 'اختر بابًا لترى مقاطعه.'))
                               : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                                   Padding(
                                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
@@ -185,18 +199,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
 /// Three numbers the admin checks first.
 class _Totals extends StatelessWidget {
-  const _Totals({required this.babs, required this.pending, required this.onReview});
+  const _Totals({required this.babs, required this.pending, required this.onReview, required this.padding});
 
   final List<AdminBab> babs;
   final int? pending;
   final VoidCallback onReview;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
     final published = babs.where((b) => b.published).length;
     final clips = babs.fold<int>(0, (sum, b) => sum + b.clipCount);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: padding,
       child: Row(children: [
         Expanded(child: _Stat(value: '$published / ${babs.length}', label: 'أبواب منشورة')),
         const SizedBox(width: 10),
@@ -246,31 +261,47 @@ class _Stat extends StatelessWidget {
 }
 
 class _BabList extends StatelessWidget {
-  const _BabList({required this.babs, required this.selectedId, required this.onTap});
+  const _BabList({required this.babs, required this.selectedId, required this.onTap, this.header});
 
   final List<AdminBab> babs;
   final int? selectedId;
   final ValueChanged<AdminBab> onTap;
 
+  /// Shown above the abwab, scrolling with them.
+  final Widget? header;
+
   @override
   Widget build(BuildContext context) {
-    if (babs.isEmpty) return const EmptyView(message: 'لا توجد أبواب بعد. أضف أول باب.');
+    const empty = EmptyView(message: 'لا توجد أبواب بعد. أضف أول باب.');
+    if (babs.isEmpty) {
+      return header == null
+          ? empty
+          : ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [header!, empty]);
+    }
+    final first = header == null ? 0 : 1;
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-      itemCount: babs.length,
+      itemCount: babs.length + first,
       separatorBuilder: (context, index) => const SizedBox(height: 8),
-      itemBuilder: (context, i) {
-        final bab = babs[i];
+      itemBuilder: (context, index) {
+        if (index < first) return header!;
+        final bab = babs[index - first];
         return Card(
           color: bab.id == selectedId ? SubulColors.acceptedBg : null,
           child: ListTile(
             title: Text(bab.name,
                 style: const TextStyle(fontFamily: kDisplayFont, fontSize: 19, fontWeight: FontWeight.w700)),
-            subtitle: Text(clipsLabel(bab.clipCount), style: const TextStyle(fontSize: 12.5)),
-            trailing: Pill(
-              text: bab.published ? 'منشور' : 'مخفي',
-              background: bab.published ? SubulColors.acceptedBg : SubulColors.expiredBg,
-              foreground: bab.published ? SubulColors.acceptedFg : SubulColors.expiredFg,
+            // The status sits under the name: as a trailing pill it squeezed long names at large text.
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
+                Pill(
+                  text: bab.published ? 'منشور' : 'مخفي',
+                  background: bab.published ? SubulColors.acceptedBg : SubulColors.expiredBg,
+                  foreground: bab.published ? SubulColors.acceptedFg : SubulColors.expiredFg,
+                ),
+                Text(clipsLabel(bab.clipCount), style: const TextStyle(fontSize: 12.5)),
+              ]),
             ),
             onTap: () => onTap(bab),
           ),

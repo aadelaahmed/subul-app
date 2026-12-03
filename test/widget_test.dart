@@ -195,7 +195,7 @@ void main() {
 
     testWidgets('says when the link already has a start time', (tester) async {
       await open(tester);
-      expect(find.text('إذا كان في الرابط وقت بداية (t=) نستخدمه تلقائيًا'), findsOneWidget);
+      expect(find.text('من يوتيوب أو فيسبوك أو إنستغرام أو تيك توك أو ساوند كلاود أو سبوتيفاي. وقت البداية في الرابط (t=) نستخدمه تلقائيًا'), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextFormField, 'رابط الفيديو'), 'https://youtu.be/dQw4w9WgXcQ?t=2465');
       await tester.pump();
       expect(find.text('وجدنا وقت البداية في الرابط: 41:05'), findsOneWidget);

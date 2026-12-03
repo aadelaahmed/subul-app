@@ -69,23 +69,25 @@ class _ReviewScreenState extends State<ReviewScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('مراجعة الاقتراحات', style: TextStyle(fontWeight: FontWeight.w700))),
       body: Column(children: [
-        SizedBox(
-          height: 52,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            children: [
-              for (final e in statuses.entries)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8),
+        // Grows with the font size (a fixed height clipped the chips at large text).
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(children: [
+            for (final e in statuses.entries)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                // No wider than the screen: at the largest text a label wraps instead of running off it.
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 32),
                   child: ChoiceChip(
-                    label: Text(e.value),
+                    label: Text(e.value, maxLines: 2, softWrap: true),
                     selected: _status == e.key,
                     onSelected: (_) => _load(e.key),
                   ),
                 ),
-            ],
-          ),
+              ),
+          ]),
         ),
         Expanded(
           child: FutureBuilder<List<ReviewGroup>>(
@@ -160,10 +162,9 @@ class _GroupCard extends StatelessWidget {
           ],
           for (final s in group.items) ...[
             const Divider(height: 22),
-            Row(children: [
-              Expanded(
-                child: Text('${s.userName} · ${s.babName}', style: const TextStyle(fontSize: 12, color: SubulColors.muted)),
-              ),
+            // Who and where, then the times; the times move to their own line when the names are long.
+            Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, runSpacing: 2, children: [
+              Text('${s.userName} · ${s.babName}', style: const TextStyle(fontSize: 12, color: SubulColors.muted)),
               Text(
                 s.startSec == null ? 'من البداية' : '${clock(s.startSec!)} →${s.endSec == null ? '' : ' ${clock(s.endSec!)}'}',
                 textDirection: TextDirection.ltr,
@@ -178,22 +179,16 @@ class _GroupCard extends StatelessWidget {
             ],
             if (reviewable) ...[
               const SizedBox(height: 10),
-              Row(children: [
-                Expanded(
-                  flex: 2,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-                    onPressed: () => onAccept(s, group.existingClips),
-                    child: const Text('قبول'),
-                  ),
+              ButtonRow(flex: const [2, 1], minWidth: 200, children: [
+                FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                  onPressed: () => onAccept(s, group.existingClips),
+                  child: const Text('قبول'),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-                    onPressed: () => onReject(s),
-                    child: const Text('رفض'),
-                  ),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                  onPressed: () => onReject(s),
+                  child: const Text('رفض'),
                 ),
               ]),
             ],
@@ -235,30 +230,30 @@ class _AcceptDialogState extends State<_AcceptDialog> {
   Widget build(BuildContext context) {
     final asNew = _existingClipId == null;
     return AlertDialog(
+      scrollable: true, // small phone + keyboard + large text: the title and field scroll, the buttons stay
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Text('قبول الاقتراح'),
-      content: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (widget.existing.isNotEmpty) ...[
-            RadioGroup<int?>(
-              groupValue: _existingClipId,
-              onChanged: (v) => setState(() => _existingClipId = v),
-              child: Column(children: [
-                RadioListTile<int?>(value: null, title: const Text('مقطع جديد')),
-                for (final c in widget.existing)
-                  RadioListTile<int?>(value: c.clipId, title: Text('أضِفه إلى: ${c.title}')),
-              ]),
-            ),
-            const SizedBox(height: 8),
-          ],
-          if (asNew)
-            TextField(
-              controller: _title,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'عنوان المقطع'),
-              onChanged: (_) => setState(() {}),
-            ),
-        ]),
-      ),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (widget.existing.isNotEmpty) ...[
+          RadioGroup<int?>(
+            groupValue: _existingClipId,
+            onChanged: (v) => setState(() => _existingClipId = v),
+            child: Column(children: [
+              RadioListTile<int?>(value: null, title: const Text('مقطع جديد')),
+              for (final c in widget.existing)
+                RadioListTile<int?>(value: c.clipId, title: Text('أضِفه إلى: ${c.title}')),
+            ]),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (asNew)
+          TextField(
+            controller: _title,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'عنوان المقطع'),
+            onChanged: (_) => setState(() {}),
+          ),
+      ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
         FilledButton(
@@ -291,6 +286,8 @@ class _RejectDialogState extends State<_RejectDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
+        scrollable: true, // small phone + keyboard + large text: the title and note scroll, the buttons stay
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         title: const Text('رفض الاقتراح'),
         content: TextField(
           controller: _note,

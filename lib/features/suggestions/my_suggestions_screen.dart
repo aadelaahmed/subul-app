@@ -138,13 +138,18 @@ class SuggestionCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-              child: Text(item.babName,
+          // The status goes under a long bab name instead of squeezing it (large text overflowed).
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Text(item.babName,
                   style: const TextStyle(fontFamily: kDisplayFont, fontSize: 18, fontWeight: FontWeight.w700)),
-            ),
-            Pill(text: label, background: bg, foreground: fg),
-          ]),
+              Pill(text: label, background: bg, foreground: fg),
+            ],
+          ),
           const SizedBox(height: 6),
           Text(item.url,
               maxLines: 1,

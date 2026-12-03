@@ -86,18 +86,22 @@ class _SourcesScreenState extends State<SourcesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Screen width in "unscaled" pixels: with a large font the labelled button no longer fits.
+    final roomy = MediaQuery.sizeOf(context).width / (MediaQuery.textScalerOf(context).scale(14) / 14);
     return Scaffold(
       appBar: AppBar(
         title: const Text('المصادر', style: TextStyle(fontWeight: FontWeight.w700)),
         actions: [
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 12),
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-              onPressed: () => _edit(),
-              icon: const Icon(Icons.add),
-              label: const Text('مصدر جديد'),
-            ),
+            child: roomy >= 300
+                ? FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                    onPressed: () => _edit(),
+                    icon: const Icon(Icons.add),
+                    label: const Text('مصدر جديد'),
+                  )
+                : IconButton.filled(tooltip: 'مصدر جديد', icon: const Icon(Icons.add), onPressed: () => _edit()),
           ),
         ],
       ),
@@ -235,6 +239,7 @@ class _SourceFormDialogState extends State<SourceFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true, // small phone + keyboard + large text: the fields scroll, the buttons stay
       title: Text(widget.initial == null ? 'مصدر جديد' : 'تعديل المصدر'),
       content: Form(
         key: _form,

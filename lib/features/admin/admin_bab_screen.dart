@@ -178,9 +178,11 @@ class _AdminBabViewState extends State<AdminBabView> {
   @override
   Widget build(BuildContext context) {
     final clips = _clips;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    // The bab's settings scroll with its clips, so a large font or a short (landscape) screen
+    // never squeezes the list to nothing.
+    final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Card(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SwitchListTile(
@@ -196,16 +198,13 @@ class _AdminBabViewState extends State<AdminBabView> {
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: Row(children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
-                    onPressed: () => _openEditor(),
-                    icon: const Icon(Icons.add),
-                    label: const Text('أضف مقطعًا'),
-                  ),
+              child: ButtonRow(flex: const [1, 0], minWidth: 300, children: [
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                  onPressed: () => _openEditor(),
+                  icon: const Icon(Icons.add),
+                  label: const Text('أضف مقطعًا'),
                 ),
-                const SizedBox(width: 8),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                   onPressed: _edit,
@@ -219,59 +218,59 @@ class _AdminBabViewState extends State<AdminBabView> {
       ),
       if (clips != null && clips.length > 1)
         const Padding(
-          padding: EdgeInsets.fromLTRB(20, 2, 20, 6),
+          padding: EdgeInsets.fromLTRB(4, 2, 4, 6),
           child: Text('اسحب المقاطع لترتيبها كما تظهر للمستخدمين',
               style: TextStyle(fontSize: 12.5, color: SubulColors.muted)),
         ),
-      Expanded(
-        child: _error != null
-            ? ErrorView(error: _error!, onRetry: _loadClips)
-            : clips == null
-                ? const LoadingView()
-                : clips.isEmpty
-                    ? ListView(children: [
-                        const EmptyView(message: 'لا مقاطع في هذا الباب بعد. أضف أول مقطع.'),
-                        if (widget.onDeleted != null)
-                          Center(
-                            child: TextButton.icon(
-                              style: TextButton.styleFrom(foregroundColor: SubulColors.rejectedFg),
-                              onPressed: _delete,
-                              icon: const Icon(Icons.delete_outline),
-                              label: const Text('حذف هذا الباب'),
-                            ),
-                          ),
-                      ])
-                    : ReorderableListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-                        itemCount: clips.length,
-                        onReorderItem: _reorder,
-                        itemBuilder: (context, i) {
-                          final c = clips[i];
-                          return Padding(
-                            key: ValueKey(c.clip.id),
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Card(
-                              child: ListTile(
-                                leading: Text('${i + 1}',
-                                    style: const TextStyle(fontWeight: FontWeight.w700, color: SubulColors.primary)),
-                                title: Text(c.clip.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                                subtitle: Text(
-                                  [
-                                    if (c.clip.source != null) c.clip.source!.name,
-                                    c.clip.endSec == null
-                                        ? 'من ${clock(c.clip.startSec)}'
-                                        : '${clock(c.clip.startSec)} – ${clock(c.clip.endSec!)}',
-                                    if (!c.published) 'مخفي',
-                                  ].join(' · '),
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                onTap: () => _openEditor(clipId: c.clip.id),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-      ),
     ]);
+    const padding = EdgeInsets.fromLTRB(16, 0, 16, 24);
+    if (_error != null) return ListView(padding: padding, children: [header, ErrorView(error: _error!, onRetry: _loadClips)]);
+    if (clips == null) return ListView(padding: padding, children: [header, const LoadingView()]);
+    if (clips.isEmpty) {
+      return ListView(padding: padding, children: [
+        header,
+        const EmptyView(message: 'لا مقاطع في هذا الباب بعد. أضف أول مقطع.'),
+        if (widget.onDeleted != null)
+          Center(
+            child: TextButton.icon(
+              style: TextButton.styleFrom(foregroundColor: SubulColors.rejectedFg),
+              onPressed: _delete,
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('حذف هذا الباب'),
+            ),
+          ),
+      ]);
+    }
+    return ReorderableListView.builder(
+      header: header,
+      padding: padding,
+      itemCount: clips.length,
+      onReorderItem: _reorder,
+      itemBuilder: (context, i) {
+        final c = clips[i];
+        return Padding(
+          key: ValueKey(c.clip.id),
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Card(
+            child: ListTile(
+              leading: Text('${i + 1}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, color: SubulColors.primary)),
+              title: Text(c.clip.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Text(
+                [
+                  if (c.clip.source != null) c.clip.source!.name,
+                  c.clip.endSec == null
+                      ? 'من ${clock(c.clip.startSec)}'
+                      : '${clock(c.clip.startSec)} – ${clock(c.clip.endSec!)}',
+                  if (!c.published) 'مخفي',
+                ].join(' · '),
+                style: const TextStyle(fontSize: 12),
+              ),
+              onTap: () => _openEditor(clipId: c.clip.id),
+            ),
+          ),
+        );
+      },
+    );
   }
 }

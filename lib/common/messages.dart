@@ -29,7 +29,7 @@ String errorMessage(Object error, {String? conflict}) {
 /// The server sends these field names in `errors` for bean validation and for its own rules
 /// (see `ApiException.badRequest(field, message)` in the backend).
 String? fieldMessage(String field) => switch (field) {
-      'url' => 'الرابط غير صالح. الصق رابط فيديو يبدأ بـ https://',
+      'url' => 'الرابط غير مقبول. الصق الرابط كاملًا من يوتيوب أو فيسبوك أو إنستغرام أو تيك توك أو ساوند كلاود أو سبوتيفاي.',
       'babId' => 'اختر الباب.',
       'babIds' => 'اختر بابًا واحدًا على الأقل.',
       'reason' => 'اكتب جملة أو جملتين (10 أحرف على الأقل) عن سبب مناسبته للباب.',

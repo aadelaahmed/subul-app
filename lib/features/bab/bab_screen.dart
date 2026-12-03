@@ -76,13 +76,40 @@ class _BabScreenState extends State<BabScreen> {
     if (!_done) await _loadMore();
   }
 
+  static const _descriptionStyle = TextStyle(color: Color(0xFFE3EFEB), fontSize: 14, height: 1.6);
+  static const _countStyle = TextStyle(color: Color(0xFFCFE3DD), fontSize: 12.5);
+
+  String get _countLine => '${clipsLabel(_bab.clipCount)} · بترتيب المشرف';
+
+  /// Tall enough for the description (up to 3 lines) and the count line as they really lay out at
+  /// this width and font size; a fixed 200 overflowed with a long description or large text.
+  double _headerHeight(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width - 40;
+    final base = Theme.of(context).textTheme.bodyMedium ?? const TextStyle(); // what the app bar's Material uses
+    double measure(String text, TextStyle style, {int? maxLines}) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: base.merge(style)),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: maxLines,
+        ellipsis: maxLines == null ? null : '…',
+      )..layout(maxWidth: width);
+      final height = painter.height;
+      painter.dispose();
+      return height;
+    }
+
+    final description = _bab.description == null ? 0.0 : measure(_bab.description!, _descriptionStyle, maxLines: 3) + 6;
+    return 96 + description + measure(_countLine, _countStyle) + 16 + 4;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: CustomScrollView(controller: _scroll, slivers: [
         SliverAppBar(
           pinned: true,
-          expandedHeight: 200,
+          expandedHeight: _headerHeight(context),
           backgroundColor: SubulColors.primary,
           foregroundColor: Colors.white,
           title: Text(_bab.name, style: const TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w700)),
@@ -91,14 +118,11 @@ class _BabScreenState extends State<BabScreen> {
             background: Padding(
               padding: const EdgeInsets.fromLTRB(20, 96, 20, 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
-                if (_bab.description != null)
-                  Text(_bab.description!,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Color(0xFFE3EFEB), fontSize: 14, height: 1.6)),
-                const SizedBox(height: 6),
-                Text('${clipsLabel(_bab.clipCount)} · بترتيب المشرف',
-                    style: const TextStyle(color: Color(0xFFCFE3DD), fontSize: 12.5)),
+                if (_bab.description != null) ...[
+                  Text(_bab.description!, maxLines: 3, overflow: TextOverflow.ellipsis, style: _descriptionStyle),
+                  const SizedBox(height: 6),
+                ],
+                Text(_countLine, style: _countStyle),
               ]),
             ),
           ),
