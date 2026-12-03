@@ -57,7 +57,7 @@ void main() {
   });
 
   test('scenario ids resolve, all leaves the demo data out', () {
-    expect(pickScenarios([]).map((s) => s.id).toList(), ['browse', 'admin', 'suggest', 'review', 'security']);
+    expect(pickScenarios([]).map((s) => s.id).toList(), ['browse', 'admin', 'suggest', 'review', 'links', 'security']);
     expect(pickScenarios(['review', 'seed']).map((s) => s.id).toList(), ['review', 'seed']);
     expect(() => pickScenarios(['nope']), throwsArgumentError);
     expect(allScenarios.map((s) => s.id).toSet().length, allScenarios.length);

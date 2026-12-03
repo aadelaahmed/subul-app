@@ -24,7 +24,7 @@ lib/
   core/                         HTTP client, ApiException, paging, session + token store, config
   api/                          SubulApi (public + signed-in), AdminApi
   models/                       one class per JSON shape
-  dev/        scenarios/        the scenario kit: named API flows (browse, admin, suggest, review, security, seed)
+  dev/        scenarios/        the scenario kit: named API flows (browse, admin, suggest, review, links, security, seed)
               backend_check_screen.dart   runs them in the app (debug builds)
 tool/         flutter-check.ps1, scenarios.dart (command-line runner)
 assets/fonts/                   Amiri, IBM Plex Sans Arabic (downloaded by flutter-check)
