@@ -1,0 +1,152 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:subul/api/admin_api.dart';
+import 'package:subul/api/subul_api.dart';
+import 'package:subul/app/app_scope.dart';
+import 'package:subul/app/theme.dart';
+import 'package:subul/core/api_client.dart';
+import 'package:subul/core/google_auth.dart';
+import 'package:subul/core/session.dart';
+import 'package:subul/models/models.dart';
+
+/// A fake backend: answers by "METHOD /path", records every request.
+class FakeBackend {
+  final Map<String, http.Response Function(http.Request)> routes = {};
+  final List<http.Request> requests = [];
+
+  /// While set and not completed, every answer waits for it: lets a test see a screen's loading state.
+  /// Complete it, then pumpAndSettle (a spinner never settles on its own).
+  Completer<void>? hold;
+
+  void on(String route, Object? body, {int status = 200}) =>
+      routes[route] = (_) => json(body, status);
+
+  http.Client get client => MockClient((r) async {
+        requests.add(r);
+        final waiting = hold;
+        if (waiting != null) await waiting.future;
+        final handler = routes['${r.method} ${r.url.path}'];
+        if (handler == null) return json({'status': 404, 'detail': 'not mocked: ${r.url.path}'}, 404);
+        return handler(r);
+      });
+
+  /// A problem+json error answer, e.g. `backend.fail('GET /api/v1/babs', 500)`.
+  void fail(String route, int status, {String detail = 'Something went wrong', Map<String, String>? errors}) =>
+      on(route, {'status': status, 'detail': detail, 'errors': ?errors}, status: status);
+
+  /// How many requests were made to "METHOD /path".
+  int count(String route) => requests.where((r) => '${r.method} ${r.url.path}' == route).length;
+
+  static http.Response json(Object? body, int status) => http.Response.bytes(
+        utf8.encode(jsonEncode(body)),
+        status,
+        headers: {'content-type': status >= 400 ? 'application/problem+json' : 'application/json'},
+      );
+}
+
+Map<String, dynamic> babJson(int id, String slug, String name, {int clips = 0, String? description}) =>
+    {'id': id, 'slug': slug, 'name': name, 'description': description, 'clipCount': clips};
+
+Map<String, dynamic> clipJson(int id, {int start = 0, int? end, String? source}) => {
+      'id': id,
+      'title': 'مقطع $id',
+      'summary': null,
+      'startSec': start,
+      'endSec': end,
+      'openUrl': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=${start}s',
+      'video': {'id': id, 'platform': 'youtube', 'title': null, 'channelTitle': null, 'durationSec': null, 'thumbnailUrl': null},
+      'source': source == null ? null : {'id': 1, 'name': source},
+    };
+
+Future<Session> signedInSession({bool admin = false}) async {
+  final session = Session(store: MemoryTokenStore());
+  await session.signedIn(LoginResponse(
+    accessToken: 'token',
+    expiresAt: DateTime.now().add(const Duration(days: 14)),
+    user: Me(id: 1, displayName: 'عادل', role: admin ? 'admin' : 'user'),
+  ));
+  return session;
+}
+
+/// Stands in for Google's account picker.
+class FakeGoogle implements GoogleIdTokens {
+  FakeGoogle({this.available = true, this.token = 'google-id-token'});
+
+  @override
+  final bool available;
+
+  /// What the picker returns; null = the user cancelled.
+  final String? token;
+  int signOuts = 0;
+
+  @override
+  Future<String?> signIn() async => token;
+
+  @override
+  Future<void> signOut() async => signOuts++;
+}
+
+/// Wraps [child] the way the app does: scope, theme, Arabic locale.
+///
+/// [textScale] simulates the phone's font-size setting (1.0 = default; 2.0 = largest common setting).
+Widget wrap(Widget child,
+    {required FakeBackend backend, Session? session, GoogleIdTokens? google, double textScale = 1.0}) {
+  final s = session ?? Session(store: MemoryTokenStore());
+  final client = ApiClient(baseUrl: Uri.parse('http://localhost:8080'), httpClient: backend.client, token: () => s.token);
+  return AppScope(
+    api: SubulApi(client),
+    admin: AdminApi(client),
+    session: s,
+    google: google ?? FakeGoogle(available: false),
+    child: MaterialApp(
+      theme: buildTheme(),
+      locale: const Locale('ar'),
+      supportedLocales: const [Locale('ar')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: textScale == 1.0
+          ? null
+          : (context, page) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+                child: page!,
+              ),
+      home: child,
+    ),
+  );
+}
+
+/// Scrolls the screen's main list until [finder] is built and on screen (lists build lazily, so
+/// ensureVisible cannot find what is off screen). Works for widgets above the screen too.
+Future<void> reveal(WidgetTester tester, Finder finder) async {
+  final list = find.byType(Scrollable).first;
+  if (finder.evaluate().isEmpty) {
+    // Not built: it may be above as well as below the screen, so search down from the top.
+    final position = tester.state<ScrollableState>(list).position;
+    position.jumpTo(position.minScrollExtent);
+    await tester.pump();
+  }
+  await tester.scrollUntilVisible(finder, 200, scrollable: list);
+  await tester.pumpAndSettle();
+}
+
+/// Screen sizes (logical pixels) for layout checks, from the smallest phone we support to a tablet.
+const viewports = <String, Size>{
+  'small phone 320x568': Size(320, 568),
+  'phone 360x640': Size(360, 640),
+  'large phone 412x915': Size(412, 915),
+  'tablet 800x1280': Size(800, 1280),
+  'landscape 1024x600': Size(1024, 600),
+};
+
+/// Sets the test window to [size] logical pixels, optionally with an on-screen keyboard [keyboard]
+/// logical pixels tall, and puts everything back when the test ends (so no other test inherits it).
+void useViewport(WidgetTester tester, Size size, {double devicePixelRatio = 2.0, double keyboard = 0}) {
+  addTearDown(tester.view.reset);
+  tester.view.devicePixelRatio = devicePixelRatio;
+  tester.view.physicalSize = size * devicePixelRatio;
+  if (keyboard > 0) tester.view.viewInsets = FakeViewPadding(bottom: keyboard * devicePixelRatio);
+}

@@ -1,0 +1,6 @@
+{
+  "API_BASE_URL": "https://subul-api.onrender.com",
+  "DEV_LOGIN": "false",
+  "GOOGLE_SERVER_CLIENT_ID": "<web client id>.apps.googleusercontent.com",
+  "GOOGLE_IOS_CLIENT_ID": ""
+}

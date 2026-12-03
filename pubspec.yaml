@@ -1,0 +1,40 @@
+name: subul
+description: "Subul (سُبُل) — Islamic lessons and podcast clips, organized by need."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.11.0               # Material widgets (moved out of the Flutter SDK in 3.47)
+  http: ^1.2.2                       # REST calls to the Subul backend
+  flutter_secure_storage: ^11.2.0     # keeps the access token in Keychain / Keystore
+  url_launcher: ^6.3.1               # opens a clip in YouTube at its start time
+  google_sign_in: ^7.2.0             # Google account picker -> ID token for our backend
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  # The design's fonts (SIL Open Font License 1.1). tool/flutter-check.ps1 downloads the files.
+  fonts:
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+        - asset: assets/fonts/Amiri-Bold.ttf
+          weight: 700
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700

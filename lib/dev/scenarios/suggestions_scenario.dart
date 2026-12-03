@@ -1,0 +1,72 @@
+import 'scenario.dart';
+
+/// What a signed-in user does on the suggest tab: the form's checks, sending, and "my suggestions".
+class SuggestionsScenario extends Scenario {
+  const SuggestionsScenario();
+
+  @override
+  String get id => 'suggest';
+
+  @override
+  String get title => 'A user suggests clips: form checks, start time from the link, my suggestions';
+
+  static const reason = 'This part explains the topic very clearly.';
+
+  @override
+  Future<void> run(ScenarioRun r) async {
+    final admin = await r.signIn('Suggest Admin ${r.tag}', asAdmin: true);
+    if (admin == null) return;
+    final open = await r.step('Prepare: a published bab', () =>
+        r.admin.createBab(slug: 'suggest-${r.tag}', name: 'Suggest ${r.tag}', published: true));
+    final hidden = await r.step('Prepare: a hidden bab', () =>
+        r.admin.createBab(slug: 'suggest-hidden-${r.tag}', name: 'Hidden ${r.tag}'));
+    if (open == null || hidden == null) return;
+
+    r.use(null);
+    await r.expectError('Suggesting without signing in is 401', 401, () =>
+        r.api.suggest(url: 'https://youtu.be/${r.videoId()}', babId: open.id, reason: reason));
+
+    final user = await r.signIn('Suggest User ${r.tag}');
+    if (user == null) return;
+    final me = await r.step('Who am I', r.api.me, (m) => '${m.displayName}, ${m.role}');
+    r.check('A new user is not an admin', me != null && !me.isAdmin, me?.role ?? '');
+
+    await r.expectError('A too-short reason is refused, naming the field', 400,
+        () => r.api.suggest(url: 'https://youtu.be/${r.videoId()}', babId: open.id, reason: 'short'),
+        also: (e) => e.fieldErrors.containsKey('reason'));
+    await r.expectError('Something that is not a link is refused', 400,
+        () => r.api.suggest(url: 'hello', babId: open.id, reason: reason));
+    await r.expectError('A hidden bab cannot be chosen', 400,
+        () => r.api.suggest(url: 'https://youtu.be/${r.videoId()}', babId: hidden.id, reason: reason));
+    await r.expectError('An end before the start is refused', 400,
+        () => r.api.suggest(url: 'https://youtu.be/${r.videoId()}', babId: open.id, reason: reason, startSec: 90, endSec: 30));
+
+    final fromLink = await r.step('Suggest with the time in the link (&t=2m5s)', () => r.api.suggest(
+        url: 'https://www.youtube.com/watch?v=${r.videoId()}&t=2m5s', babId: open.id, reason: reason),
+        (s) => 'suggestion ${s.id}, ${s.status.name}, start ${s.startSec}s');
+    r.check('The start comes from the link (125 s)', fromLink?.startSec == 125, 'startSec ${fromLink?.startSec}');
+    r.check('It waits for review for about a week',
+        fromLink != null && fromLink.expiresAt.difference(fromLink.createdAt).inDays >= 6, '${fromLink?.expiresAt}');
+
+    final typed = await r.step('Suggest with times typed in (1:00–2:30)', () => r.api.suggest(
+        url: 'https://youtu.be/${r.videoId()}?t=999', babId: open.id, reason: reason, startSec: 60, endSec: 150),
+        (s) => 'start ${s.startSec}s, end ${s.endSec}s');
+    r.check('Typed times win over the link', typed?.startSec == 60 && typed?.endSec == 150);
+
+    final mine = await r.step('My suggestions', () => r.api.mySuggestions(), (p) => '${p.items.length} on the first page');
+    final ids = mine?.items.map((s) => s.id).toList() ?? [];
+    r.check('Both are listed, newest first', ids.length == 2 && ids[0] == typed?.id && ids[1] == fromLink?.id, ids.join(','));
+    r.check('Both are waiting, in the right bab',
+        mine?.items.every((s) => s.status.name == 'pending' && s.babName == open.name) ?? false);
+
+    final other = await r.signIn('Suggest Other ${r.tag}');
+    if (other != null) {
+      final theirs = await r.step('Another user\'s list', () => r.api.mySuggestions(), (p) => '${p.items.length} items');
+      r.check('Users only see their own suggestions', theirs?.items.isEmpty ?? false);
+    }
+
+    r.use(admin);
+    await r.step('Clean up: hide the bab', () =>
+        r.admin.updateBab(open.id, slug: open.slug, name: open.name, sortOrder: 0, published: false));
+  }
+}

@@ -1,0 +1,343 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/app_scope.dart';
+import '../../app/theme.dart';
+import '../../common/format.dart';
+import '../../common/messages.dart';
+import '../../common/widgets.dart';
+import '../../core/api_exception.dart';
+import '../../models/models.dart';
+
+/// Admin: add a clip from a video link, or edit one. A clip is part of a video (start, optional end)
+/// with its own title, shown in one or more abwab.
+class ClipEditorScreen extends StatefulWidget {
+  const ClipEditorScreen({super.key, this.clipId, this.babId});
+
+  /// Null to add a new clip.
+  final int? clipId;
+
+  /// The bab the admin came from: preselected for a new clip.
+  final int? babId;
+
+  @override
+  State<ClipEditorScreen> createState() => _ClipEditorScreenState();
+}
+
+class _ClipEditorScreenState extends State<ClipEditorScreen> {
+  final _form = GlobalKey<FormState>();
+  final _url = TextEditingController();
+  final _title = TextEditingController();
+  final _summary = TextEditingController();
+  final _from = TextEditingController();
+  final _to = TextEditingController();
+
+  bool get _isNew => widget.clipId == null;
+
+  List<AdminBab>? _babs;
+  List<Source> _sources = const [];
+  final Set<int> _babIds = {};
+  int? _sourceId;
+  bool _published = true;
+  ResolvedVideo? _resolved;
+  VideoInfo? _video; // the edited clip's video
+  bool _busy = false;
+  Object? _loadError;
+
+  /// Fields the server rejected on the last save, shown under each input.
+  Map<String, String> _serverErrors = {};
+
+  /// The fields this form marks itself when the server rejects them.
+  static const _formFields = {'url', 'title', 'summary', 'startSec', 'endSec'};
+
+  String? _serverError(String field) => _serverErrors.containsKey(field) ? fieldMessage(field) : null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.babId != null) _babIds.add(widget.babId!);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_url, _title, _summary, _from, _to]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final scope = AppScope.of(context);
+    setState(() => _loadError = null);
+    try {
+      final babs = await scope.admin.babs();
+      final sources = _isNew ? await scope.api.sources() : const <Source>[];
+      AdminClip? clip;
+      if (!_isNew) clip = await scope.admin.clip(widget.clipId!);
+      if (!mounted) return;
+      setState(() {
+        _babs = babs;
+        _sources = sources;
+        if (clip != null) {
+          _video = clip.clip.video;
+          _title.text = clip.clip.title;
+          _summary.text = clip.clip.summary ?? '';
+          _from.text = clock(clip.clip.startSec);
+          _to.text = clip.clip.endSec == null ? '' : clock(clip.clip.endSec!);
+          _published = clip.published;
+          _babIds
+            ..clear()
+            ..addAll(clip.babIds);
+        }
+      });
+    } catch (e) {
+      if (mounted) setState(() => _loadError = e);
+    }
+  }
+
+  /// Looks the link up: finds or creates the video and reads its title and length from YouTube.
+  Future<void> _resolve() async {
+    final url = _url.text.trim();
+    if (url.isEmpty) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      final resolved = await AppScope.of(context).admin.resolveVideo(url, sourceId: _sourceId);
+      setState(() {
+        _resolved = resolved;
+        if (_from.text.trim().isEmpty && resolved.startSecInLink != null) _from.text = clock(resolved.startSecInLink!);
+      });
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() => _serverErrors = {});
+    if (!(_form.currentState?.validate() ?? false)) return;
+    if (_babIds.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اختر بابًا واحدًا على الأقل.')));
+      return;
+    }
+    final admin = AppScope.of(context).admin;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final summary = _summary.text.trim();
+    final start = parseClock(_from.text);
+    final end = parseClock(_to.text);
+    setState(() => _busy = true);
+    try {
+      if (_isNew) {
+        await admin.createClip(
+          url: _url.text.trim(),
+          sourceId: _sourceId,
+          startSec: start,
+          endSec: end,
+          title: _title.text.trim(),
+          summary: summary.isEmpty ? null : summary,
+          published: _published,
+          babIds: _babIds.toList(),
+        );
+      } else {
+        await admin.updateClip(widget.clipId!,
+            startSec: start ?? 0,
+            endSec: end,
+            title: _title.text.trim(),
+            summary: summary.isEmpty ? null : summary,
+            published: _published,
+            babIds: _babIds.toList());
+      }
+      messenger.showSnackBar(SnackBar(content: Text(_isNew ? 'أُضيف المقطع' : 'حُفظ المقطع')));
+      navigator.pop();
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.fieldErrors.isNotEmpty) {
+        setState(() => _serverErrors = e.fieldErrors);
+        _form.currentState?.validate();
+        // babIds and sourceId have no text input here: say it in a snackbar so it is not lost.
+        final unshown = unshownFieldError(e, _isNew ? _formFields : _formFields.difference({'url'}));
+        if (unshown != null) messenger.showSnackBar(SnackBar(content: Text(unshown)));
+      } else {
+        messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _delete() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف المقطع؟'),
+        content: const Text('يُحذف من كل الأبواب. إذا جاء من اقتراح مقبول فلن يُحذف؛ أخفِه بدلًا من ذلك.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: SubulColors.error, minimumSize: const Size(88, 44)),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    try {
+      await AppScope.of(context).admin.deleteClip(widget.clipId!);
+      messenger.showSnackBar(const SnackBar(content: Text('حُذف المقطع')));
+      navigator.pop();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+    }
+  }
+
+  String? _timeError(String? v, {bool isEnd = false}) {
+    final text = v?.trim() ?? '';
+    if (text.isEmpty) return null;
+    final t = parseClock(text);
+    if (t == null) return 'اكتب الوقت هكذا: 41:05';
+    final start = parseClock(_from.text);
+    if (isEnd && start != null && t <= start) return fieldMessage('endSec');
+    final length = (_resolved?.video.durationSec) ?? _video?.durationSec;
+    if (length != null && t > length) return 'الفيديو مدته ${clock(length)} فقط';
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final babs = _babs;
+    final videoTitle = _resolved?.video.title ?? _video?.title;
+    final videoLength = _resolved?.video.durationSec ?? _video?.durationSec;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isNew ? 'مقطع جديد' : 'تعديل المقطع', style: const TextStyle(fontWeight: FontWeight.w700)),
+        actions: [
+          if (!_isNew) IconButton(tooltip: 'حذف المقطع', icon: const Icon(Icons.delete_outline), onPressed: _delete),
+        ],
+      ),
+      body: _loadError != null
+          ? ErrorView(error: _loadError!, onRetry: _load)
+          : babs == null
+              ? const LoadingView()
+              : Form(
+                  key: _form,
+                  child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
+                    if (_isNew) ...[
+                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: _url,
+                            keyboardType: TextInputType.url,
+                            textDirection: TextDirection.ltr,
+                            decoration: const InputDecoration(labelText: 'رابط الفيديو', hintText: 'https://youtu.be/…'),
+                            validator: (v) => (v?.trim().isEmpty ?? true) ? 'الصق رابط الفيديو.' : _serverError('url'),
+                            onFieldSubmitted: (_) => _resolve(),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(minimumSize: const Size(72, 48)),
+                            onPressed: _busy ? null : _resolve,
+                            child: const Text('جلب'),
+                          ),
+                        ),
+                      ]),
+                      if (_sources.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<int?>(
+                          initialValue: _sourceId,
+                          isExpanded: true, // a long source name must not push the field off small screens
+                          decoration: const InputDecoration(labelText: 'المصدر (اختياري)'),
+                          items: [
+                            const DropdownMenuItem<int?>(value: null, child: Text('بدون مصدر')),
+                            for (final s in _sources)
+                              DropdownMenuItem<int?>(
+                                  value: s.id, child: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis)),
+                          ],
+                          onChanged: (v) => setState(() => _sourceId = v),
+                        ),
+                      ],
+                    ],
+                    if (videoTitle != null || videoLength != null) ...[
+                      const SizedBox(height: 12),
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.smart_display_outlined, color: SubulColors.primary),
+                          title: Text(videoTitle ?? 'فيديو بدون عنوان من يوتيوب'),
+                          subtitle: videoLength == null ? null : Text('المدة ${clock(videoLength)}'),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _title,
+                      maxLength: 200,
+                      decoration: const InputDecoration(labelText: 'عنوان المقطع'),
+                      validator: (v) => (v?.trim().isEmpty ?? true) ? fieldMessage('title') : _serverError('title'),
+                    ),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _summary,
+                      minLines: 2,
+                      maxLines: 4,
+                      maxLength: 1000,
+                      decoration: const InputDecoration(labelText: 'ملخص قصير (اختياري)', alignLabelWithHint: true),
+                      validator: (_) => _serverError('summary'),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _from,
+                          textDirection: TextDirection.ltr,
+                          decoration: const InputDecoration(labelText: 'من', hintText: '0:00'),
+                          validator: (v) => _timeError(v) ?? _serverError('startSec'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _to,
+                          textDirection: TextDirection.ltr,
+                          decoration: const InputDecoration(labelText: 'إلى (اختياري)', hintText: 'حتى النهاية'),
+                          validator: (v) => _timeError(v, isEnd: true) ?? _serverError('endSec'),
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 16),
+                    const Text('الأبواب', style: TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final b in babs)
+                        FilterChip(
+                          label: Text(b.name),
+                          selected: _babIds.contains(b.id),
+                          onSelected: (on) => setState(() => on ? _babIds.add(b.id) : _babIds.remove(b.id)),
+                        ),
+                    ]),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('منشور'),
+                      subtitle: const Text('يظهر للمستخدمين في الأبواب المختارة'),
+                      value: _published,
+                      onChanged: (v) => setState(() => _published = v),
+                    ),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: _busy ? null : _save,
+                      child: _busy
+                          ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
+                          : Text(_isNew ? 'أضف المقطع' : 'حفظ'),
+                    ),
+                  ]),
+                ),
+    );
+  }
+}

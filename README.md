@@ -1,0 +1,111 @@
+# Subul app (Flutter)
+
+The Android / iOS client for the Subul backend (`../subul-backend`), built from the design canvas
+"Subul — App Screens": Arabic, right to left, three tabs (الأبواب · اقتراحاتي · حسابي).
+
+```
+lib/
+  main.dart                     starts the app: session, API clients, Arabic locale, theme
+  app/        app_scope.dart    hands api/admin/session to every screen (no state package)
+              theme.dart        colors and fonts of the design
+              home_shell.dart   the three tabs
+  features/   abwab/            home: published abwab grid
+              bab/              a bab's clips, paged; "suggest a clip" button
+              clip/             one clip: time range, length, open in YouTube at the start
+              suggest/          suggest form with client and server field errors (needs sign-in)
+              suggestions/      my suggestions with their status in words
+              account/          sign-in (Google with --dart-define ids; Apple later; dev sign-in in debug), profile
+              admin/            dashboard (totals; abwab and their items side by side on wide screens),
+                                new/edit bab, drag items into order, publish, clip editor (paste a link ->
+                                fetch -> title/times/abwab), review queue for suggestions
+  common/     format.dart       41:05 clocks, Arabic counting words, "بعد 6 أيام"
+              messages.dart     Arabic error messages for every ApiException case
+              widgets.dart      loading, error+retry, empty, pills, thumbnails
+  core/                         HTTP client, ApiException, paging, session + token store, config
+  api/                          SubulApi (public + signed-in), AdminApi
+  models/                       one class per JSON shape
+  dev/        scenarios/        the scenario kit: named API flows (browse, admin, suggest, review, security, seed)
+              backend_check_screen.dart   runs them in the app (debug builds)
+tool/         flutter-check.ps1, scenarios.dart (command-line runner)
+assets/fonts/                   Amiri, IBM Plex Sans Arabic (downloaded by flutter-check)
+```
+
+## Setup and checks (Windows)
+
+- `flutter-check.bat`: installs Flutter (stable) into `%USERPROFILE%\.subul-tools\sdk\flutter` if missing (no admin rights),
+  generates the platform folders (`flutter create .`, existing files kept), then runs `pub get`, `flutter analyze`
+  and `flutter test`. Logs: `flutter-check.log`, `flutter-analyze.log`, `flutter-test.log`.
+- `..\subul-backend\run-scenarios.bat [ids]`: starts the backend in dev mode with a throw-away database, runs the
+  scenario kit against it (`dart run tool/scenarios.dart`), stops the backend. Report: `scenario-report.md` there.
+- `..\subul-backend\start-demo.bat`: backend + demo data + this app in Edge, to try everything by hand.
+- `..\subul-backend\check-all.bat`: backend tests, then this Flutter check, then every scenario.
+  The scenarios and scripts are described in the backend README (Scenario kit).
+
+Last verified 2 Dec 2026 with Flutter 3.50.1 / Dart 3.14: analyze clean, 22 tests pass, live check 24/24.
+
+Elsewhere: install Flutter (stable), then `flutter create . --org app.subul --project-name subul --platforms android,ios,web`,
+`flutter pub get`, `flutter test`.
+
+Material widgets come from the `material_ui` package (moved out of the Flutter SDK in 3.47): import
+`package:material_ui/material_ui.dart`, not `package:flutter/material.dart`.
+
+## Run against the local backend
+
+1. Start the backend with the dev profile and a throw-away database: in `../subul-backend`,
+   `SPRING_PROFILES_ACTIVE=dev mvn spring-boot:test-run` (no PostgreSQL install needed).
+2. `flutter run` on the Android emulator. It reaches your computer at `http://10.0.2.2:8080`;
+   `android/app/src/debug/AndroidManifest.xml` allows plain http for debug builds only.
+   Desktop, web and the iOS simulator use `http://127.0.0.1:8080`.
+3. حسابي › **فحص الخادم** (debug builds) runs the scenario kit against that backend; **Demo data** fills it with content.
+
+The admin dashboard also runs in a browser on the laptop: `flutter run -d edge` (or `-d chrome`), sign in
+with **دخول كمشرف** (dev backend), then حسابي › لوحة التحكم.
+
+Another server: `flutter run --dart-define=API_BASE_URL=https://api.example.com --dart-define=DEV_LOGIN=false`.
+
+## Errors
+
+Every failed call throws `ApiException`:
+
+| check                | meaning                                   | app should                     |
+|----------------------|-------------------------------------------|--------------------------------|
+| `isNetwork` (0)      | server not reached / timed out            | "check your connection" + retry|
+| 400 + `fieldErrors`  | validation; field -> message              | show next to the form field    |
+| `isUnauthorized`     | token expired or rejected (app signs out) | ask to sign in again           |
+| `isForbidden`        | not an admin                              | hide admin actions             |
+| `isNotFound`         | bab/clip unpublished or deleted           | go back, refresh the list      |
+| `isConflict`         | duplicate slug, already reviewed, in use  | show `message`                 |
+| `isRateLimited`      | daily suggestion limit                    | "try again tomorrow"           |
+| `isUnavailable`      | Google/Apple sign-in not configured       | show `message`                 |
+
+## Adding many clips at once
+
+Dashboard › the upload icon (استيراد مقاطع). Copy rows from Google Sheets or Excel, header row included, and
+paste. Columns, in any order, Arabic or English names: **الباب / bab**, **الرابط / link**, **العنوان / title**
+(required), then **من / start**, **إلى / end**, **الملخص / summary**, **المصدر / source**. The bab must already
+exist (by name or address); a source that does not exist yet is created. The preview marks every row that has a
+problem; only good rows are imported, each with its own result.
+
+## Release build (Google Play)
+
+One time, in this folder:
+1. `android-sdk.bat`: installs the Android SDK under `%USERPROFILE%\.subul-tools\android-sdk` (accepts its licence).
+2. `make-upload-key.bat`: creates the upload key in `%USERPROFILE%\.subul-keys` and `android\key.properties`, and
+   prints its SHA-1 (also in `upload-key-fingerprints.txt`) for the Google sign-in Android client.
+   **Back up both files.**
+3. Copy `release.example.json` to `release.json`: the deployed backend's https address and the Google web
+   client id. Never committed.
+
+Each release: raise `version:` in `pubspec.yaml` (the number after `+` must grow), then `build-release.bat` →
+`dist\subul-<version>.aab`, ready for Play Console › Testing. It is obfuscated; `build\symbols` reads its crash stacks.
+
+Store graphics: `store/icon-512.png`, `store/feature-1024x500.png` (sources in `tool/icon/`).
+
+## CI
+
+`ci/ci.yml` is the GitHub Actions workflow (analyze + tests on every push). `setup-ci.bat` copies it to
+`.github/workflows/` before the first push; edit the copy in `ci/`.
+
+## Not yet
+
+- Apple sign-in (needs an Apple developer account); iOS builds need a Mac.

@@ -1,0 +1,177 @@
+import '../core/api_client.dart';
+import '../models/models.dart';
+
+/// Admin endpoints (/api/v1/admin/**). Every call needs a token with the ADMIN role; others get 403.
+class AdminApi {
+  AdminApi(this._client);
+
+  final ApiClient _client;
+
+  static const _base = '/api/v1/admin';
+
+  // ---------------------------------------------------------------- Abwab
+
+  Future<List<AdminBab>> babs() async => (await _client.get('$_base/babs') as List)
+      .map((e) => AdminBab.fromJson(e as Map<String, dynamic>))
+      .toList();
+
+  Future<AdminBab> bab(int id) async => AdminBab.fromJson(await _client.get('$_base/babs/$id') as Map<String, dynamic>);
+
+  /// Created unpublished unless [published] is true.
+  Future<AdminBab> createBab({
+    required String slug,
+    required String name,
+    String? description,
+    int? sortOrder,
+    bool? published,
+  }) async =>
+      AdminBab.fromJson(await _client.post('$_base/babs', {
+        'slug': slug,
+        'name': name,
+        'description': description,
+        'sortOrder': sortOrder,
+        'published': published,
+      }) as Map<String, dynamic>);
+
+  /// Replaces every field.
+  Future<AdminBab> updateBab(
+    int id, {
+    required String slug,
+    required String name,
+    String? description,
+    required int sortOrder,
+    required bool published,
+  }) async =>
+      AdminBab.fromJson(await _client.put('$_base/babs/$id', {
+        'slug': slug,
+        'name': name,
+        'description': description,
+        'sortOrder': sortOrder,
+        'published': published,
+      }) as Map<String, dynamic>);
+
+  /// 409 if suggestions point to it: unpublish instead.
+  Future<void> deleteBab(int id) => _client.delete('$_base/babs/$id');
+
+  /// Every clip in the bab, published or not, in order.
+  Future<List<RankedClip>> babClips(int id) async => (await _client.get('$_base/babs/$id/clips') as List)
+      .map((e) => RankedClip.fromJson(e as Map<String, dynamic>))
+      .toList();
+
+  /// Send every clip id in the bab, first to last.
+  Future<List<RankedClip>> reorderBabClips(int id, List<int> clipIds) async =>
+      (await _client.put('$_base/babs/$id/clips/order', {'clipIds': clipIds}) as List)
+          .map((e) => RankedClip.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+  // ---------------------------------------------------------------- Sources
+
+  Future<Source> createSource({required String name, String? url, String? imageUrl, String? description}) async =>
+      Source.fromJson(await _client.post('$_base/sources', {
+        'name': name,
+        'url': url,
+        'imageUrl': imageUrl,
+        'description': description,
+      }) as Map<String, dynamic>);
+
+  Future<Source> updateSource(int id,
+          {required String name, String? url, String? imageUrl, String? description}) async =>
+      Source.fromJson(await _client.put('$_base/sources/$id', {
+        'name': name,
+        'url': url,
+        'imageUrl': imageUrl,
+        'description': description,
+      }) as Map<String, dynamic>);
+
+  Future<void> deleteSource(int id) => _client.delete('$_base/sources/$id');
+
+  // ---------------------------------------------------------------- Videos and clips
+
+  /// Finds or creates the video for a link and fetches its YouTube details.
+  Future<ResolvedVideo> resolveVideo(String url, {int? sourceId}) async => ResolvedVideo.fromJson(
+        await _client.post('$_base/videos/resolve', {'url': url, 'sourceId': sourceId}) as Map<String, dynamic>,
+      );
+
+  Future<AdminClip> clip(int id) async => AdminClip.fromJson(await _client.get('$_base/clips/$id') as Map<String, dynamic>);
+
+  /// Give exactly one of [url] or [videoId]. Starts at 0 and is published unless told otherwise.
+  Future<AdminClip> createClip({
+    String? url,
+    int? videoId,
+    int? sourceId,
+    int? startSec,
+    int? endSec,
+    required String title,
+    String? summary,
+    bool? published,
+    required List<int> babIds,
+  }) async =>
+      AdminClip.fromJson(await _client.post('$_base/clips', {
+        'url': url,
+        'videoId': videoId,
+        'sourceId': sourceId,
+        'startSec': startSec,
+        'endSec': endSec,
+        'title': title,
+        'summary': summary,
+        'published': published,
+        'babIds': babIds,
+      }) as Map<String, dynamic>);
+
+  /// Replaces every field; [babIds] replaces the abwab the clip is in.
+  Future<AdminClip> updateClip(
+    int id, {
+    required int startSec,
+    int? endSec,
+    required String title,
+    String? summary,
+    required bool published,
+    required List<int> babIds,
+  }) async =>
+      AdminClip.fromJson(await _client.put('$_base/clips/$id', {
+        'startSec': startSec,
+        'endSec': endSec,
+        'title': title,
+        'summary': summary,
+        'published': published,
+        'babIds': babIds,
+      }) as Map<String, dynamic>);
+
+  /// 409 if it came from an accepted suggestion: unpublish instead.
+  Future<void> deleteClip(int id) => _client.delete('$_base/clips/$id');
+
+  // ---------------------------------------------------------------- Suggestions review
+
+  /// Grouped by video, soonest to expire first. [status]: pending, accepted, rejected or expired.
+  Future<List<ReviewGroup>> reviewQueue({String status = 'pending'}) async =>
+      (await _client.get('$_base/submissions', query: {'status': status}) as List)
+          .map((e) => ReviewGroup.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+  /// Accept as a new clip (defaults come from the suggestion), or onto [existingClipId] of the same video.
+  Future<Submission> accept(
+    int submissionId, {
+    int? existingClipId,
+    String? title,
+    String? summary,
+    int? startSec,
+    int? endSec,
+    List<int>? babIds,
+    int? sourceId,
+    String? note,
+  }) async =>
+      Submission.fromJson(await _client.post('$_base/submissions/$submissionId/accept', {
+        'existingClipId': existingClipId,
+        'title': title,
+        'summary': summary,
+        'startSec': startSec,
+        'endSec': endSec,
+        'babIds': babIds,
+        'sourceId': sourceId,
+        'note': note,
+      }) as Map<String, dynamic>);
+
+  Future<Submission> reject(int submissionId, {String? note}) async => Submission.fromJson(
+        await _client.post('$_base/submissions/$submissionId/reject', {'note': note}) as Map<String, dynamic>,
+      );
+}

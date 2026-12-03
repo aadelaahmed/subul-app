@@ -1,0 +1,176 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/app_scope.dart';
+import '../../app/theme.dart';
+import '../../common/format.dart';
+import '../../common/widgets.dart';
+import '../../models/models.dart';
+import '../clip/clip_screen.dart';
+import '../suggest/suggest_screen.dart';
+
+/// One bab: its description and its clips in the admin's order, loaded page by page.
+class BabScreen extends StatefulWidget {
+  const BabScreen({super.key, required this.bab});
+
+  final Bab bab;
+
+  @override
+  State<BabScreen> createState() => _BabScreenState();
+}
+
+class _BabScreenState extends State<BabScreen> {
+  final _scroll = ScrollController();
+  final List<Clip> _clips = [];
+  late Bab _bab = widget.bab;
+  String? _cursor;
+  bool _loading = false;
+  bool _done = false;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 300) _loadMore();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadMore());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadMore() async {
+    if (_loading || _done || !mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final page = await AppScope.of(context).api.babClips(_bab.slug, cursor: _cursor);
+      if (!mounted) return;
+      setState(() {
+        _bab = page.bab;
+        _clips.addAll(page.items);
+        _cursor = page.nextCursor;
+        _done = !page.hasMore;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  void _openClip(int index) => Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => ClipScreen(bab: _bab, clips: _clips, index: index, loadMore: _done ? null : _loadMoreForClip),
+      ));
+
+  /// For the clip screen's "next": waits for a page already on its way, else fetches one.
+  Future<void> _loadMoreForClip() async {
+    while (_loading) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    if (!_done) await _loadMore();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: CustomScrollView(controller: _scroll, slivers: [
+        SliverAppBar(
+          pinned: true,
+          expandedHeight: 200,
+          backgroundColor: SubulColors.primary,
+          foregroundColor: Colors.white,
+          title: Text(_bab.name, style: const TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w700)),
+          flexibleSpace: FlexibleSpaceBar(
+            collapseMode: CollapseMode.pin,
+            background: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 96, 20, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
+                if (_bab.description != null)
+                  Text(_bab.description!,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xFFE3EFEB), fontSize: 14, height: 1.6)),
+                const SizedBox(height: 6),
+                Text('${clipsLabel(_bab.clipCount)} · بترتيب المشرف',
+                    style: const TextStyle(color: Color(0xFFCFE3DD), fontSize: 12.5)),
+              ]),
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
+          sliver: SliverList.separated(
+            itemCount: _clips.length + 1,
+            separatorBuilder: (context, index) => const SizedBox(height: 10),
+            itemBuilder: (context, i) {
+              if (i < _clips.length) return ClipCard(clip: _clips[i], onTap: () => _openClip(i));
+              if (_error != null) return ErrorView(error: _error!, onRetry: _loadMore);
+              if (_done) {
+                return _clips.isEmpty
+                    ? const EmptyView(message: 'لا توجد مقاطع في هذا الباب بعد. كن أول من يقترح.')
+                    : const SizedBox.shrink();
+              }
+              // The loader row is on screen: fetch the next page (a short list never scrolls).
+              WidgetsBinding.instance.addPostFrameCallback((_) => _loadMore());
+              return const LoadingView();
+            },
+          ),
+        ),
+      ]),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: SubulColors.ink),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => SuggestScreen(initialBabId: _bab.id),
+          )),
+          icon: const Icon(Icons.add),
+          label: const Text('اقترح مقطعًا لهذا الباب'),
+        ),
+      ),
+    );
+  }
+}
+
+/// A clip in a list: thumbnail with its length, title, source and start time.
+class ClipCard extends StatelessWidget {
+  const ClipCard({super.key, required this.clip, required this.onTap});
+
+  final Clip clip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final length = clip.lengthSec;
+    final meta = [if (clip.source != null) clip.source!.name, 'يبدأ عند ${clock(clip.startSec)}'].join(' · ');
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Row(children: [
+            VideoThumb(url: clip.video.thumbnailUrl, width: 112, height: 64, label: length == null ? null : clock(length)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(clip.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.45)),
+                const SizedBox(height: 4),
+                Text(meta, style: const TextStyle(fontSize: 12, color: SubulColors.muted)),
+              ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+}

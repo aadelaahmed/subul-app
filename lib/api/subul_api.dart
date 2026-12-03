@@ -1,0 +1,87 @@
+import '../core/api_client.dart';
+import '../core/paged.dart';
+import '../models/models.dart';
+
+/// Every endpoint the public app uses: browsing (no sign-in) and the signed-in user's own actions.
+class SubulApi {
+  SubulApi(this._client);
+
+  final ApiClient _client;
+
+  // ---------------------------------------------------------------- Browse (public)
+
+  /// Published abwab for the home screen, in the admin's order.
+  Future<List<Bab>> babs() async =>
+      (await _client.get('/api/v1/babs') as List).map((e) => Bab.fromJson(e as Map<String, dynamic>)).toList();
+
+  Future<Bab> bab(String slug) async =>
+      Bab.fromJson(await _client.get('/api/v1/babs/${Uri.encodeComponent(slug)}') as Map<String, dynamic>);
+
+  /// Clips in a bab, in order. Pass the previous page's `nextCursor` to load more.
+  Future<BabClips> babClips(String slug, {String? cursor, int? limit}) async => BabClips.fromJson(
+        await _client.get('/api/v1/babs/${Uri.encodeComponent(slug)}/clips',
+            query: {'cursor': cursor, 'limit': limit}) as Map<String, dynamic>,
+      );
+
+  Future<Clip> clip(int id) async => Clip.fromJson(await _client.get('/api/v1/clips/$id') as Map<String, dynamic>);
+
+  Future<List<Source>> sources() async => (await _client.get('/api/v1/sources') as List)
+      .map((e) => Source.fromJson(e as Map<String, dynamic>))
+      .toList();
+
+  /// Published clips from one source, newest first.
+  Future<Paged<Clip>> sourceClips(int sourceId, {String? cursor, int? limit}) async => Paged.fromJson(
+        await _client.get('/api/v1/sources/$sourceId/clips', query: {'cursor': cursor, 'limit': limit})
+            as Map<String, dynamic>,
+        Clip.fromJson,
+      );
+
+  // ---------------------------------------------------------------- Sign-in
+
+  /// Exchange a Google ID token (from google_sign_in) for our access token.
+  Future<LoginResponse> signInWithGoogle(String idToken) async => LoginResponse.fromJson(
+        await _client.post('/api/v1/auth/google', {'idToken': idToken}) as Map<String, dynamic>,
+      );
+
+  /// Exchange an Apple identity token. Apple sends the name only on the first sign-in, so pass it then.
+  Future<LoginResponse> signInWithApple(String idToken, {String? displayName}) async => LoginResponse.fromJson(
+        await _client.post('/api/v1/auth/apple', {'idToken': idToken, 'displayName': displayName})
+            as Map<String, dynamic>,
+      );
+
+  /// Development only: works when the backend runs with the dev profile, 404 otherwise.
+  Future<LoginResponse> devSignIn(String name, {bool admin = false}) async => LoginResponse.fromJson(
+        await _client.post('/api/v1/auth/dev', {'name': name, 'admin': admin}) as Map<String, dynamic>,
+      );
+
+  Future<Me> me() async => Me.fromJson(await _client.get('/api/v1/me') as Map<String, dynamic>);
+
+  /// Deletes the signed-in account and its suggestions. Clips accepted from them stay, unlinked.
+  Future<void> deleteMe() => _client.delete('/api/v1/me');
+
+  // ---------------------------------------------------------------- Suggestions (signed in)
+
+  /// Suggest a clip for a bab. [reason] must be at least 10 characters. A start time written in the
+  /// link (?t=90) is used when [startSec] is null. 429 when today's limit is reached.
+  Future<MySubmission> suggest({
+    required String url,
+    required int babId,
+    required String reason,
+    int? startSec,
+    int? endSec,
+  }) async =>
+      MySubmission.fromJson(await _client.post('/api/v1/submissions', {
+        'url': url,
+        'babId': babId,
+        'reason': reason,
+        'startSec': startSec,
+        'endSec': endSec,
+      }) as Map<String, dynamic>);
+
+  /// My suggestions, newest first.
+  Future<Paged<MySubmission>> mySuggestions({String? cursor, int? limit}) async => Paged.fromJson(
+        await _client.get('/api/v1/me/submissions', query: {'cursor': cursor, 'limit': limit})
+            as Map<String, dynamic>,
+        MySubmission.fromJson,
+      );
+}

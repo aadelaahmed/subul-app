@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Option A: the paper background behind the app, and the green behind the launcher icon. -->
+    <color name="subul_ground">#F7F4EC</color>
+    <color name="subul_green">#2E6B5E</color>
+    <color name="ic_launcher_background">#2E6B5E</color>
+</resources>

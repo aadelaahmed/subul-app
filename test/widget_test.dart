@@ -1,0 +1,323 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:subul/api/admin_api.dart';
+import 'package:subul/api/subul_api.dart';
+import 'package:subul/app/home_shell.dart';
+import 'package:subul/common/messages.dart';
+import 'package:subul/core/api_client.dart';
+import 'package:subul/core/session.dart';
+import 'package:subul/features/account/account_screen.dart';
+import 'package:subul/features/admin/review_screen.dart';
+import 'package:subul/features/clip/clip_screen.dart';
+import 'package:subul/features/suggest/suggest_screen.dart';
+import 'package:subul/main.dart';
+import 'package:subul/models/models.dart';
+
+import 'helpers.dart';
+
+void main() {
+  testWidgets('home lists the published abwab with their clip counts', (tester) async {
+    final backend = FakeBackend()
+      ..on('GET /api/v1/babs', [
+        babJson(1, 'tawba', 'باب التوبة', clips: 4, description: 'للرجوع إلى الله'),
+        babJson(2, 'sabr', 'باب الصبر'),
+      ]);
+    await tester.pumpWidget(wrap(const HomeShell(), backend: backend));
+    await tester.pumpAndSettle();
+
+    expect(find.text('باب التوبة'), findsOneWidget);
+    expect(find.text('باب الصبر'), findsOneWidget);
+    expect(find.text('4 مقاطع'), findsOneWidget);
+    expect(find.text('لا مقاطع بعد'), findsOneWidget);
+  });
+
+  testWidgets('the real app widget starts on the home tab', (tester) async {
+    final backend = FakeBackend()..on('GET /api/v1/babs', [babJson(1, 'tawba', 'باب التوبة')]);
+    final session = Session(store: MemoryTokenStore());
+    final client = ApiClient(baseUrl: Uri.parse('http://localhost:8080'), httpClient: backend.client);
+    await tester.pumpWidget(SubulApp(session: session, api: SubulApi(client), admin: AdminApi(client), google: FakeGoogle(available: false)));
+    await tester.pumpAndSettle();
+    expect(find.text('باب التوبة'), findsOneWidget);
+    expect(find.text('الأبواب'), findsOneWidget); // bottom tab
+  });
+
+  testWidgets('the account button on the home header opens the account tab', (tester) async {
+    final backend = FakeBackend()..on('GET /api/v1/babs', [babJson(1, 'tawba', 'باب التوبة')]);
+    await tester.pumpWidget(wrap(const HomeShell(), backend: backend));
+    await tester.pumpAndSettle();
+    expect(find.text('سجّل الدخول لتقترح مقاطع'), findsNothing);
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.person_outline));
+    await tester.pumpAndSettle();
+    expect(find.text('سجّل الدخول لتقترح مقاطع'), findsOneWidget);
+  });
+
+  testWidgets('deleting the account asks first, then signs out', (tester) async {
+    final backend = FakeBackend()..on('DELETE /api/v1/me', null, status: 204);
+    final google = FakeGoogle();
+    await tester.pumpWidget(
+        wrap(const Scaffold(body: AccountScreen()), backend: backend, session: await signedInSession(), google: google));
+    await tester.pumpAndSettle();
+
+    await reveal(tester, find.text('حذف الحساب'));
+    await tester.tap(find.text('حذف الحساب'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+    expect(backend.requests, isEmpty);
+
+    await tester.tap(find.text('حذف الحساب'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('احذف حسابي'));
+    await tester.pumpAndSettle();
+    expect(backend.requests.single.method, 'DELETE');
+    expect(backend.requests.single.url.path, '/api/v1/me');
+    expect(google.signOuts, 1);
+    expect(find.text('سجّل الدخول لتقترح مقاطع'), findsOneWidget);
+    expect(find.text('حُذف حسابك.'), findsOneWidget);
+  });
+
+  group('clip screen "next"', () {
+    final bab = Bab.fromJson(babJson(1, 'tawba', 'باب التوبة', clips: 2));
+
+    Future<void> tapNext(WidgetTester tester) async {
+      await reveal(tester, find.text('المقطع التالي'));
+      await tester.tap(find.text('المقطع التالي'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('loads the bab\'s next page when the loaded clips run out', (tester) async {
+      final clips = [Clip.fromJson(clipJson(1))];
+      var calls = 0;
+      await tester.pumpWidget(wrap(
+          ClipScreen(bab: bab, clips: clips, index: 0, loadMore: () async {
+            calls++;
+            clips.add(Clip.fromJson(clipJson(2)));
+          }),
+          backend: FakeBackend()));
+      await tester.pumpAndSettle();
+      expect(find.text('باب التوبة · 1 من 2'), findsOneWidget);
+      await tapNext(tester);
+      expect(calls, 1);
+      expect(find.text('مقطع 2'), findsOneWidget);
+      expect(find.text('باب التوبة · 2 من 2'), findsOneWidget);
+    });
+
+    testWidgets('says so at the last clip', (tester) async {
+      await tester.pumpWidget(wrap(
+          ClipScreen(bab: bab, clips: [Clip.fromJson(clipJson(1))], index: 0, loadMore: () async {}),
+          backend: FakeBackend()));
+      await tester.pumpAndSettle();
+      await tapNext(tester);
+      expect(find.text('هذا آخر مقطع في الباب.'), findsOneWidget);
+    });
+  });
+
+  testWidgets('an unreachable server shows the reason in Arabic and a retry button', (tester) async {
+    final failing = MockClient((_) async => throw http.ClientException('Connection refused'));
+    final api = ApiClient(baseUrl: Uri.parse('http://localhost:8080'), httpClient: failing);
+    await tester.pumpWidget(SubulApp(session: Session(store: MemoryTokenStore()), api: SubulApi(api), admin: AdminApi(api), google: FakeGoogle(available: false)));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('تعذّر الاتصال بالخادم'), findsOneWidget);
+    expect(find.text('إعادة المحاولة'), findsOneWidget);
+  });
+
+  testWidgets('opening a bab loads its clips page by page', (tester) async {
+    final backend = FakeBackend()..on('GET /api/v1/babs', [babJson(1, 'tawba', 'باب التوبة', clips: 2)]);
+    backend.routes['GET /api/v1/babs/tawba/clips'] = (r) {
+      final second = r.url.queryParameters['cursor'] == 'NEXT';
+      return FakeBackend.json({
+        'bab': babJson(1, 'tawba', 'باب التوبة', clips: 2),
+        'items': [clipJson(second ? 2 : 1, start: second ? 125 : 90, source: 'برنامج')],
+        'nextCursor': second ? null : 'NEXT',
+      }, 200);
+    };
+    await tester.pumpWidget(wrap(const HomeShell(), backend: backend));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('باب التوبة'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('مقطع 1'), findsOneWidget);
+    expect(find.text('مقطع 2'), findsOneWidget);
+    expect(find.text('برنامج · يبدأ عند 2:05'), findsOneWidget);
+    expect(backend.requests.where((r) => r.url.path.endsWith('/clips')).length, 2);
+  });
+
+  testWidgets('suggesting needs an account', (tester) async {
+    final backend = FakeBackend()..on('GET /api/v1/babs', [babJson(1, 'tawba', 'باب التوبة')]);
+    await tester.pumpWidget(wrap(const SuggestScreen(initialBabId: 1), backend: backend));
+    await tester.pumpAndSettle();
+    expect(find.text('سجّل الدخول لتقترح مقاطع'), findsOneWidget);
+    expect(find.text('أرسل الاقتراح'), findsNothing);
+    expect(find.text('العنكبوت: 69'), findsOneWidget);
+  });
+
+  group('suggest form', () {
+    Future<FakeBackend> open(WidgetTester tester) async {
+      final backend = FakeBackend()..on('GET /api/v1/babs', [babJson(1, 'tawba', 'باب التوبة')]);
+      await tester.pumpWidget(
+          wrap(const SuggestScreen(initialBabId: 1), backend: backend, session: await signedInSession()));
+      await tester.pumpAndSettle();
+      return backend;
+    }
+
+    Future<void> fill(WidgetTester tester, {required String reason, String from = ''}) async {
+      await tester.enterText(find.widgetWithText(TextFormField, 'رابط الفيديو'), 'https://youtu.be/dQw4w9WgXcQ');
+      await tester.enterText(find.widgetWithText(TextFormField, 'من (اختياري)'), from);
+      await tester.enterText(find.widgetWithText(TextFormField, 'لماذا يناسب هذا الباب؟'), reason);
+      await tester.ensureVisible(find.text('أرسل الاقتراح'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('أرسل الاقتراح'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('checks the reason and the times before sending', (tester) async {
+      final backend = await open(tester);
+      await fill(tester, reason: 'قصير', from: '1:75');
+      expect(find.text(fieldMessage('reason')!), findsOneWidget);
+      expect(find.text('اكتب الوقت هكذا: 41:05'), findsOneWidget);
+      expect(backend.requests.where((r) => r.method == 'POST'), isEmpty);
+    });
+
+    testWidgets('shows a field the server rejected next to that field', (tester) async {
+      final backend = await open(tester);
+      backend.on('POST /api/v1/submissions', {
+        'status': 400,
+        'detail': 'url: Not a valid http(s) link',
+        'errors': {'url': 'Not a valid http(s) link'},
+      }, status: 400);
+      await fill(tester, reason: 'هذا الجزء يشرح التوبة بوضوح شديد');
+      expect(find.text(fieldMessage('url')!), findsOneWidget);
+    });
+
+    testWidgets('says when the link already has a start time', (tester) async {
+      await open(tester);
+      expect(find.text('إذا كان في الرابط وقت بداية (t=) نستخدمه تلقائيًا'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextFormField, 'رابط الفيديو'), 'https://youtu.be/dQw4w9WgXcQ?t=2465');
+      await tester.pump();
+      expect(find.text('وجدنا وقت البداية في الرابط: 41:05'), findsOneWidget);
+      expect(find.text('يمكنك إرسال 20 اقتراحًا في اليوم'), findsOneWidget);
+    });
+
+    testWidgets('sends the fields the backend expects', (tester) async {
+      final backend = await open(tester);
+      backend.on('POST /api/v1/submissions', {
+        'id': 9, 'url': 'https://youtu.be/dQw4w9WgXcQ', 'babId': 1, 'babName': 'باب التوبة', 'startSec': 90,
+        'endSec': null, 'reason': 'r', 'status': 'pending', 'createdAt': '2026-12-02T18:00:00Z',
+        'expiresAt': '2026-12-09T18:00:00Z', 'reviewNote': null, 'clipId': null,
+      });
+      await fill(tester, reason: 'هذا الجزء يشرح التوبة بوضوح شديد', from: '1:30');
+      final post = backend.requests.singleWhere((r) => r.method == 'POST');
+      expect(jsonDecode(post.body),
+          {'url': 'https://youtu.be/dQw4w9WgXcQ', 'babId': 1, 'reason': 'هذا الجزء يشرح التوبة بوضوح شديد', 'startSec': 90, 'endSec': null});
+      expect(post.headers['Authorization'], 'Bearer token');
+      expect(find.text('وصل اقتراحك. يراجعه المشرف خلال أسبوع.'), findsOneWidget);
+    });
+  });
+
+  testWidgets('my suggestions show each status in words', (tester) async {
+    Map<String, dynamic> item(int id, String status, {String? note}) => {
+          'id': id, 'url': 'https://youtu.be/x$id', 'babId': 1, 'babName': 'باب الصبر', 'startSec': null,
+          'endSec': null, 'reason': 'سبب $id', 'status': status, 'createdAt': '2026-12-02T18:00:00Z',
+          'expiresAt': DateTime.now().toUtc().add(const Duration(days: 6, hours: 1)).toIso8601String(),
+          'reviewNote': note, 'clipId': status == 'accepted' ? 3 : null,
+        };
+    final backend = FakeBackend()
+      ..on('GET /api/v1/babs', [])
+      ..on('GET /api/v1/me/submissions', {
+        'items': [item(1, 'pending'), item(2, 'accepted'), item(3, 'rejected', note: 'موجود بالفعل')],
+        'nextCursor': null,
+      });
+    await tester.pumpWidget(wrap(const HomeShell(), backend: backend, session: await signedInSession()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اقتراحاتي').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('قيد المراجعة'), findsOneWidget);
+    expect(find.text('تنتهي المهلة بعد 6 أيام'), findsOneWidget);
+    expect(find.text('قُبل'), findsOneWidget);
+    expect(find.text('ملاحظة المشرف: موجود بالفعل'), findsOneWidget);
+  });
+
+  testWidgets('admin review accepts a suggestion as a new clip', (tester) async {
+    final backend = FakeBackend()
+      ..on('GET /api/v1/admin/submissions', [
+        {
+          'videoKey': 'youtube:dQw4w9WgXcQ', 'count': 1, 'earliestExpiresAt': '2026-12-09T18:00:00Z',
+          'existingClips': [],
+          'items': [
+            {
+              'id': 7, 'userId': 2, 'userName': 'سارة', 'url': 'https://youtu.be/dQw4w9WgXcQ',
+              'videoKey': 'youtube:dQw4w9WgXcQ', 'babId': 1, 'babName': 'باب الرجاء', 'startSec': 2430, 'endSec': null,
+              'reason': 'أعاد لي الأمل', 'status': 'pending', 'createdAt': '2026-12-02T18:00:00Z',
+              'expiresAt': '2026-12-09T18:00:00Z', 'reviewedBy': null, 'reviewedAt': null, 'reviewNote': null, 'clipId': null,
+            }
+          ],
+        }
+      ])
+      ..on('POST /api/v1/admin/submissions/7/accept', {
+        'id': 7, 'userId': 2, 'userName': 'سارة', 'url': 'u', 'videoKey': 'k', 'babId': 1, 'babName': 'b',
+        'reason': 'r', 'status': 'accepted', 'createdAt': '2026-12-02T18:00:00Z', 'expiresAt': '2026-12-09T18:00:00Z',
+        'clipId': 11,
+      });
+    await tester.pumpWidget(wrap(const ReviewScreen(), backend: backend, session: await signedInSession(admin: true)));
+    await tester.pumpAndSettle();
+    expect(find.text('أعاد لي الأمل'), findsOneWidget);
+    expect(find.text('40:30 →'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'قبول'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'عنوان المقطع'), 'الأمل بعد الشدة');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'قبول').last);
+    await tester.pumpAndSettle();
+
+    final post = backend.requests.singleWhere((r) => r.method == 'POST');
+    expect(jsonDecode(post.body)['title'], 'الأمل بعد الشدة');
+    expect(find.text('قُبل الاقتراح'), findsOneWidget);
+  });
+
+  group('Google sign-in', () {
+    testWidgets('sends the Google ID token to the backend and signs in', (tester) async {
+      final backend = FakeBackend()
+        ..on('POST /api/v1/auth/google', {
+          'accessToken': 'ours',
+          'expiresAt': DateTime.now().toUtc().add(const Duration(days: 14)).toIso8601String(),
+          'user': {'id': 3, 'displayName': 'Adel Ahmed', 'email': 'adel@example.com', 'role': 'user'},
+        });
+      final google = FakeGoogle(token: 'from-google');
+      await tester.pumpWidget(wrap(const Scaffold(body: AccountScreen()), backend: backend, google: google));
+      await tester.tap(find.text('المتابعة بحساب Google'));
+      await tester.pumpAndSettle();
+
+      final post = backend.requests.singleWhere((r) => r.url.path == '/api/v1/auth/google');
+      expect(jsonDecode(post.body), {'idToken': 'from-google'});
+      expect(find.text('Adel Ahmed'), findsOneWidget); // the profile replaced the sign-in view
+
+      await tester.tap(find.text('تسجيل الخروج'));
+      await tester.pumpAndSettle();
+      expect(google.signOuts, 1);
+      expect(find.text('المتابعة بحساب Google'), findsOneWidget);
+    });
+
+    testWidgets('a cancelled picker changes nothing', (tester) async {
+      final backend = FakeBackend();
+      await tester.pumpWidget(
+          wrap(const Scaffold(body: AccountScreen()), backend: backend, google: FakeGoogle(token: null)));
+      await tester.tap(find.text('المتابعة بحساب Google'));
+      await tester.pumpAndSettle();
+      expect(backend.requests, isEmpty);
+      expect(find.text('المتابعة بحساب Google'), findsOneWidget);
+    });
+
+    testWidgets('without client ids the button says it is not ready yet', (tester) async {
+      await tester.pumpWidget(wrap(const Scaffold(body: AccountScreen()), backend: FakeBackend()));
+      await tester.tap(find.text('المتابعة بحساب Google'));
+      await tester.pump();
+      expect(find.textContaining('سيعمل بعد ربط التطبيق'), findsOneWidget);
+    });
+  });
+}

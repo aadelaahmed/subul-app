@@ -1,0 +1,164 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/app_scope.dart';
+import '../../app/theme.dart';
+import '../../common/format.dart';
+import '../../common/widgets.dart';
+import '../../models/models.dart';
+import '../account/sign_in_view.dart';
+
+/// "اقتراحاتي": the signed-in user's suggestions, newest first, with what happened to each.
+class MySuggestionsScreen extends StatelessWidget {
+  const MySuggestionsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final session = AppScope.of(context).session;
+    return SafeArea(
+      child: ListenableBuilder(
+        listenable: session,
+        builder: (context, _) => session.isSignedIn
+            // Keyed by user, so signing in as someone else starts a fresh list.
+            ? _MySuggestionsList(key: ValueKey(session.user?.id))
+            : const SignInView(reason: 'سجّل الدخول لترى اقتراحاتك وما حدث لكل واحد منها.'),
+      ),
+    );
+  }
+}
+
+class _MySuggestionsList extends StatefulWidget {
+  const _MySuggestionsList({super.key});
+
+  @override
+  State<_MySuggestionsList> createState() => _MySuggestionsListState();
+}
+
+class _MySuggestionsListState extends State<_MySuggestionsList> {
+  final List<MySubmission> _items = [];
+  String? _cursor;
+  bool _loading = false;
+  bool _done = false;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadMore());
+  }
+
+  Future<void> _refresh() async {
+    setState(() {
+      _items.clear();
+      _cursor = null;
+      _done = false;
+    });
+    await _loadMore();
+  }
+
+  Future<void> _loadMore() async {
+    if (_loading || _done || !mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final page = await AppScope.of(context).api.mySuggestions(cursor: _cursor);
+      if (!mounted) return;
+      setState(() {
+        _items.addAll(page.items);
+        _cursor = page.nextCursor;
+        _done = !page.hasMore;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        itemCount: _items.length + 2,
+        separatorBuilder: (context, index) => const SizedBox(height: 10),
+        itemBuilder: (context, i) {
+          if (i == 0) {
+            return const Padding(
+              padding: EdgeInsets.fromLTRB(4, 24, 4, 4),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('اقتراحاتي', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+                SizedBox(height: 6),
+                Text('كل اقتراح ينتظر المراجعة أسبوعًا. إذا قُبل يظهر في الباب للجميع.',
+                    style: TextStyle(fontSize: 13.5, color: SubulColors.muted, height: 1.6)),
+              ]),
+            );
+          }
+          final index = i - 1;
+          if (index < _items.length) return SuggestionCard(item: _items[index]);
+          if (_error != null) return ErrorView(error: _error!, onRetry: _loadMore);
+          if (_done) {
+            return _items.isEmpty
+                ? const EmptyView(message: 'لم ترسل اقتراحات بعد. افتح بابًا واقترح مقطعًا نفعك.')
+                : const SizedBox.shrink();
+          }
+          WidgetsBinding.instance.addPostFrameCallback((_) => _loadMore());
+          return const LoadingView();
+        },
+      ),
+    );
+  }
+}
+
+class SuggestionCard extends StatelessWidget {
+  const SuggestionCard({super.key, required this.item});
+
+  final MySubmission item;
+
+  @override
+  Widget build(BuildContext context) {
+    final (label, bg, fg) = switch (item.status) {
+      SubmissionStatus.pending => ('قيد المراجعة', SubulColors.pendingBg, SubulColors.pendingFg),
+      SubmissionStatus.accepted => ('قُبل', SubulColors.acceptedBg, SubulColors.acceptedFg),
+      SubmissionStatus.rejected => ('لم يُقبل', SubulColors.rejectedBg, SubulColors.rejectedFg),
+      SubmissionStatus.expired => ('انتهت المهلة', SubulColors.expiredBg, SubulColors.expiredFg),
+      SubmissionStatus.unknown => ('—', SubulColors.expiredBg, SubulColors.expiredFg),
+    };
+    final (note, noteColor) = switch (item.status) {
+      SubmissionStatus.pending => ('تنتهي المهلة ${daysLeftLabel(item.expiresAt)}', SubulColors.muted),
+      SubmissionStatus.accepted => ('أُضيف إلى الباب', SubulColors.acceptedFg),
+      SubmissionStatus.rejected =>
+        (item.reviewNote == null ? 'لم يُقبل هذه المرة' : 'ملاحظة المشرف: ${item.reviewNote}', SubulColors.rejectedFg),
+      SubmissionStatus.expired => ('لم يُراجع خلال أسبوع، يمكنك إرساله مرة أخرى', SubulColors.muted),
+      SubmissionStatus.unknown => ('', SubulColors.muted),
+    };
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text(item.babName,
+                  style: const TextStyle(fontFamily: kDisplayFont, fontSize: 18, fontWeight: FontWeight.w700)),
+            ),
+            Pill(text: label, background: bg, foreground: fg),
+          ]),
+          const SizedBox(height: 6),
+          Text(item.url,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textDirection: TextDirection.ltr,
+              style: const TextStyle(fontSize: 12.5, color: SubulColors.muted)),
+          const SizedBox(height: 6),
+          Text(item.reason, style: const TextStyle(fontSize: 14, height: 1.65, color: Color(0xFF36423E))),
+          if (note.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(note, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: noteColor)),
+          ],
+        ]),
+      ),
+    );
+  }
+}
