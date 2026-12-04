@@ -39,8 +39,11 @@ class ReviewScenario extends Scenario {
     if (aisha == null || omar == null || s1 == null || s2 == null || s3 == null || s4 == null) return;
 
     await r.expectError('Users cannot open the review queue', 403, () => r.admin.reviewQueue());
+    await r.expectError('Users cannot read the waiting count', 403, () => r.admin.pendingCount());
 
     r.use(admin);
+    final waitingBefore = await r.step('Admin: waiting count (the badge)', r.admin.pendingCount, (n) => '$n waiting');
+    r.check('The count includes the 4 new suggestions', (waitingBefore ?? 0) >= 4);
     final queue = await r.step('Admin: waiting suggestions', () => r.admin.reviewQueue(), (q) => '${q.length} videos');
     final groupX = queue?.where((g) => g.videoKey == 'youtube:$shared').firstOrNull;
     r.check('Both links of video X are one group of 2',
@@ -62,6 +65,9 @@ class ReviewScenario extends Scenario {
     await r.step('Reject Omar\'s other one with a note', () =>
         r.admin.reject(s4.id, note: 'Not about this topic ${r.tag}'), (s) => s.status.name);
 
+    final waitingAfter = await r.step('Admin: waiting count after review', r.admin.pendingCount, (n) => '$n waiting');
+    r.check('The badge went down by 4', waitingBefore != null && waitingAfter == waitingBefore - 4,
+        'before $waitingBefore, after $waitingAfter');
     final after = await r.step('Admin: waiting suggestions after review', () => r.admin.reviewQueue());
     r.check('None of them is waiting any more',
         !(after?.any((g) => g.items.any((s) => [s1.id, s2.id, s3.id, s4.id].contains(s.id))) ?? true));

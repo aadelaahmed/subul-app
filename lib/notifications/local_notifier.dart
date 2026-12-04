@@ -1,0 +1,119 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
+import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+
+import 'notifier.dart';
+
+/// Scheduled notifications on Android and iOS through flutter_local_notifications.
+///
+/// Every reminder is a weekly notification (day of week + time), so it keeps repeating without the app
+/// running. Android may deliver it a few minutes late ("inexact"): exact alarms need an extra permission
+/// that a reminder does not justify.
+class LocalNotifier implements Notifier {
+  LocalNotifier([FlutterLocalNotificationsPlugin? plugin]) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+
+  final FlutterLocalNotificationsPlugin _plugin;
+
+  static const _channels = {
+    'daily': ('مقطع اليوم', 'تذكير يومي بمقطع قصير'),
+    'suggest': ('اقتراح مقطع', 'تذكير باقتراح مقطع نفعك'),
+  };
+
+  @override
+  bool get supported =>
+      !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+
+  @override
+  Future<void> init({required void Function(String payload) onTap}) async {
+    tzdata.initializeTimeZones();
+    try {
+      final zone = await FlutterTimezone.getLocalTimezone();
+      tz.setLocalLocation(tz.getLocation(zone.identifier));
+    } catch (_) {
+      // Unknown zone name: most of our users are in Egypt.
+      tz.setLocalLocation(tz.getLocation('Africa/Cairo'));
+    }
+    await _plugin.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('@drawable/ic_notification'),
+        // Permission is asked later, from the app's own opt-in card, not at first launch.
+        iOS: DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
+      ),
+      onDidReceiveNotificationResponse: (response) {
+        final payload = response.payload;
+        if (payload != null && payload.isNotEmpty) onTap(payload);
+      },
+    );
+  }
+
+  @override
+  Future<String?> launchPayload() async {
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    if (details == null || !details.didNotificationLaunchApp) return null;
+    return details.notificationResponse?.payload;
+  }
+
+  @override
+  Future<bool> requestPermission() async {
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (android != null) {
+      final granted = await android.requestNotificationsPermission();
+      return granted ?? await android.areNotificationsEnabled() ?? false;
+    }
+    final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
+    if (ios != null) {
+      return await ios.requestPermissions(alert: true, badge: false, sound: true) ?? false;
+    }
+    return false;
+  }
+
+  @override
+  Future<void> scheduleWeekly({
+    required int id,
+    required String channel,
+    required String title,
+    required String body,
+    required int weekday,
+    required int hour,
+    required int minute,
+    required String payload,
+  }) async {
+    final (name, description) = _channels[channel] ?? (channel, channel);
+    await _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: nextWeekly(tz.TZDateTime.now(tz.local), weekday, hour, minute),
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(channel, name, channelDescription: description),
+        iOS: const DarwinNotificationDetails(),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+      payload: payload,
+    );
+  }
+
+  @override
+  Future<void> cancel(Iterable<int> ids) async {
+    for (final id in ids) {
+      await _plugin.cancel(id: id);
+    }
+  }
+
+  /// The first [weekday] at [hour]:[minute] after [now], built from the calendar date (not by adding
+  /// 24-hour steps) so a daylight-saving change never shifts it by an hour.
+  static tz.TZDateTime nextWeekly(tz.TZDateTime now, int weekday, int hour, int minute) {
+    for (var i = 0; i <= 7; i++) {
+      final t = tz.TZDateTime(now.location, now.year, now.month, now.day + i, hour, minute);
+      if (t.weekday == weekday && t.isAfter(now)) return t;
+    }
+    return tz.TZDateTime(now.location, now.year, now.month, now.day + 7, hour, minute);
+  }
+}

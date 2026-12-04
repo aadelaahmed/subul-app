@@ -78,3 +78,22 @@ int? startFromLink(String link) {
   final total = int.parse(m.group(1) ?? '0') * 3600 + int.parse(m.group(2) ?? '0') * 60 + int.parse(m.group(3) ?? '0');
   return total > 0 ? total : null;
 }
+
+/// "8:00 م" / "7:30 ص" for a time of day on a 12-hour clock.
+String timeOfDayLabel(int hour, int minute) {
+  final h12 = hour % 12 == 0 ? 12 : hour % 12;
+  return '$h12:${minute.toString().padLeft(2, '0')} ${hour < 12 ? 'ص' : 'م'}';
+}
+
+const _weekdayNames = {1: 'الاثنين', 2: 'الثلاثاء', 3: 'الأربعاء', 4: 'الخميس', 5: 'الجمعة', 6: 'السبت', 7: 'الأحد'};
+
+/// "كل يوم", "الجمعة", "الثلاثاء والجمعة", "السبت والاثنين والخميس" for ISO weekdays (1 = Monday).
+/// Listed from Saturday, the way the week is read in Egypt.
+String weekdaysLabel(List<int> days) {
+  final set = days.where(_weekdayNames.containsKey).toSet();
+  if (set.length == 7) return 'كل يوم';
+  if (set.isEmpty) return 'لا أيام';
+  const order = [6, 7, 1, 2, 3, 4, 5];
+  final names = [for (final d in order) if (set.contains(d)) _weekdayNames[d]!];
+  return names.join(' و');
+}

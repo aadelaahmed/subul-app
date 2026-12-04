@@ -1,10 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../common/messages.dart';
+import '../core/api_exception.dart';
 import '../features/abwab/abwab_screen.dart';
 import '../features/account/account_screen.dart';
+import '../features/admin/pending_reviews.dart';
+import '../features/clip/clip_screen.dart';
+import '../features/suggest/suggest_screen.dart';
 import '../features/suggestions/my_suggestions_screen.dart';
+import '../notifications/reminders.dart';
+import 'app_scope.dart';
 
 /// The three tabs of the design: الأبواب · اقتراحاتي · حسابي. Each tab keeps its place when you switch.
+///
+/// Also opens what a tapped reminder asks for, and keeps the admin's "waiting for review" badge fresh
+/// (on start, when the app comes back to the front, and when the account tab opens).
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -12,26 +22,123 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _tab = 0;
+  Reminders? _reminders;
+  PendingReviews? _pending;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = AppScope.of(context);
+    if (!identical(_reminders, scope.reminders)) {
+      _reminders?.tapped.removeListener(_onReminderTapped);
+      _reminders = scope.reminders;
+      _reminders?.tapped.addListener(_onReminderTapped);
+      // The app may have been started by a tap, before this screen existed.
+      WidgetsBinding.instance.addPostFrameCallback((_) => _onReminderTapped());
+    }
+    _pending = scope.pendingReviews;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _pending?.refresh());
+  }
+
+  @override
+  void dispose() {
+    _reminders?.tapped.removeListener(_onReminderTapped);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _pending?.refresh();
+  }
+
+  void _onReminderTapped() {
+    final payload = _reminders?.tapped.value;
+    if (payload == null || !mounted) return;
+    _reminders!.tapped.value = null;
+    switch (payload) {
+      case ReminderPayload.daily:
+        _openDailyClip();
+      case ReminderPayload.suggest:
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SuggestScreen()));
+    }
+  }
+
+  /// The next clip of the daily bab, in order, one per reminder.
+  Future<void> _openDailyClip() async {
+    final scope = AppScope.of(context);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final slug = scope.reminders?.config.daily.babSlug;
+    if (slug == null) return;
+    try {
+      final page = await scope.api.babClips(slug, limit: 100);
+      if (page.items.isEmpty) {
+        messenger.showSnackBar(const SnackBar(content: Text('لا مقاطع في باب اليوم بعد.')));
+        return;
+      }
+      final index = scope.reminders!.nextDailyIndex(page.items.length);
+      navigator.push(MaterialPageRoute<void>(
+        builder: (_) => ClipScreen(bab: page.bab, clips: List.of(page.items), index: index),
+      ));
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(e.isNotFound ? 'باب مقطع اليوم غير متاح الآن.' : errorMessage(e)),
+      ));
+    }
+  }
+
+  void _select(int tab) {
+    setState(() => _tab = tab);
+    if (tab == 2) _pending?.refresh();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final pending = AppScope.of(context).pendingReviews;
     return Scaffold(
       body: IndexedStack(index: _tab, children: [
-        AbwabScreen(onAccount: () => setState(() => _tab = 2)),
+        AbwabScreen(onAccount: () => _select(2)),
         const MySuggestionsScreen(),
         const AccountScreen(),
       ]),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الأبواب'),
-          NavigationDestination(icon: Icon(Icons.list_alt_outlined), selectedIcon: Icon(Icons.list_alt), label: 'اقتراحاتي'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'حسابي'),
-        ],
+      bottomNavigationBar: ListenableBuilder(
+        listenable: pending ?? const _Never(),
+        builder: (context, _) {
+          final count = pending?.count ?? 0;
+          Widget badged(IconData icon) => count == 0 ? Icon(icon) : Badge.count(count: count, child: Icon(icon));
+          return NavigationBar(
+            selectedIndex: _tab,
+            onDestinationSelected: _select,
+            destinations: [
+              const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الأبواب'),
+              const NavigationDestination(
+                  icon: Icon(Icons.list_alt_outlined), selectedIcon: Icon(Icons.list_alt), label: 'اقتراحاتي'),
+              NavigationDestination(
+                  icon: badged(Icons.person_outline), selectedIcon: badged(Icons.person), label: 'حسابي'),
+            ],
+          );
+        },
       ),
     );
   }
+}
+
+/// A Listenable that never fires, for when there is no badge to watch.
+class _Never implements Listenable {
+  const _Never();
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
 }

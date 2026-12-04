@@ -1,0 +1,62 @@
+/// What the reminders need from the phone's notification system. The real one is
+/// `LocalNotifier` (flutter_local_notifications); tests use a fake that records calls.
+abstract class Notifier {
+  /// False where scheduled notifications don't exist (web, desktop, tests without a fake).
+  bool get supported;
+
+  /// Sets up channels and the time zone. [onTap] gets the payload of a notification the user taps
+  /// while the app is running or in the background.
+  Future<void> init({required void Function(String payload) onTap});
+
+  /// The payload of the notification that started the app (it was not running), if any.
+  Future<String?> launchPayload();
+
+  /// Asks the user (Android 13+, iOS). True when notifications may be shown.
+  Future<bool> requestPermission();
+
+  /// Shows [title]/[body] every week on [weekday] (1 = Monday) at [hour]:[minute], phone time.
+  Future<void> scheduleWeekly({
+    required int id,
+    required String channel,
+    required String title,
+    required String body,
+    required int weekday,
+    required int hour,
+    required int minute,
+    required String payload,
+  });
+
+  Future<void> cancel(Iterable<int> ids);
+}
+
+/// For platforms without notifications: does nothing.
+class NoNotifier implements Notifier {
+  const NoNotifier();
+
+  @override
+  bool get supported => false;
+
+  @override
+  Future<void> init({required void Function(String payload) onTap}) async {}
+
+  @override
+  Future<String?> launchPayload() async => null;
+
+  @override
+  Future<bool> requestPermission() async => false;
+
+  @override
+  Future<void> scheduleWeekly({
+    required int id,
+    required String channel,
+    required String title,
+    required String body,
+    required int weekday,
+    required int hour,
+    required int minute,
+    required String payload,
+  }) async {}
+
+  @override
+  Future<void> cancel(Iterable<int> ids) async {}
+}

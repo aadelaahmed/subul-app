@@ -142,6 +142,10 @@ class AdminApi {
 
   // ---------------------------------------------------------------- Suggestions review
 
+  /// How many suggestions wait for review (the badge on حسابي).
+  Future<int> pendingCount() async =>
+      ((await _client.get('$_base/submissions/count') as Map<String, dynamic>)['pending'] as num?)?.toInt() ?? 0;
+
   /// Grouped by video, soonest to expire first. [status]: pending, accepted, rejected or expired.
   Future<List<ReviewGroup>> reviewQueue({String status = 'pending'}) async =>
       (await _client.get('$_base/submissions', query: {'status': status}) as List)

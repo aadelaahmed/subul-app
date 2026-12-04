@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../../common/format.dart';
 import '../../common/widgets.dart';
 import '../../models/models.dart';
+import '../../notifications/reminders_screen.dart';
 import '../bab/bab_screen.dart';
 
 /// Home: every published bab, in the admin's order. Tapping one opens its clips.
@@ -43,6 +44,7 @@ class _AbwabScreenState extends State<AbwabScreen> {
         onRefresh: _reload,
         child: CustomScrollView(slivers: [
           SliverToBoxAdapter(child: _Header(onAccount: widget.onAccount)),
+          const SliverToBoxAdapter(child: ReminderPromptCard()),
           FutureBuilder<List<Bab>>(
             future: _babs,
             builder: (context, snap) {
@@ -83,6 +85,16 @@ class _Header extends StatelessWidget {
                   style: TextStyle(
                       fontFamily: kDisplayFont, fontSize: 40, fontWeight: FontWeight.w700, color: SubulColors.primary, height: 1.1)),
             ),
+            if (AppScope.of(context).reminders?.supported ?? false) ...[
+              IconButton.filledTonal(
+                tooltip: 'التذكيرات',
+                style: IconButton.styleFrom(backgroundColor: const Color(0xFFECE6D8), foregroundColor: SubulColors.ink),
+                onPressed: () =>
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
+                icon: const Icon(Icons.notifications_none),
+              ),
+              const SizedBox(width: 8),
+            ],
             if (onAccount != null)
               IconButton.filledTonal(
                 tooltip: 'حسابي',

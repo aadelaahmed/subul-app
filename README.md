@@ -8,7 +8,10 @@ lib/
   main.dart                     starts the app: session, API clients, Arabic locale, theme
   app/        app_scope.dart    hands api/admin/session to every screen (no state package)
               theme.dart        colors and fonts of the design
-              home_shell.dart   the three tabs
+              home_shell.dart   the three tabs; opens what a tapped reminder asks for; admin badge
+  notifications/                the phone reminders (daily clip, suggest a clip): server settings,
+                                user choices, scheduling (local_notifier.dart is the only plugin file),
+                                the opt-in card and the reminders screen
   features/   abwab/            home: published abwab grid
               bab/              a bab's clips, paged; "suggest a clip" button
               clip/             one clip: time range, length, open in YouTube at the start
@@ -17,7 +20,8 @@ lib/
               account/          sign-in (Google with --dart-define ids; Apple later; dev sign-in in debug), profile
               admin/            dashboard (totals; abwab and their items side by side on wide screens),
                                 new/edit bab, drag items into order, publish, clip editor (paste a link ->
-                                fetch -> title/times/abwab), review queue for suggestions
+                                fetch -> title/times/abwab), review queue for suggestions,
+                                waiting-suggestions count (pending_reviews.dart)
   common/     format.dart       41:05 clocks, Arabic counting words, "بعد 6 أيام"
               messages.dart     Arabic error messages for every ApiException case
               widgets.dart      loading, error+retry, empty, pills, thumbnails
@@ -26,7 +30,7 @@ lib/
   models/                       one class per JSON shape
   dev/        scenarios/        the scenario kit: named API flows (browse, admin, suggest, review, links, security, seed)
               backend_check_screen.dart   runs them in the app (debug builds)
-tool/         flutter-check.ps1, scenarios.dart (command-line runner)
+tool/         flutter-check.ps1, build-debug.ps1 (Android build check), scenarios.dart (command-line runner)
 assets/fonts/                   Amiri, IBM Plex Sans Arabic (downloaded by flutter-check)
 ```
 

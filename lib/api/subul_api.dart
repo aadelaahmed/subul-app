@@ -1,6 +1,7 @@
 import '../core/api_client.dart';
 import '../core/paged.dart';
 import '../models/models.dart';
+import '../notifications/reminder_config.dart';
 
 /// Every endpoint the public app uses: browsing (no sign-in) and the signed-in user's own actions.
 class SubulApi {
@@ -35,6 +36,10 @@ class SubulApi {
             as Map<String, dynamic>,
         Clip.fromJson,
       );
+
+  /// Wording, days and default time of the phone's reminders (public).
+  Future<ReminderConfig> reminders() async =>
+      ReminderConfig.fromJson(await _client.get('/api/v1/reminders') as Map<String, dynamic>);
 
   // ---------------------------------------------------------------- Sign-in
 

@@ -6,7 +6,9 @@ import '../../common/messages.dart';
 import '../../core/api_exception.dart';
 import '../../core/config.dart';
 import '../../dev/backend_check_screen.dart';
+import '../../notifications/reminders_screen.dart';
 import '../admin/dashboard_screen.dart';
+import '../admin/pending_reviews.dart';
 import '../admin/review_screen.dart';
 import 'sign_in_view.dart';
 
@@ -84,13 +86,18 @@ class AccountScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 10),
+              Card(child: _ReviewTile(pending: AppScope.of(context).pendingReviews)),
+            ],
+            if (AppScope.of(context).reminders?.supported ?? false) ...[
+              const SizedBox(height: 10),
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.fact_check_outlined, color: SubulColors.primary),
-                  title: const Text('مراجعة الاقتراحات'),
-                  subtitle: const Text('للمشرف: اقبل أو ارفض ما أرسله المستخدمون'),
+                  leading: const Icon(Icons.notifications_none, color: SubulColors.primary),
+                  title: const Text('التذكيرات'),
+                  subtitle: const Text('مقطع اليوم ودعوة الاقتراح: شغّلها أو غيّر وقتها'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReviewScreen())),
+                  onTap: () =>
+                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
                 ),
               ),
             ],
@@ -126,4 +133,33 @@ class AccountScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// "مراجعة الاقتراحات" with the number waiting, refreshed when the admin comes back from reviewing.
+class _ReviewTile extends StatelessWidget {
+  const _ReviewTile({required this.pending});
+
+  final PendingReviews? pending;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = pending;
+    if (p == null) return _tile(context, 0);
+    return ListenableBuilder(listenable: p, builder: (context, _) => _tile(context, p.count));
+  }
+
+  Widget _tile(BuildContext context, int count) => ListTile(
+        leading: const Icon(Icons.fact_check_outlined, color: SubulColors.primary),
+        title: const Text('مراجعة الاقتراحات'),
+        subtitle: Text(count == 0
+            ? 'للمشرف: اقبل أو ارفض ما أرسله المستخدمون'
+            : '${count == 1 ? 'اقتراح واحد ينتظر' : '$count اقتراحات تنتظر'} المراجعة'),
+        trailing: count == 0
+            ? const Icon(Icons.chevron_right)
+            : Badge.count(count: count, child: const Icon(Icons.chevron_right)),
+        onTap: () async {
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReviewScreen()));
+          await pending?.refresh();
+        },
+      );
 }

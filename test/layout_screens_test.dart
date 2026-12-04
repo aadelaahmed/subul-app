@@ -10,7 +10,9 @@ import 'package:subul/features/admin/sources_screen.dart';
 import 'package:subul/features/bab/bab_screen.dart';
 import 'package:subul/features/clip/clip_screen.dart';
 import 'package:subul/features/suggestions/my_suggestions_screen.dart';
+import 'package:subul/features/abwab/abwab_screen.dart';
 import 'package:subul/models/models.dart';
+import 'package:subul/notifications/reminders_screen.dart';
 
 import 'helpers.dart';
 
@@ -89,6 +91,8 @@ const _importPaste = 'الباب\tالرابط\tالعنوان\tالمصدر\n'
 
 // ---------- The cases ----------
 
+void _noop() {}
+
 class _Case {
   const _Case(
     this.name, {
@@ -99,6 +103,7 @@ class _Case {
     this.open,
     this.actions = const [],
     this.fields = const {},
+    this.reminders = false,
   });
 
   final String name;
@@ -117,6 +122,9 @@ class _Case {
 
   /// Field label -> text to type. Cases with fields also run with the keyboard up.
   final Map<String, String> fields;
+
+  /// Runs with the phone reminders on (a fake notifier), like the real app.
+  final bool reminders;
 }
 
 /// A button's text or an icon button's tooltip.
@@ -210,6 +218,28 @@ final _cases = <_Case>[
         'nextCursor': null,
       },
     },
+  ),
+
+  _Case(
+    'home with the reminder card',
+    build: () => const AbwabScreen(onAccount: _noop),
+    reminders: true,
+    routes: {
+      'GET /api/v1/reminders': remindersJson(),
+      'GET /api/v1/babs': [babJson(1, 'tawba', _longBab, clips: 3, description: _longText)],
+    },
+    actions: ['التذكيرات', 'حسابي', 'نعم، ذكّرني', 'ليس الآن', _longBab],
+  ),
+  _Case(
+    'reminders screen (both on)',
+    build: () => const RemindersScreen(),
+    reminders: true,
+    routes: {'GET /api/v1/reminders': remindersJson()},
+    open: (tester) async {
+      await _tapAction(tester, 'مقطع اليوم');
+      await _tapAction(tester, 'اقتراح مقطع');
+    },
+    actions: ['مقطع اليوم', 'كل يوم · 8:00 م', 'اقتراح مقطع', 'الثلاثاء والجمعة · 9:00 م'],
   ),
 
   // Admin
@@ -384,7 +414,8 @@ Future<void> _check(WidgetTester tester, _Case c, Size screen, double scale, {do
   final backend = FakeBackend();
   c.routes.forEach(backend.on);
   final session = c.signedIn ? await signedInSession(admin: c.admin) : null;
-  await tester.pumpWidget(wrap(c.build(), backend: backend, session: session, textScale: scale));
+  await tester.pumpWidget(wrap(c.build(),
+      backend: backend, session: session, textScale: scale, notifier: c.reminders ? FakeNotifier() : null));
   await tester.pumpAndSettle();
   _expectNoError(tester, 'on first layout');
   if (c.open != null) {

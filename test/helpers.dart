@@ -12,7 +12,10 @@ import 'package:subul/app/theme.dart';
 import 'package:subul/core/api_client.dart';
 import 'package:subul/core/google_auth.dart';
 import 'package:subul/core/session.dart';
+import 'package:subul/features/admin/pending_reviews.dart';
 import 'package:subul/models/models.dart';
+import 'package:subul/notifications/notifier.dart';
+import 'package:subul/notifications/reminders.dart';
 
 /// A fake backend: answers by "METHOD /path", records every request.
 class FakeBackend {
@@ -94,15 +97,29 @@ class FakeGoogle implements GoogleIdTokens {
 /// Wraps [child] the way the app does: scope, theme, Arabic locale.
 ///
 /// [textScale] simulates the phone's font-size setting (1.0 = default; 2.0 = largest common setting).
+///
+/// With [notifier], the app's reminders run on it (and start, reading GET /api/v1/reminders from
+/// [backend]); with [badges], the admin's pending-review count is wired too.
 Widget wrap(Widget child,
-    {required FakeBackend backend, Session? session, GoogleIdTokens? google, double textScale = 1.0}) {
+    {required FakeBackend backend,
+    Session? session,
+    GoogleIdTokens? google,
+    double textScale = 1.0,
+    Notifier? notifier,
+    bool badges = false}) {
   final s = session ?? Session(store: MemoryTokenStore());
   final client = ApiClient(baseUrl: Uri.parse('http://localhost:8080'), httpClient: backend.client, token: () => s.token);
+  final api = SubulApi(client);
+  final admin = AdminApi(client);
+  final reminders = notifier == null ? null : Reminders(api: api, notifier: notifier, store: MemoryTokenStore());
+  reminders?.start();
   return AppScope(
-    api: SubulApi(client),
-    admin: AdminApi(client),
+    api: api,
+    admin: admin,
     session: s,
     google: google ?? FakeGoogle(available: false),
+    reminders: reminders,
+    pendingReviews: badges ? PendingReviews(admin: admin, session: s) : null,
     child: MaterialApp(
       theme: buildTheme(),
       locale: const Locale('ar'),
@@ -150,3 +167,89 @@ void useViewport(WidgetTester tester, Size size, {double devicePixelRatio = 2.0,
   tester.view.physicalSize = size * devicePixelRatio;
   if (keyboard > 0) tester.view.viewInsets = FakeViewPadding(bottom: keyboard * devicePixelRatio);
 }
+
+/// Stands in for the phone's notifications: records what is scheduled, answers the permission dialog
+/// with [allow], and lets a test "tap" a notification with [tap].
+class FakeNotifier implements Notifier {
+  FakeNotifier({this.allow = true, this.launch});
+
+  bool allow;
+
+  /// The payload of a notification that started the app.
+  String? launch;
+
+  int permissionRequests = 0;
+
+  /// id -> what is scheduled under it now.
+  final Map<int, ScheduledReminder> scheduled = {};
+  void Function(String payload)? _onTap;
+
+  @override
+  bool get supported => true;
+
+  @override
+  Future<void> init({required void Function(String payload) onTap}) async => _onTap = onTap;
+
+  @override
+  Future<String?> launchPayload() async => launch;
+
+  @override
+  Future<bool> requestPermission() async {
+    permissionRequests++;
+    return allow;
+  }
+
+  @override
+  Future<void> scheduleWeekly({
+    required int id,
+    required String channel,
+    required String title,
+    required String body,
+    required int weekday,
+    required int hour,
+    required int minute,
+    required String payload,
+  }) async =>
+      scheduled[id] = ScheduledReminder(channel, title, body, weekday, hour, minute, payload);
+
+  @override
+  Future<void> cancel(Iterable<int> ids) async => ids.forEach(scheduled.remove);
+
+  /// The user taps a notification with this payload while the app runs.
+  void tap(String payload) => _onTap!(payload);
+
+  Iterable<ScheduledReminder> of(String payload) => scheduled.values.where((r) => r.payload == payload);
+}
+
+class ScheduledReminder {
+  const ScheduledReminder(this.channel, this.title, this.body, this.weekday, this.hour, this.minute, this.payload);
+
+  final String channel;
+  final String title;
+  final String body;
+  final int weekday;
+  final int hour;
+  final int minute;
+  final String payload;
+}
+
+/// The server's GET /api/v1/reminders answer.
+Map<String, dynamic> remindersJson({
+  bool daily = true,
+  String dailyTime = '20:00',
+  List<int> dailyDays = const [1, 2, 3, 4, 5, 6, 7],
+  String babSlug = 'tazkiya',
+  bool suggest = true,
+  String suggestTime = '21:00',
+  List<int> suggestDays = const [2, 5],
+}) =>
+    {
+      'daily': {
+        'enabled': daily, 'title': 'دقيقة لقلبك', 'body': 'مقطع اليوم من باب تزكية النفس في انتظارك',
+        'time': dailyTime, 'days': dailyDays, 'babSlug': babSlug,
+      },
+      'suggest': {
+        'enabled': suggest, 'title': 'شاركنا مقطعًا نفعك', 'body': 'شفت مقطع عجبك؟ اقترحه علشان يوصل لغيرك',
+        'time': suggestTime, 'days': suggestDays, 'babSlug': null,
+      },
+    };
