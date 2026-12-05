@@ -137,6 +137,10 @@ class AdminApi {
         'babIds': babIds,
       }) as Map<String, dynamic>);
 
+  /// The show/hide switch: only [published] changes; the clip keeps its abwab and its place in them.
+  Future<AdminClip> setClipPublished(int id, bool published) async => AdminClip.fromJson(
+      await _client.put('$_base/clips/$id/published', {'published': published}) as Map<String, dynamic>);
+
   /// 409 if it came from an accepted suggestion: unpublish instead.
   Future<void> deleteClip(int id) => _client.delete('$_base/clips/$id');
 

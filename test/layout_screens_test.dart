@@ -189,6 +189,18 @@ final _cases = <_Case>[
     actions: ['شاهد الفيديو', 'اقترح مقطعًا', 'المقطع التالي'],
   ),
   _Case(
+    'clip detail (admin, a clip they hid)',
+    build: () => ClipScreen(
+      bab: Bab.fromJson(babJson(1, 'tawba', _longBab, clips: 2)),
+      clips: [Clip.fromJson(_clip(1)), Clip.fromJson(_clip(2))],
+      index: 0,
+      hidden: {1},
+    ),
+    signedIn: true,
+    admin: true,
+    actions: ['إظهار المقطع للمستخدمين', 'إظهاره للمستخدمين', 'اقترح مقطعًا', 'المقطع التالي'],
+  ),
+  _Case(
     'sign-in',
     build: () => const Scaffold(body: AccountScreen()),
     actions: ['المتابعة بحساب Google', 'المتابعة بحساب Apple', 'دخول تجريبي', 'دخول كمشرف'],

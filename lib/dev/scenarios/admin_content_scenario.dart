@@ -61,6 +61,21 @@ class AdminContentScenario extends Scenario {
     r.check('Users see the bab with 3 clips', home?.any((x) => x.id == bab.id && x.clipCount == 3) ?? false);
     r.use(admin);
 
+    // The show/hide switch: only visibility changes, and the clip comes back in its place.
+    await r.step('Switch: hide item C', () => r.admin.setClipPublished(c.clip.id, false), (x) => 'published ${x.published}');
+    r.use(null);
+    final hidden = await r.step('Users: items with C hidden', () => r.api.babClips(bab.slug),
+        (p) => '${p.items.map((x) => x.id).join(',')}; count ${p.bab.clipCount}');
+    r.check('Users no longer see C; the count says 2',
+        hidden?.items.map((x) => x.id).join(',') == [a.clip.id, b.clip.id].join(',') && hidden?.bab.clipCount == 2);
+    await r.expectError('Users get 404 for the hidden clip', 404, () => r.api.clip(c.clip.id));
+    r.use(admin);
+    await r.step('Switch: show item C again', () => r.admin.setClipPublished(c.clip.id, true), (x) => 'published ${x.published}');
+    r.use(null);
+    final shown = await r.step('Users: items with C shown', () => r.api.babClips(bab.slug), (p) => p.items.map((x) => x.id).join(','));
+    r.check('C is back in its place (C, A, B)', shown?.items.map((x) => x.id).join(',') == order.join(','));
+    r.use(admin);
+
     await r.step('Edit item A: new title, hidden', () => r.admin.updateClip(a.clip.id,
         startSec: 75, title: 'Item A renamed ${r.tag}', published: false, babIds: [bab.id]), (x) => 'published ${x.published}');
     await r.step('Edit item C: new title', () => r.admin.updateClip(c.clip.id,

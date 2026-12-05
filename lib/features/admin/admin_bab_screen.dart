@@ -56,6 +56,9 @@ class _AdminBabViewState extends State<AdminBabView> {
   List<RankedClip>? _clips;
   Object? _error;
 
+  /// Clips whose show/hide switch is waiting for the server.
+  final Set<int> _saving = {};
+
   @override
   void initState() {
     super.initState();
@@ -163,6 +166,11 @@ class _AdminBabViewState extends State<AdminBabView> {
     ));
     if (!mounted) return;
     await _loadClips();
+    _reportClipCount();
+  }
+
+  /// Tells a list beside this view how many clips users now see in the bab.
+  void _reportClipCount() {
     final published = _clips?.where((c) => c.published).length ?? _bab.clipCount;
     widget.onChanged?.call(AdminBab(
       id: _bab.id,
@@ -174,6 +182,35 @@ class _AdminBabViewState extends State<AdminBabView> {
       clipCount: published,
     ));
   }
+
+  /// A clip's switch: shows the change at once and puts it back if the server refuses.
+  Future<void> _setClipPublished(RankedClip c, bool published) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final admin = AppScope.of(context).admin;
+    setState(() {
+      _saving.add(c.clip.id);
+      _markPublished(c.clip.id, published);
+    });
+    try {
+      await admin.setClipPublished(c.clip.id, published);
+      if (!mounted) return;
+      messenger.hideCurrentSnackBar(); // quick toggles: the latest message, not a queue of them
+      messenger.showSnackBar(SnackBar(
+        content: Text(published ? 'المقطع ظاهر للمستخدمين الآن.' : 'أُخفي المقطع عن المستخدمين.'),
+      ));
+      _reportClipCount();
+    } catch (e) {
+      if (mounted) setState(() => _markPublished(c.clip.id, !published));
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+    } finally {
+      if (mounted) setState(() => _saving.remove(c.clip.id));
+    }
+  }
+
+  void _markPublished(int clipId, bool published) => _clips = [
+        for (final c in _clips ?? const <RankedClip>[])
+          c.clip.id == clipId ? RankedClip(clip: c.clip, sortKey: c.sortKey, published: published) : c,
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -265,6 +302,13 @@ class _AdminBabViewState extends State<AdminBabView> {
                   if (!c.published) 'مخفي',
                 ].join(' · '),
                 style: const TextStyle(fontSize: 12),
+              ),
+              trailing: Tooltip(
+                message: c.published ? 'ظاهر للمستخدمين' : 'مخفي عن المستخدمين',
+                child: Switch(
+                  value: c.published,
+                  onChanged: _saving.contains(c.clip.id) ? null : (v) => _setClipPublished(c, v),
+                ),
               ),
               onTap: () => _openEditor(clipId: c.clip.id),
             ),

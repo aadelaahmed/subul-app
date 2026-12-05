@@ -21,6 +21,9 @@ class BabScreen extends StatefulWidget {
 class _BabScreenState extends State<BabScreen> {
   final _scroll = ScrollController();
   final List<Clip> _clips = [];
+
+  /// Clips an admin hid from the clip screen while this list was open: marked here until the next load.
+  final Set<int> _hidden = {};
   late Bab _bab = widget.bab;
   String? _cursor;
   bool _loading = false;
@@ -65,7 +68,16 @@ class _BabScreenState extends State<BabScreen> {
   }
 
   void _openClip(int index) => Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => ClipScreen(bab: _bab, clips: _clips, index: index, loadMore: _done ? null : _loadMoreForClip),
+        builder: (_) => ClipScreen(
+          bab: _bab,
+          clips: _clips,
+          index: index,
+          loadMore: _done ? null : _loadMoreForClip,
+          hidden: _hidden,
+          onVisibilityChanged: (_, _) {
+            if (mounted) setState(() {});
+          },
+        ),
       ));
 
   /// For the clip screen's "next": waits for a page already on its way, else fetches one.
@@ -133,7 +145,9 @@ class _BabScreenState extends State<BabScreen> {
             itemCount: _clips.length + 1,
             separatorBuilder: (context, index) => const SizedBox(height: 10),
             itemBuilder: (context, i) {
-              if (i < _clips.length) return ClipCard(clip: _clips[i], onTap: () => _openClip(i));
+              if (i < _clips.length) {
+                return ClipCard(clip: _clips[i], hidden: _hidden.contains(_clips[i].id), onTap: () => _openClip(i));
+              }
               if (_error != null) return ErrorView(error: _error!, onRetry: _loadMore);
               if (_done) {
                 return _clips.isEmpty
@@ -165,16 +179,23 @@ class _BabScreenState extends State<BabScreen> {
 
 /// A clip in a list: thumbnail with its length, title, source and start time.
 class ClipCard extends StatelessWidget {
-  const ClipCard({super.key, required this.clip, required this.onTap});
+  const ClipCard({super.key, required this.clip, required this.onTap, this.hidden = false});
 
   final Clip clip;
   final VoidCallback onTap;
 
+  /// An admin hid it: still listed for them, faded and marked.
+  final bool hidden;
+
   @override
   Widget build(BuildContext context) {
     final length = clip.lengthSec;
-    final meta = [if (clip.source != null) clip.source!.name, 'يبدأ عند ${clock(clip.startSec)}'].join(' · ');
-    return Card(
+    final meta = [
+      if (hidden) 'مخفي عن المستخدمين',
+      if (clip.source != null) clip.source!.name,
+      'يبدأ عند ${clock(clip.startSec)}',
+    ].join(' · ');
+    final card = Card(
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -196,5 +217,6 @@ class ClipCard extends StatelessWidget {
         ),
       ),
     );
+    return hidden ? Opacity(opacity: 0.6, child: card) : card;
   }
 }

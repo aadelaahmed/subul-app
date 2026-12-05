@@ -1,15 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../api/admin_api.dart';
+import '../../app/app_scope.dart';
 import '../../app/theme.dart';
 import '../../common/format.dart';
+import '../../common/messages.dart';
 import '../../common/widgets.dart';
 import '../../models/models.dart';
 import '../suggest/suggest_screen.dart';
 
 /// One clip: what it is about, where it starts, and a button that opens the video at that moment.
 class ClipScreen extends StatefulWidget {
-  const ClipScreen({super.key, required this.bab, required this.clips, required this.index, this.loadMore});
+  const ClipScreen({
+    super.key,
+    required this.bab,
+    required this.clips,
+    required this.index,
+    this.loadMore,
+    this.hidden,
+    this.onVisibilityChanged,
+  });
 
   final Bab bab;
 
@@ -20,12 +31,20 @@ class ClipScreen extends StatefulWidget {
   /// Fetches the bab's next page into [clips]; null when every clip is already loaded.
   final Future<void> Function()? loadMore;
 
+  /// Ids of clips an admin hid while browsing, shared with the list behind this screen. Null: kept here.
+  final Set<int>? hidden;
+
+  /// Told after an admin showed or hid a clip from this screen.
+  final void Function(int clipId, bool published)? onVisibilityChanged;
+
   @override
   State<ClipScreen> createState() => _ClipScreenState();
 }
 
 class _ClipScreenState extends State<ClipScreen> {
   bool _loadingNext = false;
+  bool _savingVisibility = false;
+  late final Set<int> _hidden = widget.hidden ?? <int>{};
 
   Bab get bab => widget.bab;
   List<Clip> get clips => widget.clips;
@@ -46,7 +65,14 @@ class _ClipScreenState extends State<ClipScreen> {
     if (!mounted) return;
     if (index + 1 < clips.length) {
       navigator.pushReplacement(MaterialPageRoute<void>(
-        builder: (_) => ClipScreen(bab: bab, clips: clips, index: index + 1, loadMore: widget.loadMore),
+        builder: (_) => ClipScreen(
+          bab: bab,
+          clips: clips,
+          index: index + 1,
+          loadMore: widget.loadMore,
+          hidden: _hidden,
+          onVisibilityChanged: widget.onVisibilityChanged,
+        ),
       ));
     } else {
       messenger.showSnackBar(const SnackBar(content: Text('هذا آخر مقطع في الباب.')));
@@ -57,6 +83,33 @@ class _ClipScreenState extends State<ClipScreen> {
     final ok = await launchUrl(Uri.parse(clip.openUrl), mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح الفيديو.')));
+    }
+  }
+
+  /// Admin only: shows or hides this clip for users. Hiding can be undone from the snackbar.
+  void _setPublished(bool published) {
+    if (_savingVisibility) return;
+    _applyPublished(AppScope.of(context).admin, ScaffoldMessenger.of(context), clip.id, published);
+  }
+
+  /// Works on what it was given, not on this screen, so "Undo" still works after "next" replaced it.
+  Future<void> _applyPublished(AdminApi admin, ScaffoldMessengerState messenger, int id, bool published) async {
+    if (mounted) setState(() => _savingVisibility = true);
+    try {
+      await admin.setClipPublished(id, published);
+      published ? _hidden.remove(id) : _hidden.add(id);
+      widget.onVisibilityChanged?.call(id, published);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(published
+          ? const SnackBar(content: Text('المقطع ظاهر للمستخدمين الآن.'))
+          : SnackBar(
+              content: const Text('أُخفي المقطع عن المستخدمين.'),
+              action: SnackBarAction(label: 'تراجع', onPressed: () => _applyPublished(admin, messenger, id, true)),
+            ));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+    } finally {
+      if (mounted) setState(() => _savingVisibility = false);
     }
   }
 
@@ -78,12 +131,23 @@ class _ClipScreenState extends State<ClipScreen> {
     final length = clip.lengthSec;
     final range = clip.endSec == null ? 'من ${clock(clip.startSec)}' : '${clock(clip.startSec)} → ${clock(clip.endSec!)}';
     final hasNext = index + 1 < clips.length || widget.loadMore != null;
+    final isAdmin = AppScope.of(context).session.isAdmin;
+    final isHidden = _hidden.contains(clip.id);
     return Scaffold(
       appBar: AppBar(
         title: Text('${bab.name} · ${index + 1} من ${bab.clipCount > clips.length ? bab.clipCount : clips.length}',
             style: const TextStyle(fontSize: 14, color: SubulColors.muted)),
+        actions: [
+          if (isAdmin)
+            IconButton(
+              tooltip: isHidden ? 'إظهار المقطع للمستخدمين' : 'إخفاء المقطع عن المستخدمين',
+              onPressed: _savingVisibility ? null : () => _setPublished(isHidden),
+              icon: Icon(isHidden ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+            ),
+        ],
       ),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+        if (isAdmin && isHidden) _HiddenBanner(onShow: _savingVisibility ? null : () => _setPublished(true)),
         Semantics(
           button: true,
           label: clip.video.platform == 'youtube' ? 'شاهد في يوتيوب' : 'شاهد الفيديو',
@@ -154,4 +218,32 @@ class _ClipScreenState extends State<ClipScreen> {
       ]),
     );
   }
+}
+
+/// Admin only: says the clip on screen is hidden from users, with a button to show it again.
+class _HiddenBanner extends StatelessWidget {
+  const _HiddenBanner({required this.onShow});
+
+  final VoidCallback? onShow;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 4),
+        decoration: BoxDecoration(color: SubulColors.expiredBg, borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.visibility_off_outlined, size: 20, color: SubulColors.expiredFg),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text('هذا المقطع مخفي عن المستخدمين. تراه لأنك مشرف.',
+                  style: TextStyle(color: SubulColors.expiredFg, height: 1.5)),
+            ),
+          ]),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(onPressed: onShow, child: const Text('إظهاره للمستخدمين')),
+          ),
+        ]),
+      );
 }
