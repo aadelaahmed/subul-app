@@ -8,6 +8,7 @@ import '../features/admin/pending_reviews.dart';
 import '../features/clip/clip_screen.dart';
 import '../features/suggest/suggest_screen.dart';
 import '../features/suggestions/my_suggestions_screen.dart';
+import '../models/models.dart';
 import '../notifications/reminders.dart';
 import 'app_scope.dart';
 
@@ -57,7 +58,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _pending?.refresh();
+    if (state == AppLifecycleState.resumed) {
+      _pending?.refresh();
+      _reminders?.resumed();
+    }
   }
 
   void _onReminderTapped() {
@@ -72,22 +76,38 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  /// The next clip of the daily bab, in order, one per reminder.
+  /// The next clip of the daily bab, in order, one per reminder, however many clips the bab has.
   Future<void> _openDailyClip() async {
     final scope = AppScope.of(context);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final slug = scope.reminders?.config.daily.babSlug;
-    if (slug == null) return;
+    final reminders = scope.reminders;
+    final slug = reminders?.config.daily.babSlug;
+    if (reminders == null || slug == null) return;
+    Future<BabClips> page(String? cursor) => scope.api.babClips(slug, cursor: cursor, limit: 100);
     try {
-      final page = await scope.api.babClips(slug, limit: 100);
-      if (page.items.isEmpty) {
+      final pick = await reminders.nextDailyClip(page);
+      if (pick == null) {
         messenger.showSnackBar(const SnackBar(content: Text('لا مقاطع في باب اليوم بعد.')));
         return;
       }
-      final index = scope.reminders!.nextDailyIndex(page.items.length);
+      var cursor = pick.nextCursor;
       navigator.push(MaterialPageRoute<void>(
-        builder: (_) => ClipScreen(bab: page.bab, clips: List.of(page.items), index: index),
+        builder: (_) => ClipScreen(
+          bab: pick.bab,
+          clips: pick.clips,
+          index: pick.index,
+          // "Next" past what was read goes on into the bab's following pages.
+          loadMore: cursor == null
+              ? null
+              : () async {
+                  final at = cursor;
+                  if (at == null) return;
+                  final more = await page(at);
+                  pick.clips.addAll(more.items);
+                  cursor = more.nextCursor;
+                },
+        ),
       ));
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(

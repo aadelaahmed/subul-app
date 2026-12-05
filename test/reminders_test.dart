@@ -10,6 +10,7 @@ import 'package:subul/features/abwab/abwab_screen.dart';
 import 'package:subul/features/account/account_screen.dart';
 import 'package:subul/features/clip/clip_screen.dart';
 import 'package:subul/features/suggest/suggest_screen.dart';
+import 'package:subul/models/models.dart';
 import 'package:subul/notifications/reminder_config.dart';
 import 'package:subul/notifications/reminders.dart';
 import 'package:subul/notifications/reminders_screen.dart';
@@ -58,11 +59,28 @@ void main() {
     late FakeNotifier phone;
     late MemoryTokenStore store;
 
-    Reminders make() => Reminders(
+    Reminders make({DateTime Function()? clock}) => Reminders(
           api: SubulApi(ApiClient(baseUrl: Uri.parse('http://localhost:8080'), httpClient: backend.client)),
           notifier: phone,
           store: store,
+          clock: clock,
         );
+
+    /// A bab of [ids] served [perPage] at a time; the cursor is the position of the next clip.
+    Future<BabClips> Function(String?) pages(List<int> ids, {int perPage = 2}) => (cursor) async {
+          final from = int.parse(cursor ?? '0');
+          final to = (from + perPage).clamp(0, ids.length);
+          return BabClips(
+            bab: Bab.fromJson(babJson(9, 'tazkiya', 'تزكية النفس', clips: ids.length)),
+            items: [for (final id in ids.sublist(from, to)) Clip.fromJson(clipJson(id))],
+            nextCursor: to < ids.length ? '$to' : null,
+          );
+        };
+
+    Future<int?> next(Reminders r, List<int> ids, {int perPage = 2}) async {
+      final pick = await r.nextDailyClip(pages(ids, perPage: perPage));
+      return pick?.clips[pick.index].id;
+    }
 
     setUp(() {
       backend = FakeBackend()..on('GET /api/v1/reminders', remindersJson());
@@ -155,14 +173,121 @@ void main() {
       expect(r.permission, isFalse);
     });
 
-    test('daily clips go in order, one per tap, and start over', () async {
+    test('daily clips go in order across pages, start over after the last, and are remembered', () async {
       final r = make();
       await r.start();
-      expect([for (var i = 0; i < 4; i++) r.nextDailyIndex(3)], [0, 1, 2, 0]);
-      expect(make().nextDailyIndex(3), 0); // not loaded yet: starts at 0
+      const ids = [11, 12, 13, 14, 15];
+      expect([for (var i = 0; i < 6; i++) await next(r, ids)], [11, 12, 13, 14, 15, 11]);
+
       final again = make();
       await again.start();
-      expect(again.nextDailyIndex(3), 1); // remembered across restarts
+      expect(await next(again, ids), 12); // remembered across restarts
+    });
+
+    test('a long bab: clips past the first page get their turn too', () async {
+      final r = make();
+      await r.start();
+      final ids = [for (var i = 1; i <= 250; i++) i];
+      for (var i = 1; i <= 100; i++) {
+        await next(r, ids, perPage: 100);
+      }
+      final pick = await r.nextDailyClip(pages(ids, perPage: 100));
+      expect(pick!.clips[pick.index].id, 101);
+      expect(pick.clips, hasLength(200)); // read two pages, not the whole bab
+      expect(pick.nextCursor, '200'); // "next" can go on from there
+    });
+
+    test('the last clip was hidden: the one now in its place comes next', () async {
+      final r = make();
+      await r.start();
+      expect([await next(r, [1, 2, 3, 4, 5]), await next(r, [1, 2, 3, 4, 5])], [1, 2]);
+      expect(await next(r, [1, 3, 4, 5]), 3); // 2 is gone: 3 moved into its place
+      expect(await next(r, [1, 3, 4, 5]), 4);
+    });
+
+    test('an older app version saved only a position: it goes on from there', () async {
+      await store.write('reminders.daily.index', '2');
+      final r = make();
+      await r.start();
+      expect(await next(r, [7, 8, 9, 10]), 9);
+      expect(await next(r, [7, 8, 9, 10]), 10);
+    });
+
+    test('an empty bab opens nothing', () async {
+      final r = make();
+      await r.start();
+      expect(await r.nextDailyClip(pages([])), isNull);
+    });
+
+    test('notifications switched off in the phone settings are noticed, and switched on again', () async {
+      final r = make();
+      await r.start();
+      await r.answer(true);
+      expect(r.permission, isTrue);
+      expect(r.blocked, isFalse);
+
+      phone.enabled = false;
+      await r.resumed();
+      expect(r.permission, isFalse);
+      expect(r.blocked, isTrue);
+
+      phone.enabled = true;
+      await r.resumed();
+      expect(r.blocked, isFalse);
+      expect(phone.permissionRequests, 1); // checked, never asked again
+    });
+
+    test('before the user answered, the phone is not checked and nothing looks blocked', () async {
+      phone.enabled = false;
+      final r = make();
+      await r.start();
+      await r.resumed();
+      expect(r.permission, isNull);
+      expect(r.blocked, isFalse);
+    });
+
+    test('with both reminders off, a blocked phone needs no banner', () async {
+      final r = make();
+      await r.start();
+      await r.answer(false);
+      phone.enabled = false;
+      await r.checkPermission();
+      expect(r.permission, isFalse);
+      expect(r.blocked, isFalse);
+    });
+
+    test('the server settings are read again on resume, at most once a day', () async {
+      var now = DateTime(2026, 12, 5, 9);
+      final r = make(clock: () => now);
+      await r.start();
+      await r.answer(true);
+      expect(backend.count('GET /api/v1/reminders'), 1);
+
+      now = now.add(const Duration(hours: 5));
+      await r.resumed();
+      expect(backend.count('GET /api/v1/reminders'), 1);
+
+      backend.on('GET /api/v1/reminders', remindersJson(dailyTime: '06:30'));
+      now = now.add(const Duration(hours: 20));
+      await r.resumed();
+      expect(backend.count('GET /api/v1/reminders'), 2);
+      expect(phone.of(ReminderPayload.daily).first.hour, 6); // rescheduled with the new time
+
+      final restarted = make(clock: () => now.add(const Duration(hours: 1)));
+      await restarted.start(); // a start always asks
+      await restarted.resumed(); // a resume right after it does not
+      expect(backend.count('GET /api/v1/reminders'), 3);
+    });
+
+    test('offline at start: tried again on the next resume', () async {
+      backend.fail('GET /api/v1/reminders', 503);
+      final r = make();
+      await r.start();
+      backend.on('GET /api/v1/reminders', remindersJson());
+      await r.resumed();
+      expect(backend.count('GET /api/v1/reminders'), 2);
+      await r.resumed();
+      expect(backend.count('GET /api/v1/reminders'), 2);
     });
   });
 
@@ -228,6 +353,69 @@ void main() {
       await tester.tap(find.widgetWithText(SwitchListTile, 'مقطع اليوم'));
       await tester.pumpAndSettle();
       expect(find.textContaining('الإشعارات مقفلة لسُبُل'), findsOneWidget);
+    });
+
+    testWidgets('notifications switched off while away: the open reminders screen says so on return',
+        (tester) async {
+      final phone = FakeNotifier();
+      await tester.pumpWidget(wrap(const HomeShell(), backend: home(), notifier: phone));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('نعم، ذكّرني'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('التذكيرات'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('الإشعارات مقفلة لسُبُل'), findsNothing);
+
+      phone.enabled = false; // the user went to the phone's settings and came back
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('الإشعارات مقفلة لسُبُل'), findsOneWidget);
+    });
+
+    testWidgets('the reminders screen checks the phone when it opens', (tester) async {
+      final phone = FakeNotifier();
+      await tester.pumpWidget(wrap(const AbwabScreen(), backend: home(), notifier: phone));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('نعم، ذكّرني'));
+      await tester.pumpAndSettle();
+      phone.enabled = false;
+
+      await tester.tap(find.byTooltip('التذكيرات'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('الإشعارات مقفلة لسُبُل'), findsOneWidget);
+    });
+
+    testWidgets('a daily reminder in a long bab: "next" goes on into the following page', (tester) async {
+      final phone = FakeNotifier();
+      final backend = home();
+      backend.routes['GET /api/v1/babs/tazkiya/clips'] = (r) {
+        final second = r.url.queryParameters['cursor'] == 'p2';
+        return FakeBackend.json({
+          'bab': babJson(9, 'tazkiya', 'تزكية النفس', clips: 3),
+          'items': second ? [clipJson(3)] : [clipJson(1), clipJson(2)],
+          'nextCursor': second ? null : 'p2',
+        }, 200);
+      };
+      Future<void> tapNext(WidgetTester tester) async {
+        final next = find.text('المقطع التالي');
+        await tester.scrollUntilVisible(next, 200,
+            scrollable: find.descendant(of: find.byType(ClipScreen), matching: find.byType(Scrollable)).first);
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.pumpWidget(wrap(const HomeShell(), backend: backend, notifier: phone));
+      await tester.pumpAndSettle();
+
+      phone.tap(ReminderPayload.daily);
+      await tester.pumpAndSettle();
+      expect(find.text('مقطع 1'), findsWidgets);
+      await tapNext(tester);
+      expect(find.text('مقطع 2'), findsWidgets);
+      await tapNext(tester);
+      expect(find.text('مقطع 3'), findsWidgets);
+      expect(backend.requests.where((r) => r.url.queryParameters['cursor'] == 'p2'), hasLength(1));
     });
 
     testWidgets('tapping the daily reminder opens the next clip of تزكية النفس', (tester) async {

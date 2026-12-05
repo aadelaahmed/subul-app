@@ -14,6 +14,10 @@ abstract class Notifier {
   /// Asks the user (Android 13+, iOS). True when notifications may be shown.
   Future<bool> requestPermission();
 
+  /// Whether notifications may be shown right now, without asking: the user can switch them off (or
+  /// back on) in the phone's settings at any time. Null where the phone cannot say.
+  Future<bool?> notificationsEnabled();
+
   /// Shows [title]/[body] every week on [weekday] (1 = Monday) at [hour]:[minute], phone time.
   Future<void> scheduleWeekly({
     required int id,
@@ -44,6 +48,9 @@ class NoNotifier implements Notifier {
 
   @override
   Future<bool> requestPermission() async => false;
+
+  @override
+  Future<bool?> notificationsEnabled() async => null;
 
   @override
   Future<void> scheduleWeekly({

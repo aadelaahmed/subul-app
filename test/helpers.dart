@@ -180,6 +180,9 @@ class FakeNotifier implements Notifier {
 
   int permissionRequests = 0;
 
+  /// What the phone's settings say now; null: the phone cannot tell.
+  bool? enabled;
+
   /// id -> what is scheduled under it now.
   final Map<int, ScheduledReminder> scheduled = {};
   void Function(String payload)? _onTap;
@@ -198,6 +201,9 @@ class FakeNotifier implements Notifier {
     permissionRequests++;
     return allow;
   }
+
+  @override
+  Future<bool?> notificationsEnabled() async => enabled;
 
   @override
   Future<void> scheduleWeekly({

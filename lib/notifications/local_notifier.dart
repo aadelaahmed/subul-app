@@ -74,6 +74,13 @@ class LocalNotifier implements Notifier {
   }
 
   @override
+  Future<bool?> notificationsEnabled() async {
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    if (android != null) return android.areNotificationsEnabled();
+    return null; // iOS: with the first iOS build (audit P2-25 d)
+  }
+
+  @override
   Future<void> scheduleWeekly({
     required int id,
     required String channel,

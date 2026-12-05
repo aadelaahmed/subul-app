@@ -8,8 +8,22 @@ import 'reminder_config.dart';
 import 'reminders.dart';
 
 /// "التذكيرات": turn each reminder on or off and choose its time.
-class RemindersScreen extends StatelessWidget {
+class RemindersScreen extends StatefulWidget {
   const RemindersScreen({super.key});
+
+  @override
+  State<RemindersScreen> createState() => _RemindersScreenState();
+}
+
+class _RemindersScreenState extends State<RemindersScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Notifications may have been switched off in the phone's settings since we asked.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppScope.of(context).reminders?.checkPermission();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +37,7 @@ class RemindersScreen extends StatelessWidget {
               builder: (context, _) {
                 final config = reminders.config;
                 return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
-                  if (reminders.permission == false) ...[
+                  if (reminders.blocked) ...[
                     const _Blocked(),
                     const SizedBox(height: 12),
                   ],
