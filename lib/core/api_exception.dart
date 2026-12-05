@@ -26,7 +26,7 @@ class ApiException implements Exception {
   bool get isNotFound => statusCode == 404;
   bool get isConflict => statusCode == 409;
 
-  /// The daily suggestion limit was reached.
+  /// A limit was reached: the daily suggestions, or too many sign-ins from one network address.
   bool get isRateLimited => statusCode == 429;
 
   /// Sign-in with this provider is not configured on the server.

@@ -11,7 +11,13 @@ String errorMessage(Object error, {String? conflict}) {
   if (error.isUnauthorized) return 'انتهت جلستك. سجّل الدخول مرة أخرى.';
   if (error.isForbidden) return 'هذه الصفحة للمشرفين فقط.';
   if (error.isNotFound) return 'لم يعد هذا المحتوى متاحًا.';
-  if (error.isRateLimited) return 'وصلت إلى عدد الاقتراحات المسموح اليوم. حاول غدًا.';
+  if (error.isRateLimited) {
+    // Two limits answer 429: sign-in per network address (a minute's wait) and suggestions per day.
+    if (error.message.startsWith('Too many sign-in attempts')) {
+      return 'محاولات دخول كثيرة من هذه الشبكة. انتظر دقيقة ثم حاول مرة أخرى.';
+    }
+    return 'وصلت إلى عدد الاقتراحات المسموح اليوم. حاول غدًا.';
+  }
   if (error.isUnavailable) return 'هذه الطريقة في الدخول غير متاحة الآن.';
   if (error.isConflict) return conflict ?? conflictMessage(error.message);
   if (error.statusCode == 400) {

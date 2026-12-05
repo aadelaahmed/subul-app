@@ -39,6 +39,11 @@ void main() {
   test('error messages are Arabic and specific', () {
     expect(errorMessage(const ApiException.network('x')), contains('تعذّر الاتصال'));
     expect(errorMessage(const ApiException(statusCode: 429, message: 'Too many')), contains('حاول غدًا'));
+    // The sign-in limit (P2-5) is a short wait, not "tomorrow".
+    expect(
+        errorMessage(const ApiException(
+            statusCode: 429, message: 'Too many sign-in attempts from this address. Try again in 3 seconds.')),
+        allOf(contains('محاولات دخول كثيرة'), isNot(contains('غدًا'))));
     expect(errorMessage(const ApiException(statusCode: 400, message: 'bad', fieldErrors: {'reason': 'short'})),
         fieldMessage('reason'));
     // Known conflicts are translated (P2-11); unknown ones keep the server's words.
