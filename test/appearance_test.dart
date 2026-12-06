@@ -186,6 +186,10 @@ void main() {
           'expired pill': (c.expiredFg, c.expiredBg),
           'warning on cards': (c.warning, c.card),
           'reading text on cards': (c.body, c.card),
+          'short tag': (c.primary, c.thumb),
+          'long tag': (c.body, c.chip),
+          'chosen short/long option': (c.ink, c.thumb),
+          'chosen option hint': (c.body, c.thumb),
         };
         for (final MapEntry(key: what, value: (fg, bg)) in pairs.entries) {
           expect(_contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: '$name: $what');

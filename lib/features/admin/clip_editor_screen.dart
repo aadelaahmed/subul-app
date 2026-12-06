@@ -38,6 +38,10 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
   final Set<int> _babIds = {};
   int? _sourceId;
   bool _published = true;
+
+  /// Short or long. A new clip follows the link and the times until the admin picks.
+  ClipLength? _length;
+  bool _lengthPicked = false;
   ResolvedVideo? _resolved;
   VideoInfo? _video; // the edited clip's video
   bool _busy = false;
@@ -47,7 +51,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
   Map<String, String> _serverErrors = {};
 
   /// The fields this form marks itself when the server rejects them.
-  static const _formFields = {'url', 'title', 'summary', 'startSec', 'endSec'};
+  static const _formFields = {'url', 'title', 'summary', 'startSec', 'endSec', 'length'};
 
   String? _serverError(String field) => _serverErrors.containsKey(field) ? fieldMessage(field) : null;
 
@@ -55,7 +59,18 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
   void initState() {
     super.initState();
     if (widget.babId != null) _babIds.add(widget.babId!);
+    for (final c in [_url, _from, _to]) {
+      c.addListener(_guessLength);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// The server's guess for a new clip, shown so the admin sees it and can change it.
+  void _guessLength() {
+    if (_lengthPicked || !_isNew) return;
+    final guess = ClipLength.guess(_url.text,
+        startSec: parseClock(_from.text), endSec: parseClock(_to.text), durationSec: _resolved?.video.durationSec);
+    if (guess != _length) setState(() => _length = guess);
   }
 
   @override
@@ -85,6 +100,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
           _from.text = clock(clip.clip.startSec);
           _to.text = clip.clip.endSec == null ? '' : clock(clip.clip.endSec!);
           _published = clip.published;
+          _length = clip.clip.length;
           _babIds
             ..clear()
             ..addAll(clip.babIds);
@@ -107,6 +123,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
         _resolved = resolved;
         if (_from.text.trim().isEmpty && resolved.startSecInLink != null) _from.text = clock(resolved.startSecInLink!);
       });
+      _guessLength(); // the video's length is known now
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
     } finally {
@@ -137,6 +154,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
           endSec: end,
           title: _title.text.trim(),
           summary: summary.isEmpty ? null : summary,
+          length: _length,
           published: _published,
           babIds: _babIds.toList(),
         );
@@ -146,6 +164,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
             endSec: end,
             title: _title.text.trim(),
             summary: summary.isEmpty ? null : summary,
+            length: _length,
             published: _published,
             babIds: _babIds.toList());
       }
@@ -311,6 +330,16 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                         ),
                       ),
                     ]),
+                    const SizedBox(height: 16),
+                    LengthChoice(
+                      value: _length,
+                      onChanged: (v) => setState(() {
+                        _length = v;
+                        _lengthPicked = true;
+                      }),
+                      helper: _isNew && !_lengthPicked ? 'اخترناه من الرابط والمدة: 3 دقائق أو أقل قصير. غيّره إن لزم.' : null,
+                      error: _serverError('length'),
+                    ),
                     const SizedBox(height: 16),
                     const Text('الأبواب', style: TextStyle(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),

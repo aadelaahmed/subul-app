@@ -18,10 +18,12 @@ class SubulApi {
   Future<Bab> bab(String slug) async =>
       Bab.fromJson(await _client.get('/api/v1/babs/${Uri.encodeComponent(slug)}') as Map<String, dynamic>);
 
-  /// Clips in a bab, in order. Pass the previous page's `nextCursor` to load more.
-  Future<BabClips> babClips(String slug, {String? cursor, int? limit}) async => BabClips.fromJson(
+  /// Clips in a bab, in order. Pass the previous page's `nextCursor` to load more, with the same
+  /// [length]: null lists every clip, short or long only those.
+  Future<BabClips> babClips(String slug, {ClipLength? length, String? cursor, int? limit}) async =>
+      BabClips.fromJson(
         await _client.get('/api/v1/babs/${Uri.encodeComponent(slug)}/clips',
-            query: {'cursor': cursor, 'limit': limit}) as Map<String, dynamic>,
+            query: {'length': length?.name, 'cursor': cursor, 'limit': limit}) as Map<String, dynamic>,
       );
 
   Future<Clip> clip(int id) async => Clip.fromJson(await _client.get('/api/v1/clips/$id') as Map<String, dynamic>);
@@ -67,13 +69,15 @@ class SubulApi {
   // ---------------------------------------------------------------- Suggestions (signed in)
 
   /// Suggest a clip for a bab. [reason] must be at least 10 characters. A start time written in the
-  /// link (?t=90) is used when [startSec] is null. 429 when today's limit is reached.
+  /// link (?t=90) is used when [startSec] is null. [length] is the sender's short/long choice; the
+  /// server guesses it when null. 429 when today's limit is reached.
   Future<MySubmission> suggest({
     required String url,
     required int babId,
     required String reason,
     int? startSec,
     int? endSec,
+    ClipLength? length,
   }) async =>
       MySubmission.fromJson(await _client.post('/api/v1/submissions', {
         'url': url,
@@ -81,6 +85,7 @@ class SubulApi {
         'reason': reason,
         'startSec': startSec,
         'endSec': endSec,
+        'length': length?.name,
       }) as Map<String, dynamic>);
 
   /// My suggestions, newest first.

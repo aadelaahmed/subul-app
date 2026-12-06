@@ -31,8 +31,8 @@ class _ImportScreenState extends State<ImportScreen> {
   /// Result per row line: null = waiting, '' = added, otherwise the reason it failed.
   final Map<int, String?> _results = {};
 
-  static const _example = 'الباب\tالرابط\tالعنوان\tمن\tإلى\tالملخص\tالمصدر\n'
-      'باب الصبر\thttps://youtu.be/VIDEO_ID?t=2465\tحين يطول البلاء\t\t48:15\tملخص قصير\tبودكاست وعي';
+  static const _example = 'الباب\tالرابط\tالعنوان\tمن\tإلى\tالملخص\tالمصدر\tالنوع\n'
+      'باب الصبر\thttps://youtu.be/VIDEO_ID?t=2465\tحين يطول البلاء\t\t48:15\tملخص قصير\tبودكاست وعي\tطويل';
 
   @override
   void dispose() {
@@ -115,6 +115,7 @@ class _ImportScreenState extends State<ImportScreen> {
             endSec: row.endSec,
             title: row.title,
             summary: row.summary,
+            length: row.length,
             sourceId: sourceKey == null ? null : sourceIds[sourceKey],
             published: _publish,
             babIds: [row.babId!],
@@ -153,8 +154,9 @@ class _ImportScreenState extends State<ImportScreen> {
             style: TextStyle(fontSize: 15, height: 1.6)),
         const SizedBox(height: 6),
         Text(
-          'الأعمدة: الباب، الرابط، العنوان (مطلوبة)، ثم من، إلى، الملخص، المصدر (اختيارية). '
-          'الباب يجب أن يكون موجودًا. إن تُرك «من» فارغًا يُؤخذ الوقت من الرابط.',
+          'الأعمدة: الباب، الرابط، العنوان (مطلوبة)، ثم من، إلى، الملخص، المصدر، النوع (اختيارية). '
+          'الباب يجب أن يكون موجودًا. إن تُرك «من» فارغًا يُؤخذ الوقت من الرابط. '
+          'النوع: قصير أو طويل؛ إن تُرك فارغًا يُختار من الرابط والمدة.',
           style: TextStyle(fontSize: 13, color: context.colors.muted, height: 1.6),
         ),
         const SizedBox(height: 12),
@@ -281,6 +283,7 @@ class _RowCard extends StatelessWidget {
       if (row.startSec != null) 'من ${clock(row.startSec!)}',
       if (row.endSec != null) 'إلى ${clock(row.endSec!)}',
       if (row.sourceName != null) row.sourceName!,
+      if (row.length != null) row.length!.choice,
     ].join(' · ');
     return Card(
       child: ListTile(

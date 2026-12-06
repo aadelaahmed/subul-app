@@ -208,6 +208,28 @@ class _AdminBabViewState extends State<AdminBabView> {
     }
   }
 
+  /// The short/long tag on a clip: switches it to the other length.
+  Future<void> _switchLength(RankedClip c) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final admin = AppScope.of(context).admin;
+    final to = c.clip.length == ClipLength.short ? ClipLength.long : ClipLength.short;
+    setState(() => _saving.add(c.clip.id));
+    try {
+      final saved = await admin.setClipLength(c.clip.id, to);
+      if (!mounted) return;
+      setState(() => _clips = [
+            for (final x in _clips ?? const <RankedClip>[])
+              x.clip.id == c.clip.id ? RankedClip(clip: saved.clip, sortKey: x.sortKey, published: x.published) : x,
+          ]);
+      messenger.hideCurrentSnackBar();
+      messenger.showSnackBar(SnackBar(content: Text('صار «${c.clip.title}» ${to.choice}.')));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+    } finally {
+      if (mounted) setState(() => _saving.remove(c.clip.id));
+    }
+  }
+
   void _markPublished(int clipId, bool published) => _clips = [
         for (final c in _clips ?? const <RankedClip>[])
           c.clip.id == clipId ? RankedClip(clip: c.clip, sortKey: c.sortKey, published: published) : c,
@@ -294,16 +316,22 @@ class _AdminBabViewState extends State<AdminBabView> {
               leading: Text('${i + 1}',
                   style: TextStyle(fontWeight: FontWeight.w700, color: context.colors.primary)),
               title: Text(c.clip.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text(
-                [
-                  if (c.clip.source != null) c.clip.source!.name,
-                  c.clip.endSec == null
-                      ? 'من ${clock(c.clip.startSec)}'
-                      : '${clock(c.clip.startSec)} – ${clock(c.clip.endSec!)}',
-                  if (!c.published) 'مخفي',
-                ].join(' · '),
-                style: const TextStyle(fontSize: 12),
-              ),
+              subtitle: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                LengthTag(
+                  length: c.clip.length,
+                  onTap: _saving.contains(c.clip.id) ? null : () => _switchLength(c),
+                ),
+                Text(
+                  [
+                    if (c.clip.source != null) c.clip.source!.name,
+                    c.clip.endSec == null
+                        ? 'من ${clock(c.clip.startSec)}'
+                        : '${clock(c.clip.startSec)} – ${clock(c.clip.endSec!)}',
+                    if (!c.published) 'مخفي',
+                  ].join(' · '),
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ]),
               trailing: Tooltip(
                 message: c.published ? 'ظاهر للمستخدمين' : 'مخفي عن المستخدمين',
                 child: Switch(

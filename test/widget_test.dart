@@ -194,10 +194,15 @@ void main() {
       return backend;
     }
 
-    Future<void> fill(WidgetTester tester, {required String reason, String from = ''}) async {
+    Future<void> fill(WidgetTester tester, {required String reason, String from = '', String? length = 'فيديو طويل'}) async {
       await tester.enterText(find.widgetWithText(TextFormField, 'رابط الفيديو'), 'https://youtu.be/dQw4w9WgXcQ');
       await tester.enterText(find.widgetWithText(TextFormField, 'من (اختياري)'), from);
       await tester.enterText(find.widgetWithText(TextFormField, 'لماذا يناسب هذا الباب؟'), reason);
+      if (length != null) {
+        await tester.ensureVisible(find.text(length));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(length));
+      }
       await tester.ensureVisible(find.text('أرسل الاقتراح'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('أرسل الاقتراح'));
@@ -242,7 +247,8 @@ void main() {
       await fill(tester, reason: 'هذا الجزء يشرح التوبة بوضوح شديد', from: '1:30');
       final post = backend.requests.singleWhere((r) => r.method == 'POST');
       expect(jsonDecode(post.body),
-          {'url': 'https://youtu.be/dQw4w9WgXcQ', 'babId': 1, 'reason': 'هذا الجزء يشرح التوبة بوضوح شديد', 'startSec': 90, 'endSec': null});
+          {'url': 'https://youtu.be/dQw4w9WgXcQ', 'babId': 1, 'reason': 'هذا الجزء يشرح التوبة بوضوح شديد', 'startSec': 90, 'endSec': null,
+           'length': 'long'});
       expect(post.headers['Authorization'], 'Bearer token');
       expect(find.text('وصل اقتراحك. يراجعه المشرف خلال أسبوع.'), findsOneWidget);
     });

@@ -109,7 +109,7 @@ void main() {
     expect(msg(500), contains('(500)'));
     expect(msg(400), 'تحقّق من البيانات: Server words');
     for (final field in ['url', 'babId', 'babIds', 'reason', 'startSec', 'endSec', 'title', 'summary', 'sourceId',
-        'existingClipId', 'clipIds']) {
+        'existingClipId', 'clipIds', 'length']) {
       expect(fieldMessage(field), isNotNull, reason: field);
       expect(msg(400, errors: {field: 'x'}), fieldMessage(field), reason: field);
     }

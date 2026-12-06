@@ -55,6 +55,14 @@ class _SuggestFormState extends State<SuggestForm> {
   /// The start time written in the pasted link, shown so the user knows it will be used.
   int? _linkStart;
 
+  /// Short or long. Picked for the user from the link or the times until they pick themselves.
+  ClipLength? _length;
+  bool _lengthPicked = false;
+
+  /// Why [_length] was picked for the user, shown under the choice; null once they pick.
+  String? _lengthReason;
+  bool _lengthMissing = false;
+
   @override
   void initState() {
     super.initState();
@@ -63,8 +71,44 @@ class _SuggestFormState extends State<SuggestForm> {
     _url.addListener(() {
       final start = startFromLink(_url.text);
       if (start != _linkStart) setState(() => _linkStart = start);
+      _guessLength();
     });
+    _from.addListener(_guessLength);
+    _to.addListener(_guessLength);
   }
+
+  /// A Short, Reel or TikTok link is short; known times decide otherwise. A plain link without an end
+  /// says nothing, so nothing is picked and the user chooses.
+  void _guessLength() {
+    if (_lengthPicked) return;
+    final url = _url.text.trim();
+    final end = parseClock(_to.text);
+    ClipLength? guess;
+    String? reason;
+    if (ClipLength.isShortFormLink(url)) {
+      guess = ClipLength.short;
+      reason = 'اخترناه لأن الرابط مقطع قصير (Shorts أو Reels أو تيك توك). يمكنك تغييره.';
+    } else if (end != null) {
+      guess = ClipLength.guess(url, startSec: parseClock(_from.text) ?? _linkStart, endSec: end);
+      reason = guess == ClipLength.short
+          ? 'اخترناه من الوقت الذي كتبته: 3 دقائق أو أقل. يمكنك تغييره.'
+          : 'اخترناه من الوقت الذي كتبته: أكثر من 3 دقائق. يمكنك تغييره.';
+    }
+    if (guess != _length || reason != _lengthReason) {
+      setState(() {
+        _length = guess;
+        _lengthReason = reason;
+        if (guess != null) _lengthMissing = false;
+      });
+    }
+  }
+
+  void _pickLength(ClipLength length) => setState(() {
+        _length = length;
+        _lengthPicked = true;
+        _lengthReason = null;
+        _lengthMissing = false;
+      });
 
   @override
   void didChangeDependencies() {
@@ -81,13 +125,17 @@ class _SuggestFormState extends State<SuggestForm> {
   }
 
   /// The fields this form marks itself when the server rejects them.
-  static const _formFields = {'url', 'babId', 'reason', 'startSec', 'endSec'};
+  static const _formFields = {'url', 'babId', 'reason', 'startSec', 'endSec', 'length'};
 
   String? _serverError(String field) => _serverErrors.containsKey(field) ? fieldMessage(field) : null;
 
   Future<void> _submit() async {
-    setState(() => _serverErrors = {});
-    if (!(_form.currentState?.validate() ?? false)) return;
+    setState(() {
+      _serverErrors = {};
+      _lengthMissing = _length == null;
+    });
+    final valid = _form.currentState?.validate() ?? false;
+    if (!valid || _length == null) return;
     final scope = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
@@ -99,6 +147,7 @@ class _SuggestFormState extends State<SuggestForm> {
         reason: _reason.text.trim(),
         startSec: parseClock(_from.text),
         endSec: parseClock(_to.text),
+        length: _length,
       );
       messenger.showSnackBar(const SnackBar(content: Text('وصل اقتراحك. يراجعه المشرف خلال أسبوع.')));
       if (navigator.canPop()) navigator.pop();
@@ -183,7 +232,16 @@ class _SuggestFormState extends State<SuggestForm> {
           from: _timeField(_from, 'من (اختياري)', 'startSec', hint: _linkStart == null ? null : clock(_linkStart!)),
           to: _timeField(_to, 'إلى (اختياري)', 'endSec'),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
+        LengthChoice(
+          value: _length,
+          onChanged: _pickLength,
+          helper: _lengthReason ?? 'هل هو مقطع قصير يُشاهد في دقائق، أم درس أو حلقة طويلة؟',
+          error: _lengthMissing
+              ? 'اختر: مقطع قصير أو فيديو طويل.'
+              : (_serverErrors.containsKey('length') ? fieldMessage('length') : null),
+        ),
+        const SizedBox(height: 16),
         TextFormField(
           controller: _reason,
           minLines: 3,

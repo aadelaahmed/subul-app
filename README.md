@@ -26,11 +26,11 @@ lib/
                                 waiting-suggestions count (pending_reviews.dart)
   common/     format.dart       41:05 clocks, Arabic counting words, "بعد 6 أيام"
               messages.dart     Arabic error messages for every ApiException case
-              widgets.dart      loading, error+retry, empty, pills, thumbnails
+              widgets.dart      loading, error+retry, empty, pills, thumbnails, short/long tag and choice
   core/                         HTTP client, ApiException, paging, session + token store, config
   api/                          SubulApi (public + signed-in), AdminApi
   models/                       one class per JSON shape
-  dev/        scenarios/        the scenario kit: named API flows (browse, admin, suggest, review, links, security, seed)
+  dev/        scenarios/        the scenario kit: named API flows (browse, admin, suggest, review, links, length, security, seed)
               backend_check_screen.dart   runs them in the app (debug builds)
 tool/         flutter-check.ps1, build-debug.ps1 (Android build check), scenarios.dart (command-line runner)
 assets/fonts/                   Amiri, IBM Plex Sans Arabic (downloaded by flutter-check)

@@ -29,6 +29,8 @@ void main() {
     Future<void> send(WidgetTester tester) async {
       await tester.enterText(find.widgetWithText(TextFormField, 'رابط الفيديو'), 'https://youtu.be/dQw4w9WgXcQ');
       await tester.enterText(find.widgetWithText(TextFormField, 'لماذا يناسب هذا الباب؟'), 'هذا الجزء يشرح التوبة بوضوح');
+      await reveal(tester, find.text('فيديو طويل'));
+      await tester.tap(find.text('فيديو طويل'));
       await reveal(tester, find.text('أرسل الاقتراح'));
       await tester.tap(find.text('أرسل الاقتراح'));
       await tester.pumpAndSettle();

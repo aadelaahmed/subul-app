@@ -8,7 +8,8 @@ import '../../models/models.dart';
 import '../clip/clip_screen.dart';
 import '../suggest/suggest_screen.dart';
 
-/// One bab: its description and its clips in the admin's order, loaded page by page.
+/// One bab: its description and its clips in the admin's order, loaded page by page. When the bab has
+/// both short and long clips, chips on top list only one kind.
 class BabScreen extends StatefulWidget {
   const BabScreen({super.key, required this.bab});
 
@@ -30,6 +31,12 @@ class _BabScreenState extends State<BabScreen> {
   bool _done = false;
   Object? _error;
 
+  /// Null: every clip. Otherwise only short or only long ones.
+  ClipLength? _length;
+
+  /// Bumped when the filter changes, so a page asked for under the old filter is thrown away.
+  int _generation = 0;
+
   @override
   void initState() {
     super.initState();
@@ -47,13 +54,14 @@ class _BabScreenState extends State<BabScreen> {
 
   Future<void> _loadMore() async {
     if (_loading || _done || !mounted) return;
+    final generation = _generation;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final page = await AppScope.of(context).api.babClips(_bab.slug, cursor: _cursor);
-      if (!mounted) return;
+      final page = await AppScope.of(context).api.babClips(_bab.slug, length: _length, cursor: _cursor);
+      if (!mounted || generation != _generation) return;
       setState(() {
         _bab = page.bab;
         _clips.addAll(page.items);
@@ -61,10 +69,23 @@ class _BabScreenState extends State<BabScreen> {
         _done = !page.hasMore;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (mounted && generation == _generation) setState(() => _error = e);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  /// Starts the list again with only [length] clips (null: all). The loader row asks for the first page.
+  void _filter(ClipLength? length) {
+    if (length == _length) return;
+    setState(() {
+      _length = length;
+      _generation++;
+      _clips.clear();
+      _cursor = null;
+      _done = false;
+      _error = null;
+    });
   }
 
   void _openClip(int index) => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -72,6 +93,7 @@ class _BabScreenState extends State<BabScreen> {
           bab: _bab,
           clips: _clips,
           index: index,
+          total: _bab.countOf(_length),
           loadMore: _done ? null : _loadMoreForClip,
           hidden: _hidden,
           onVisibilityChanged: (_, _) {
@@ -144,6 +166,13 @@ class _BabScreenState extends State<BabScreen> {
             ),
           ),
         ),
+        if (_bab.hasBothLengths || _length != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              child: LengthFilter(bab: _bab, value: _length, onChanged: _filter),
+            ),
+          ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
           sliver: SliverList.separated(
@@ -155,9 +184,13 @@ class _BabScreenState extends State<BabScreen> {
               }
               if (_error != null) return ErrorView(error: _error!, onRetry: _loadMore);
               if (_done) {
-                return _clips.isEmpty
-                    ? const EmptyView(message: 'لا توجد مقاطع في هذا الباب بعد. كن أول من يقترح.')
-                    : const SizedBox.shrink();
+                if (_clips.isNotEmpty) return const SizedBox.shrink();
+                return EmptyView(
+                    message: switch (_length) {
+                  null => 'لا توجد مقاطع في هذا الباب بعد. كن أول من يقترح.',
+                  ClipLength.short => 'لا توجد مقاطع قصيرة في هذا الباب الآن.',
+                  ClipLength.long => 'لا توجد فيديوهات طويلة في هذا الباب الآن.',
+                });
               }
               // The loader row is on screen: fetch the next page (a short list never scrolls).
               WidgetsBinding.instance.addPostFrameCallback((_) => _loadMore());
@@ -182,7 +215,34 @@ class _BabScreenState extends State<BabScreen> {
   }
 }
 
-/// A clip in a list: thumbnail with its length, title, source and start time.
+/// الكل · قصيرة · طويلة, each with its count. Wraps to a second line when the row is too narrow.
+class LengthFilter extends StatelessWidget {
+  const LengthFilter({super.key, required this.bab, required this.value, required this.onChanged});
+
+  final Bab bab;
+  final ClipLength? value;
+  final ValueChanged<ClipLength?> onChanged;
+
+  static String label(ClipLength? length) => switch (length) {
+        null => 'الكل',
+        ClipLength.short => 'قصيرة',
+        ClipLength.long => 'طويلة',
+      };
+
+  @override
+  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final length in const [null, ClipLength.short, ClipLength.long])
+          ChoiceChip(
+            avatar: length == null ? null : Icon(lengthIcon(length), size: 16),
+            label: Text('${label(length)} (${bab.countOf(length)})'),
+            selected: value == length,
+            showCheckmark: false,
+            onSelected: (_) => onChanged(length),
+          ),
+      ]);
+}
+
+/// A clip in a list: thumbnail with its length, title, its short/long tag, source and start time.
 class ClipCard extends StatelessWidget {
   const ClipCard({super.key, required this.clip, required this.onTap, this.hidden = false});
 
@@ -215,7 +275,10 @@ class ClipCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.45)),
                 const SizedBox(height: 4),
-                Text(meta, style: TextStyle(fontSize: 12, color: context.colors.muted)),
+                Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  LengthTag(length: clip.length),
+                  Text(meta, style: TextStyle(fontSize: 12, color: context.colors.muted)),
+                ]),
               ]),
             ),
           ]),

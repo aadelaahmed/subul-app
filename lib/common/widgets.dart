@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app/theme.dart';
+import '../models/models.dart';
 import 'messages.dart';
 
 class LoadingView extends StatelessWidget {
@@ -155,5 +156,156 @@ class ButtonRow extends StatelessWidget {
         ],
       ]);
     });
+  }
+}
+
+IconData lengthIcon(ClipLength length) => length == ClipLength.short ? Icons.bolt_rounded : Icons.video_library_outlined;
+
+/// The small "قصير" / "طويل" tag on a clip card and in lists. With [onTap] (admins) it is a button
+/// that switches the clip to the other length, marked with a swap icon.
+class LengthTag extends StatelessWidget {
+  const LengthTag({super.key, required this.length, this.onTap});
+
+  final ClipLength length;
+  final VoidCallback? onTap;
+
+  static String switchLabel(ClipLength length) =>
+      length == ClipLength.short ? 'اجعله فيديو طويلًا' : 'اجعله مقطعًا قصيرًا';
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final short = length == ClipLength.short;
+    final foreground = short ? colors.primary : colors.body;
+    final tag = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(color: short ? colors.thumb : colors.chip, borderRadius: BorderRadius.circular(999)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(lengthIcon(length), size: 13, color: foreground),
+        const SizedBox(width: 3),
+        Text(length.label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: foreground)),
+        if (onTap != null) ...[
+          const SizedBox(width: 3),
+          Icon(Icons.swap_horiz_rounded, size: 13, color: foreground),
+        ],
+      ]),
+    );
+    if (onTap == null) return tag;
+    return Tooltip(
+      message: switchLabel(length),
+      child: Semantics(
+        button: true,
+        label: '${length.choice}. ${switchLabel(length)}',
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: tag),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pick short or long: two options side by side, or stacked when side by side would squeeze them
+/// (small phones, large text). [value] null means nothing picked yet; [error] replaces [helper].
+/// Use [stacked] inside a dialog: dialogs measure their content's intrinsic size, which a
+/// LayoutBuilder cannot give.
+class LengthChoice extends StatelessWidget {
+  const LengthChoice({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.label = 'نوع المقطع',
+    this.helper,
+    this.error,
+    this.stacked = false,
+  });
+
+  final bool stacked;
+  final ClipLength? value;
+  final ValueChanged<ClipLength>? onChanged;
+  final String label;
+  final String? helper;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final options = [for (final l in ClipLength.values) _LengthOption(length: l, selected: value == l, onTap: onChanged)];
+    final note = error ?? helper;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 8),
+      if (stacked)
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [options[0], const SizedBox(height: 8), options[1]])
+      else
+        LayoutBuilder(builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          if ((constraints.maxWidth - 10) / 2 / scale < 150) {
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [options[0], const SizedBox(height: 8), options[1]]);
+          }
+          return IntrinsicHeight(
+            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: options[0]),
+              const SizedBox(width: 10),
+              Expanded(child: options[1]),
+            ]),
+          );
+        }),
+      if (note != null) ...[
+        const SizedBox(height: 6),
+        Text(note,
+            style: TextStyle(fontSize: 12, height: 1.5, color: error != null ? colors.error : colors.muted)),
+      ],
+    ]);
+  }
+}
+
+class _LengthOption extends StatelessWidget {
+  const _LengthOption({required this.length, required this.selected, required this.onTap});
+
+  final ClipLength length;
+  final bool selected;
+  final ValueChanged<ClipLength>? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: Material(
+        color: selected ? colors.thumb : colors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: selected ? colors.primary : colors.line, width: selected ? 2 : 1),
+        ),
+        // No clipBehavior: `Clip` here is the app's clip model. The ink is kept inside by customBorder.
+        child: InkWell(
+          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          onTap: onTap == null ? null : () => onTap!(length),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(lengthIcon(length), size: 22, color: selected ? colors.primary : colors.muted),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(length.choice, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: colors.ink)),
+                  const SizedBox(height: 2),
+                  // muted is too faint on the chosen option's tint (4.4:1 in light mode); body is not.
+                  Text(length.hint, style: TextStyle(fontSize: 12, height: 1.45, color: selected ? colors.body : colors.muted)),
+                ]),
+              ),
+              if (selected) Icon(Icons.check_circle, size: 20, color: colors.primary),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 }

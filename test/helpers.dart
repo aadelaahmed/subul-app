@@ -53,10 +53,13 @@ class FakeBackend {
       );
 }
 
-Map<String, dynamic> babJson(int id, String slug, String name, {int clips = 0, String? description}) =>
-    {'id': id, 'slug': slug, 'name': name, 'description': description, 'clipCount': clips};
+Map<String, dynamic> babJson(int id, String slug, String name, {int clips = 0, int? short, String? description}) => {
+      'id': id, 'slug': slug, 'name': name, 'description': description, 'clipCount': clips,
+      if (short != null) 'shortCount': short,
+      if (short != null) 'longCount': clips - short,
+    };
 
-Map<String, dynamic> clipJson(int id, {int start = 0, int? end, String? source}) => {
+Map<String, dynamic> clipJson(int id, {int start = 0, int? end, String? source, String? length}) => {
       'id': id,
       'title': 'مقطع $id',
       'summary': null,
@@ -65,6 +68,7 @@ Map<String, dynamic> clipJson(int id, {int start = 0, int? end, String? source})
       'openUrl': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=${start}s',
       'video': {'id': id, 'platform': 'youtube', 'title': null, 'channelTitle': null, 'durationSec': null, 'thumbnailUrl': null},
       'source': source == null ? null : {'id': 1, 'name': source},
+      'length': ?length,
     };
 
 Future<Session> signedInSession({bool admin = false}) async {

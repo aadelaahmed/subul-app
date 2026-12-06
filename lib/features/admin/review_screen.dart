@@ -42,8 +42,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
       builder: (_) => _AcceptDialog(submission: s, existing: existing),
     );
     if (decision == null || !mounted) return;
+    final asNew = decision.existingClipId == null;
     await _run(() => AppScope.of(context).admin.accept(s.id,
-        title: decision.existingClipId == null ? decision.title : null,
+        title: asNew ? decision.title : null,
+        length: asNew ? decision.length : null,
         existingClipId: decision.existingClipId), 'قُبل الاقتراح');
   }
 
@@ -166,8 +168,11 @@ class _GroupCard extends StatelessWidget {
           for (final s in group.items) ...[
             const Divider(height: 22),
             // Who and where, then the times; the times move to their own line when the names are long.
-            Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, runSpacing: 2, children: [
-              Text('${s.userName} · ${s.babName}', style: TextStyle(fontSize: 12, color: context.colors.muted)),
+            Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 2, children: [
+              Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                if (s.length != null) LengthTag(length: s.length!),
+                Text('${s.userName} · ${s.babName}', style: TextStyle(fontSize: 12, color: context.colors.muted)),
+              ]),
               Text(
                 s.startSec == null ? 'من البداية' : '${clock(s.startSec!)} →${s.endSec == null ? '' : ' ${clock(s.endSec!)}'}',
                 textDirection: TextDirection.ltr,
@@ -203,9 +208,10 @@ class _GroupCard extends StatelessWidget {
 }
 
 class _Acceptance {
-  const _Acceptance({this.title, this.existingClipId});
+  const _Acceptance({this.title, this.length, this.existingClipId});
 
   final String? title;
+  final ClipLength? length;
   final int? existingClipId;
 }
 
@@ -222,6 +228,9 @@ class _AcceptDialog extends StatefulWidget {
 class _AcceptDialogState extends State<_AcceptDialog> {
   final _title = TextEditingController();
   int? _existingClipId;
+
+  /// Starts at what the sender chose; the admin can correct it. An existing clip keeps its own.
+  late ClipLength _length = widget.submission.length ?? ClipLength.long;
 
   @override
   void dispose() {
@@ -249,13 +258,21 @@ class _AcceptDialogState extends State<_AcceptDialog> {
           ),
           const SizedBox(height: 8),
         ],
-        if (asNew)
+        if (asNew) ...[
           TextField(
             controller: _title,
             autofocus: true,
             decoration: const InputDecoration(labelText: 'عنوان المقطع'),
             onChanged: (_) => setState(() {}),
           ),
+          const SizedBox(height: 16),
+          LengthChoice(
+            stacked: true,
+            value: _length,
+            onChanged: (v) => setState(() => _length = v),
+            helper: widget.submission.length == null ? null : 'اختاره المرسل: ${widget.submission.length!.choice}',
+          ),
+        ],
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
@@ -263,7 +280,8 @@ class _AcceptDialogState extends State<_AcceptDialog> {
           style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
           onPressed: asNew && _title.text.trim().isEmpty
               ? null
-              : () => Navigator.pop(context, _Acceptance(title: _title.text.trim(), existingClipId: _existingClipId)),
+              : () => Navigator.pop(
+                  context, _Acceptance(title: _title.text.trim(), length: _length, existingClipId: _existingClipId)),
           child: const Text('قبول'),
         ),
       ],

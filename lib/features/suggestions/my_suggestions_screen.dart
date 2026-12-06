@@ -152,11 +152,16 @@ class SuggestionCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Text(item.url,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textDirection: TextDirection.ltr,
-              style: TextStyle(fontSize: 12.5, color: c.muted)),
+          Row(children: [
+            if (item.length != null) ...[LengthTag(length: item.length!), const SizedBox(width: 8)],
+            Expanded(
+              child: Text(item.url,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(fontSize: 12.5, color: c.muted)),
+            ),
+          ]),
           const SizedBox(height: 6),
           Text(item.reason, style: TextStyle(fontSize: 14, height: 1.65, color: c.body)),
           if (note.isNotEmpty) ...[

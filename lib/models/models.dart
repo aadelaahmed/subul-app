@@ -17,9 +17,60 @@ String _name(Object? v) {
   return name.isEmpty ? unnamedUser : name;
 }
 
+/// Short (a few minutes, or a Short, Reel or TikTok) or long (a lesson or an episode).
+/// The person suggesting chooses; admins can change it. The API sends 'short' or 'long'.
+enum ClipLength {
+  short,
+  long;
+
+  /// Up to this many seconds counts as short: the most YouTube allows for a Short. Same as the server.
+  static const shortMaxSec = 180;
+
+  /// The chip on a clip card.
+  String get label => this == short ? 'قصير' : 'طويل';
+
+  /// The choice in forms and the bab filter.
+  String get choice => this == short ? 'مقطع قصير' : 'فيديو طويل';
+
+  /// One line under [choice] saying what it means.
+  String get hint => this == short ? 'دقائق قليلة، أو Shorts أو Reels' : 'درس أو حلقة كاملة';
+
+  /// Null for null or a value this app does not know.
+  static ClipLength? parse(Object? v) => switch (v) {
+        'short' => short,
+        'long' => long,
+        _ => null,
+      };
+
+  static final _shortFormLink = RegExp(
+    r'(^|//|\.)(youtube\.com/shorts/|tiktok\.com/|instagram\.com/([^/?#]+/)?reels?/'
+    r'|instagr\.am/([^/?#]+/)?reels?/|facebook\.com/reel/)',
+    caseSensitive: false,
+  );
+
+  /// A YouTube Short, a TikTok, an Instagram Reel or a Facebook Reel. Same rule as the server.
+  static bool isShortFormLink(String url) => _shortFormLink.hasMatch(url.trim());
+
+  /// The server's guess when nobody chose (ClipLength.guess there): short-form links, and anything
+  /// known to last [shortMaxSec] seconds or less, are short. Unknown length counts as long.
+  static ClipLength guess(String url, {int? startSec, int? endSec, int? durationSec}) {
+    if (isShortFormLink(url)) return short;
+    final end = endSec ?? durationSec;
+    return end != null && end - (startSec ?? 0) <= shortMaxSec ? short : long;
+  }
+}
+
 /// A bab (topic) as the home screen shows it.
 class Bab {
-  const Bab({required this.id, required this.slug, required this.name, this.description, required this.clipCount});
+  const Bab({
+    required this.id,
+    required this.slug,
+    required this.name,
+    this.description,
+    required this.clipCount,
+    this.shortCount = 0,
+    int? longCount,
+  }) : longCount = longCount ?? clipCount - shortCount;
 
   final int id;
   final String slug;
@@ -27,13 +78,33 @@ class Bab {
   final String? description;
   final int clipCount;
 
-  factory Bab.fromJson(Map<String, dynamic> j) => Bab(
-        id: _int(j['id'])!,
-        slug: j['slug'] as String,
-        name: j['name'] as String,
-        description: j['description'] as String?,
-        clipCount: _int(j['clipCount']) ?? 0,
-      );
+  /// How many of [clipCount] are short and long. An older server sends neither: all count as long,
+  /// so the bab screen shows no filter.
+  final int shortCount;
+  final int longCount;
+
+  /// The bab screen offers the short/long filter only when there is something to filter.
+  bool get hasBothLengths => shortCount > 0 && longCount > 0;
+
+  int countOf(ClipLength? length) => switch (length) {
+        null => clipCount,
+        ClipLength.short => shortCount,
+        ClipLength.long => longCount,
+      };
+
+  factory Bab.fromJson(Map<String, dynamic> j) {
+    final clipCount = _int(j['clipCount']) ?? 0;
+    final shortCount = _int(j['shortCount']) ?? 0;
+    return Bab(
+      id: _int(j['id'])!,
+      slug: j['slug'] as String,
+      name: j['name'] as String,
+      description: j['description'] as String?,
+      clipCount: clipCount,
+      shortCount: shortCount,
+      longCount: _int(j['longCount']) ?? clipCount - shortCount,
+    );
+  }
 }
 
 class VideoInfo {
@@ -82,6 +153,7 @@ class Clip {
     this.endSec,
     required this.openUrl,
     this.opensAtStart = true,
+    this.length = ClipLength.long,
     required this.video,
     this.source,
   });
@@ -98,6 +170,9 @@ class Clip {
   /// False when the site cannot link to a time (e.g. TikTok): [openUrl] then opens the video at its
   /// beginning, so the app must not promise "watch from minute X".
   final bool opensAtStart;
+
+  /// Short or long, as the admin set it.
+  final ClipLength length;
   final VideoInfo video;
   final SourceInfo? source;
 
@@ -119,6 +194,10 @@ class Clip {
       openUrl: j['openUrl'] as String,
       // Servers before Task 3 don't send it; they only put the start time in YouTube links.
       opensAtStart: j['opensAtStart'] as bool? ?? (startSec == 0 || video.platform == 'youtube'),
+      // Servers before the flag don't send it; guess the way the server would.
+      length: ClipLength.parse(j['length']) ??
+          ClipLength.guess(j['openUrl'] as String,
+              startSec: startSec, endSec: _int(j['endSec']), durationSec: video.durationSec),
       video: video,
       source: j['source'] == null ? null : SourceInfo.fromJson(j['source'] as Map<String, dynamic>),
     );
@@ -219,6 +298,7 @@ class MySubmission {
     required this.babName,
     this.startSec,
     this.endSec,
+    this.length,
     required this.reason,
     required this.status,
     required this.createdAt,
@@ -233,6 +313,9 @@ class MySubmission {
   final String babName;
   final int? startSec;
   final int? endSec;
+
+  /// What the sender chose; null from an older server.
+  final ClipLength? length;
   final String reason;
   final SubmissionStatus status;
   final DateTime createdAt;
@@ -251,6 +334,7 @@ class MySubmission {
         babName: j['babName'] as String,
         startSec: _int(j['startSec']),
         endSec: _int(j['endSec']),
+        length: ClipLength.parse(j['length']),
         reason: j['reason'] as String,
         status: SubmissionStatus.parse(j['status'] as String?),
         createdAt: _date(j['createdAt'])!,
@@ -390,6 +474,7 @@ class Submission {
     required this.babName,
     this.startSec,
     this.endSec,
+    this.length,
     required this.reason,
     required this.status,
     required this.createdAt,
@@ -412,6 +497,9 @@ class Submission {
   final String babName;
   final int? startSec;
   final int? endSec;
+
+  /// What the sender chose (or the server guessed for an older app); null from an older server.
+  final ClipLength? length;
   final String reason;
   final SubmissionStatus status;
   final DateTime createdAt;
@@ -431,6 +519,7 @@ class Submission {
         babName: j['babName'] as String,
         startSec: _int(j['startSec']),
         endSec: _int(j['endSec']),
+        length: ClipLength.parse(j['length']),
         reason: j['reason'] as String,
         status: SubmissionStatus.parse(j['status'] as String?),
         createdAt: _date(j['createdAt'])!,

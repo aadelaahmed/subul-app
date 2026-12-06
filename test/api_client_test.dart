@@ -204,7 +204,7 @@ void main() {
         }),
       ));
       final s = await api.suggest(url: 'https://youtu.be/abc?t=90', babId: 3, reason: 'سبب كافٍ لهذا الباب');
-      expect(sent.keys.toSet(), {'url', 'babId', 'reason', 'startSec', 'endSec'});
+      expect(sent.keys.toSet(), {'url', 'babId', 'reason', 'startSec', 'endSec', 'length'});
       expect(s.startSec, 90);
     });
   });

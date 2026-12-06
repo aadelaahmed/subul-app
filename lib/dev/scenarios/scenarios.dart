@@ -3,6 +3,7 @@ library;
 
 import 'admin_content_scenario.dart';
 import 'browse_scenario.dart';
+import 'length_scenario.dart';
 import 'links_scenario.dart';
 import 'review_scenario.dart';
 import 'scenario.dart';
@@ -19,6 +20,7 @@ const List<Scenario> checkScenarios = [
   SuggestionsScenario(),
   ReviewScenario(),
   LinksScenario(),
+  LengthScenario(),
   SecurityScenario(),
 ];
 

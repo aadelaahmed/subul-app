@@ -17,6 +17,7 @@ class ClipScreen extends StatefulWidget {
     required this.bab,
     required this.clips,
     required this.index,
+    this.total,
     this.loadMore,
     this.hidden,
     this.onVisibilityChanged,
@@ -27,6 +28,9 @@ class ClipScreen extends StatefulWidget {
   /// The bab's clips loaded so far, so "next" works without another call.
   final List<Clip> clips;
   final int index;
+
+  /// How many clips the list has in all (e.g. only the short ones); null: the whole bab.
+  final int? total;
 
   /// Fetches the bab's next page into [clips]; null when every clip is already loaded.
   final Future<void> Function()? loadMore;
@@ -50,6 +54,7 @@ class _ClipScreenState extends State<ClipScreen> {
   List<Clip> get clips => widget.clips;
   int get index => widget.index;
   Clip get clip => clips[index];
+  int get _total => widget.total ?? bab.clipCount;
 
   Future<void> _next() async {
     final navigator = Navigator.of(context);
@@ -69,6 +74,7 @@ class _ClipScreenState extends State<ClipScreen> {
           bab: bab,
           clips: clips,
           index: index + 1,
+          total: widget.total,
           loadMore: widget.loadMore,
           hidden: _hidden,
           onVisibilityChanged: widget.onVisibilityChanged,
@@ -136,7 +142,7 @@ class _ClipScreenState extends State<ClipScreen> {
     final colors = context.colors;
     return Scaffold(
       appBar: AppBar(
-        title: Text('${bab.name} · ${index + 1} من ${bab.clipCount > clips.length ? bab.clipCount : clips.length}',
+        title: Text('${bab.name} · ${index + 1} من ${_total > clips.length ? _total : clips.length}',
             style: TextStyle(fontSize: 14, color: colors.muted)),
         actions: [
           if (isAdmin)
@@ -180,6 +186,7 @@ class _ClipScreenState extends State<ClipScreen> {
         ],
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
+          Pill(text: clip.length.choice, background: colors.chip, foreground: colors.ink),
           Pill(text: range, background: colors.acceptedBg, foreground: colors.acceptedFg, ltr: true),
           if (length != null)
             Pill(text: minutesLabel(length), background: colors.pendingBg, foreground: colors.pendingFg),

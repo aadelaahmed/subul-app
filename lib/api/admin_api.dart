@@ -103,6 +103,7 @@ class AdminApi {
     int? endSec,
     required String title,
     String? summary,
+    ClipLength? length,
     bool? published,
     required List<int> babIds,
   }) async =>
@@ -114,17 +115,19 @@ class AdminApi {
         'endSec': endSec,
         'title': title,
         'summary': summary,
+        'length': length?.name,
         'published': published,
         'babIds': babIds,
       }) as Map<String, dynamic>);
 
-  /// Replaces every field; [babIds] replaces the abwab the clip is in.
+  /// Replaces every field; [babIds] replaces the abwab the clip is in. A null [length] keeps it.
   Future<AdminClip> updateClip(
     int id, {
     required int startSec,
     int? endSec,
     required String title,
     String? summary,
+    ClipLength? length,
     required bool published,
     required List<int> babIds,
   }) async =>
@@ -133,6 +136,7 @@ class AdminApi {
         'endSec': endSec,
         'title': title,
         'summary': summary,
+        'length': length?.name,
         'published': published,
         'babIds': babIds,
       }) as Map<String, dynamic>);
@@ -140,6 +144,10 @@ class AdminApi {
   /// The show/hide switch: only [published] changes; the clip keeps its abwab and its place in them.
   Future<AdminClip> setClipPublished(int id, bool published) async => AdminClip.fromJson(
       await _client.put('$_base/clips/$id/published', {'published': published}) as Map<String, dynamic>);
+
+  /// The short/long switch: only the length changes.
+  Future<AdminClip> setClipLength(int id, ClipLength length) async => AdminClip.fromJson(
+      await _client.put('$_base/clips/$id/length', {'length': length.name}) as Map<String, dynamic>);
 
   /// 409 if it came from an accepted suggestion: unpublish instead.
   Future<void> deleteClip(int id) => _client.delete('$_base/clips/$id');
@@ -164,6 +172,7 @@ class AdminApi {
     String? summary,
     int? startSec,
     int? endSec,
+    ClipLength? length,
     List<int>? babIds,
     int? sourceId,
     String? note,
@@ -174,6 +183,7 @@ class AdminApi {
         'summary': summary,
         'startSec': startSec,
         'endSec': endSec,
+        'length': length?.name,
         'babIds': babIds,
         'sourceId': sourceId,
         'note': note,

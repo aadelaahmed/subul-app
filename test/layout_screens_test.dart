@@ -169,15 +169,16 @@ final _cases = <_Case>[
   // End users
   _Case(
     'bab clips',
-    build: () => BabScreen(bab: Bab.fromJson(babJson(1, 'tawba', _longBab, clips: 3, description: _longText))),
+    // Short and long clips: the filter chips show too.
+    build: () => BabScreen(bab: Bab.fromJson(babJson(1, 'tawba', _longBab, clips: 3, short: 1, description: _longText))),
     routes: {
       'GET /api/v1/babs/tawba/clips': {
-        'bab': babJson(1, 'tawba', _longBab, clips: 3, description: _longText),
+        'bab': babJson(1, 'tawba', _longBab, clips: 3, short: 1, description: _longText),
         'items': [_clip(1), _clip(2), _clip(3)],
         'nextCursor': null,
       },
     },
-    actions: ['اقترح مقطعًا لهذا الباب'],
+    actions: ['اقترح مقطعًا لهذا الباب', 'قصيرة (1)'],
   ),
   _Case(
     'clip detail (a site that opens at the start)',
