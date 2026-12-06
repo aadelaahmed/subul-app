@@ -176,7 +176,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: SubulColors.error, minimumSize: const Size(88, 44)),
+            style: FilledButton.styleFrom(
+                backgroundColor: context.colors.danger, foregroundColor: Colors.white, minimumSize: const Size(88, 44)),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('حذف'),
           ),
@@ -268,7 +269,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                       const SizedBox(height: 12),
                       Card(
                         child: ListTile(
-                          leading: const Icon(Icons.smart_display_outlined, color: SubulColors.primary),
+                          leading: Icon(Icons.smart_display_outlined, color: context.colors.primary),
                           title: Text(videoTitle ?? 'فيديو بدون عنوان من يوتيوب'),
                           subtitle: videoLength == null ? null : Text('المدة ${clock(videoLength)}'),
                         ),

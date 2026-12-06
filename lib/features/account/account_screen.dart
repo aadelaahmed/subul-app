@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
+import '../../app/appearance.dart';
 import '../../app/theme.dart';
 import '../../common/messages.dart';
 import '../../core/api_exception.dart';
@@ -32,7 +33,7 @@ class AccountScreen extends StatelessWidget {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: SubulColors.rejectedFg),
+            style: FilledButton.styleFrom(backgroundColor: context.colors.danger, foregroundColor: Colors.white),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('احذف حسابي'),
           ),
@@ -61,23 +62,25 @@ class AccountScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = AppScope.of(context).session;
+    final appearance = AppScope.of(context).appearance;
+    final colors = context.colors;
     return SafeArea(
       child: ListenableBuilder(
         listenable: session,
         builder: (context, _) {
-          if (!session.isSignedIn) return const SignInView();
+          if (!session.isSignedIn) return const SignInView(showAppearance: true);
           final user = session.user;
           return ListView(padding: const EdgeInsets.fromLTRB(16, 24, 16, 24), children: [
             Text(user?.displayName ?? 'حسابي', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
             if (user?.email != null) ...[
               const SizedBox(height: 4),
-              Text(user!.email!, textDirection: TextDirection.ltr, style: const TextStyle(color: SubulColors.muted)),
+              Text(user!.email!, textDirection: TextDirection.ltr, style: TextStyle(color: colors.muted)),
             ],
             const SizedBox(height: 20),
             if (session.isAdmin) ...[
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.dashboard_outlined, color: SubulColors.primary),
+                  leading: Icon(Icons.dashboard_outlined, color: colors.primary),
                   title: const Text('لوحة التحكم'),
                   subtitle: const Text('للمشرف: الأبواب ومقاطعها، أضف ورتّب وانشر'),
                   trailing: const Icon(Icons.chevron_right),
@@ -92,7 +95,7 @@ class AccountScreen extends StatelessWidget {
               const SizedBox(height: 10),
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.notifications_none, color: SubulColors.primary),
+                  leading: Icon(Icons.notifications_none, color: colors.primary),
                   title: const Text('التذكيرات'),
                   subtitle: const Text('مقطع اليوم ودعوة الاقتراح: شغّلها أو غيّر وقتها'),
                   trailing: const Icon(Icons.chevron_right),
@@ -101,11 +104,15 @@ class AccountScreen extends StatelessWidget {
                 ),
               ),
             ],
+            if (appearance != null) ...[
+              const SizedBox(height: 10),
+              AppearanceSection(appearance: appearance),
+            ],
             if (AppConfig.devLogin) ...[
               const SizedBox(height: 10),
               Card(
                 child: ListTile(
-                  leading: const Icon(Icons.health_and_safety_outlined, color: SubulColors.muted),
+                  leading: Icon(Icons.health_and_safety_outlined, color: colors.muted),
                   title: const Text('فحص الخادم'),
                   subtitle: const Text('للتطوير: يجرّب التطبيق كاملًا مع الخادم'),
                   onTap: () =>
@@ -124,7 +131,7 @@ class AccountScreen extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: SubulColors.rejectedFg),
+              style: TextButton.styleFrom(foregroundColor: colors.rejectedFg),
               onPressed: () => _deleteAccount(context),
               child: const Text('حذف الحساب'),
             ),
@@ -149,7 +156,7 @@ class _ReviewTile extends StatelessWidget {
   }
 
   Widget _tile(BuildContext context, int count) => ListTile(
-        leading: const Icon(Icons.fact_check_outlined, color: SubulColors.primary),
+        leading: Icon(Icons.fact_check_outlined, color: context.colors.primary),
         title: const Text('مراجعة الاقتراحات'),
         subtitle: Text(count == 0
             ? 'للمشرف: اقبل أو ارفض ما أرسله المستخدمون'

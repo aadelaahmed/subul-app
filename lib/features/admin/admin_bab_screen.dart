@@ -119,7 +119,8 @@ class _AdminBabViewState extends State<AdminBabView> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: SubulColors.rejectedFg, minimumSize: const Size(88, 44)),
+            style: FilledButton.styleFrom(
+                backgroundColor: context.colors.danger, foregroundColor: Colors.white, minimumSize: const Size(88, 44)),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('حذف'),
           ),
@@ -231,7 +232,7 @@ class _AdminBabViewState extends State<AdminBabView> {
             if (_bab.description != null)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(_bab.description!, style: const TextStyle(color: SubulColors.muted, height: 1.6)),
+                child: Text(_bab.description!, style: TextStyle(color: context.colors.muted, height: 1.6)),
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
@@ -254,10 +255,10 @@ class _AdminBabViewState extends State<AdminBabView> {
         ),
       ),
       if (clips != null && clips.length > 1)
-        const Padding(
-          padding: EdgeInsets.fromLTRB(4, 2, 4, 6),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
           child: Text('اسحب المقاطع لترتيبها كما تظهر للمستخدمين',
-              style: TextStyle(fontSize: 12.5, color: SubulColors.muted)),
+              style: TextStyle(fontSize: 12.5, color: context.colors.muted)),
         ),
     ]);
     const padding = EdgeInsets.fromLTRB(16, 0, 16, 24);
@@ -270,7 +271,7 @@ class _AdminBabViewState extends State<AdminBabView> {
         if (widget.onDeleted != null)
           Center(
             child: TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: SubulColors.rejectedFg),
+              style: TextButton.styleFrom(foregroundColor: context.colors.rejectedFg),
               onPressed: _delete,
               icon: const Icon(Icons.delete_outline),
               label: const Text('حذف هذا الباب'),
@@ -291,7 +292,7 @@ class _AdminBabViewState extends State<AdminBabView> {
           child: Card(
             child: ListTile(
               leading: Text('${i + 1}',
-                  style: const TextStyle(fontWeight: FontWeight.w700, color: SubulColors.primary)),
+                  style: TextStyle(fontWeight: FontWeight.w700, color: context.colors.primary)),
               title: Text(c.clip.title, maxLines: 2, overflow: TextOverflow.ellipsis),
               subtitle: Text(
                 [

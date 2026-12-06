@@ -67,7 +67,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: SubulColors.rejectedFg),
+            style: FilledButton.styleFrom(backgroundColor: context.colors.danger, foregroundColor: Colors.white),
             onPressed: () => Navigator.pop(context, true),
             child: const Text('حذف'),
           ),

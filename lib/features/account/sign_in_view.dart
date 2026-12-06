@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
+import '../../app/appearance.dart';
 import '../../app/theme.dart';
 import '../../common/messages.dart';
 import '../../common/widgets.dart';
@@ -8,10 +9,13 @@ import '../../core/config.dart';
 
 /// Sign-in choices. Browsing never needs an account; signing in is only for suggesting.
 class SignInView extends StatefulWidget {
-  const SignInView({super.key, this.reason});
+  const SignInView({super.key, this.reason, this.showAppearance = false});
 
   /// Why the user is asked to sign in here.
   final String? reason;
+
+  /// The account tab also offers "المظهر" here, so light/dark/the phone's setting works without an account.
+  final bool showAppearance;
 
   @override
   State<SignInView> createState() => _SignInViewState();
@@ -66,35 +70,41 @@ class _SignInViewState extends State<SignInView> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
+    final appearance = AppScope.of(context).appearance;
     return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: [
-      const Center(
+      Center(
         child: Text('سُبُل',
-            style: TextStyle(fontFamily: kDisplayFont, fontSize: 56, fontWeight: FontWeight.w700, color: SubulColors.primary)),
+            style: TextStyle(fontFamily: kDisplayFont, fontSize: 56, fontWeight: FontWeight.w700, color: colors.primary)),
       ),
       const SizedBox(height: 4),
       const Text('﴿وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا﴾',
           textAlign: TextAlign.center, style: TextStyle(fontFamily: kDisplayFont, fontSize: 19, height: 1.8)),
-      const Text('العنكبوت: 69', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: SubulColors.muted)),
+      Text('العنكبوت: 69', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: colors.muted)),
       const SizedBox(height: 22),
       const Text('سجّل الدخول لتقترح مقاطع', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
       const SizedBox(height: 6),
       Text(widget.reason ?? 'التصفح لا يحتاج حسابًا. الحساب فقط لإرسال اقتراحاتك ومتابعتها.',
-          style: const TextStyle(fontSize: 13.5, height: 1.7, color: SubulColors.muted)),
+          style: TextStyle(fontSize: 13.5, height: 1.7, color: colors.muted)),
       const SizedBox(height: 18),
       OutlinedButton(onPressed: _busy ? null : _google, child: const Text('المتابعة بحساب Google')),
       const SizedBox(height: 10),
       FilledButton(
-        style: FilledButton.styleFrom(backgroundColor: SubulColors.ink),
+        style: FilledButton.styleFrom(backgroundColor: colors.ink),
         onPressed: _busy ? null : () => _notReady('Apple'),
         child: const Text('المتابعة بحساب Apple'),
       ),
       const SizedBox(height: 12),
-      const Text('نحفظ اسمك وبريدك فقط. لا نعرض اقتراحاتك لأحد غير المشرف.',
-          textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: SubulColors.muted, height: 1.6)),
+      Text('نحفظ اسمك وبريدك فقط. لا نعرض اقتراحاتك لأحد غير المشرف.',
+          textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: colors.muted, height: 1.6)),
+      if (widget.showAppearance && appearance != null) ...[
+        const SizedBox(height: 24),
+        AppearanceSection(appearance: appearance),
+      ],
       if (AppConfig.devLogin) ...[
         const Divider(height: 40),
-        const Text('للتطوير فقط (يعمل مع خادم بإعداد dev)',
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: SubulColors.muted)),
+        Text('للتطوير فقط (يعمل مع خادم بإعداد dev)',
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: colors.muted)),
         const SizedBox(height: 8),
         TextField(controller: _devName, decoration: const InputDecoration(labelText: 'الاسم')),
         const SizedBox(height: 10),

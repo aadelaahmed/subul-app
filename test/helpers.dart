@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:subul/api/admin_api.dart';
 import 'package:subul/api/subul_api.dart';
 import 'package:subul/app/app_scope.dart';
+import 'package:subul/app/appearance.dart';
 import 'package:subul/app/theme.dart';
 import 'package:subul/core/api_client.dart';
 import 'package:subul/core/google_auth.dart';
@@ -100,13 +101,18 @@ class FakeGoogle implements GoogleIdTokens {
 ///
 /// With [notifier], the app's reminders run on it (and start, reading GET /api/v1/reminders from
 /// [backend]); with [badges], the admin's pending-review count is wired too.
+///
+/// [themeMode] picks light or dark; with [appearance], the theme follows it the way the app does
+/// (and the home button and Account › المظهر appear).
 Widget wrap(Widget child,
     {required FakeBackend backend,
     Session? session,
     GoogleIdTokens? google,
     double textScale = 1.0,
     Notifier? notifier,
-    bool badges = false}) {
+    bool badges = false,
+    ThemeMode themeMode = ThemeMode.light,
+    Appearance? appearance}) {
   final s = session ?? Session(store: MemoryTokenStore());
   final client = ApiClient(baseUrl: Uri.parse('http://localhost:8080'), httpClient: backend.client, token: () => s.token);
   final api = SubulApi(client);
@@ -120,8 +126,13 @@ Widget wrap(Widget child,
     google: google ?? FakeGoogle(available: false),
     reminders: reminders,
     pendingReviews: badges ? PendingReviews(admin: admin, session: s) : null,
-    child: MaterialApp(
+    appearance: appearance,
+    child: ListenableBuilder(
+      listenable: appearance ?? const AlwaysStoppedAnimation<double>(0),
+      builder: (context, _) => MaterialApp(
       theme: buildTheme(),
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: appearance?.mode ?? themeMode,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -132,6 +143,7 @@ Widget wrap(Widget child,
                 child: page!,
               ),
       home: child,
+      ),
     ),
   );
 }

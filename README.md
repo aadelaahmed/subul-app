@@ -7,7 +7,9 @@ The Android / iOS client for the Subul backend (`../subul-backend`), built from 
 lib/
   main.dart                     starts the app: session, API clients, Arabic locale, theme
   app/        app_scope.dart    hands api/admin/session to every screen (no state package)
-              theme.dart        colors and fonts of the design
+              theme.dart        colors (a light and a dark palette, `context.colors`) and fonts of the design
+              appearance.dart   light / dark / the phone's setting: saved choice, home sun/moon button,
+                                Account › المظهر (الإعداد التلقائي للنظام · فاتح · داكن)
               home_shell.dart   the three tabs; opens what a tapped reminder asks for; admin badge
   notifications/                the phone reminders (daily clip, suggest a clip): server settings,
                                 user choices, scheduling (local_notifier.dart is the only plugin file),

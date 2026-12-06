@@ -421,15 +421,23 @@ const _keyboards = <String, (Size, double)>{
   'landscape 1024x600': (Size(1024, 600), 250),
 };
 
-Future<void> _check(WidgetTester tester, _Case c, Size screen, double scale, {double keyboard = 0}) async {
+Future<void> _check(WidgetTester tester, _Case c, Size screen, double scale,
+    {double keyboard = 0, ThemeMode themeMode = ThemeMode.light}) async {
   useViewport(tester, screen, keyboard: keyboard);
   final backend = FakeBackend();
   c.routes.forEach(backend.on);
   final session = c.signedIn ? await signedInSession(admin: c.admin) : null;
   await tester.pumpWidget(wrap(c.build(),
-      backend: backend, session: session, textScale: scale, notifier: c.reminders ? FakeNotifier() : null));
+      backend: backend,
+      session: session,
+      textScale: scale,
+      notifier: c.reminders ? FakeNotifier() : null,
+      themeMode: themeMode));
   await tester.pumpAndSettle();
   _expectNoError(tester, 'on first layout');
+  if (themeMode == ThemeMode.dark) {
+    expect(Theme.of(tester.element(find.byType(Navigator).first)).brightness, Brightness.dark);
+  }
   if (c.open != null) {
     await c.open!(tester);
     _expectNoError(tester, 'after opening');
@@ -475,6 +483,9 @@ void main() {
           testWidgets('fits on $name at text x$scale', (tester) => _check(tester, c, size, scale));
         }
       }
+      // Dark mode: same layout, other colors; one run per screen catches a dark-only failure.
+      testWidgets('fits in dark mode on phone 360x640 at text x1.3',
+          (tester) => _check(tester, c, viewports['phone 360x640']!, 1.3, themeMode: ThemeMode.dark));
       if (c.fields.isNotEmpty) {
         for (final MapEntry(key: name, value: (size, keyboard)) in _keyboards.entries) {
           for (final scale in _scales) {

@@ -86,13 +86,13 @@ class _MySuggestionsListState extends State<_MySuggestionsList> {
         separatorBuilder: (context, index) => const SizedBox(height: 10),
         itemBuilder: (context, i) {
           if (i == 0) {
-            return const Padding(
-              padding: EdgeInsets.fromLTRB(4, 24, 4, 4),
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(4, 24, 4, 4),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('اقتراحاتي', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-                SizedBox(height: 6),
+                const Text('اقتراحاتي', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
                 Text('كل اقتراح ينتظر المراجعة أسبوعًا. إذا قُبل يظهر في الباب للجميع.',
-                    style: TextStyle(fontSize: 13.5, color: SubulColors.muted, height: 1.6)),
+                    style: TextStyle(fontSize: 13.5, color: context.colors.muted, height: 1.6)),
               ]),
             );
           }
@@ -119,20 +119,21 @@ class SuggestionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final (label, bg, fg) = switch (item.status) {
-      SubmissionStatus.pending => ('قيد المراجعة', SubulColors.pendingBg, SubulColors.pendingFg),
-      SubmissionStatus.accepted => ('قُبل', SubulColors.acceptedBg, SubulColors.acceptedFg),
-      SubmissionStatus.rejected => ('لم يُقبل', SubulColors.rejectedBg, SubulColors.rejectedFg),
-      SubmissionStatus.expired => ('انتهت المهلة', SubulColors.expiredBg, SubulColors.expiredFg),
-      SubmissionStatus.unknown => ('—', SubulColors.expiredBg, SubulColors.expiredFg),
+      SubmissionStatus.pending => ('قيد المراجعة', c.pendingBg, c.pendingFg),
+      SubmissionStatus.accepted => ('قُبل', c.acceptedBg, c.acceptedFg),
+      SubmissionStatus.rejected => ('لم يُقبل', c.rejectedBg, c.rejectedFg),
+      SubmissionStatus.expired => ('انتهت المهلة', c.expiredBg, c.expiredFg),
+      SubmissionStatus.unknown => ('—', c.expiredBg, c.expiredFg),
     };
     final (note, noteColor) = switch (item.status) {
-      SubmissionStatus.pending => ('تنتهي المهلة ${daysLeftLabel(item.expiresAt)}', SubulColors.muted),
-      SubmissionStatus.accepted => ('أُضيف إلى الباب', SubulColors.acceptedFg),
+      SubmissionStatus.pending => ('تنتهي المهلة ${daysLeftLabel(item.expiresAt)}', c.muted),
+      SubmissionStatus.accepted => ('أُضيف إلى الباب', c.acceptedFg),
       SubmissionStatus.rejected =>
-        (item.reviewNote == null ? 'لم يُقبل هذه المرة' : 'ملاحظة المشرف: ${item.reviewNote}', SubulColors.rejectedFg),
-      SubmissionStatus.expired => ('لم يُراجع خلال أسبوع، يمكنك إرساله مرة أخرى', SubulColors.muted),
-      SubmissionStatus.unknown => ('', SubulColors.muted),
+        (item.reviewNote == null ? 'لم يُقبل هذه المرة' : 'ملاحظة المشرف: ${item.reviewNote}', c.rejectedFg),
+      SubmissionStatus.expired => ('لم يُراجع خلال أسبوع، يمكنك إرساله مرة أخرى', c.muted),
+      SubmissionStatus.unknown => ('', c.muted),
     };
     return Card(
       child: Padding(
@@ -155,9 +156,9 @@ class SuggestionCard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textDirection: TextDirection.ltr,
-              style: const TextStyle(fontSize: 12.5, color: SubulColors.muted)),
+              style: TextStyle(fontSize: 12.5, color: c.muted)),
           const SizedBox(height: 6),
-          Text(item.reason, style: const TextStyle(fontSize: 14, height: 1.65, color: Color(0xFF36423E))),
+          Text(item.reason, style: TextStyle(fontSize: 14, height: 1.65, color: c.body)),
           if (note.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(note, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: noteColor)),

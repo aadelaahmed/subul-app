@@ -154,28 +154,31 @@ class _GroupCard extends StatelessWidget {
               group.count == 1 ? 'اقتراح واحد' : '${group.count} اقتراحات',
               if (reviewable && expires != null) 'أقربها ينتهي ${daysLeftLabel(expires)}',
             ].join(' · '),
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF8C5A12)),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.colors.warning),
           ),
           for (final c in group.existingClips) ...[
             const SizedBox(height: 8),
-            Pill(text: 'موجود بالفعل كمقطع: ${c.title}', background: SubulColors.acceptedBg, foreground: SubulColors.acceptedFg),
+            Pill(
+                text: 'موجود بالفعل كمقطع: ${c.title}',
+                background: context.colors.acceptedBg,
+                foreground: context.colors.acceptedFg),
           ],
           for (final s in group.items) ...[
             const Divider(height: 22),
             // Who and where, then the times; the times move to their own line when the names are long.
             Wrap(alignment: WrapAlignment.spaceBetween, spacing: 12, runSpacing: 2, children: [
-              Text('${s.userName} · ${s.babName}', style: const TextStyle(fontSize: 12, color: SubulColors.muted)),
+              Text('${s.userName} · ${s.babName}', style: TextStyle(fontSize: 12, color: context.colors.muted)),
               Text(
                 s.startSec == null ? 'من البداية' : '${clock(s.startSec!)} →${s.endSec == null ? '' : ' ${clock(s.endSec!)}'}',
                 textDirection: TextDirection.ltr,
-                style: const TextStyle(fontSize: 12, color: SubulColors.muted),
+                style: TextStyle(fontSize: 12, color: context.colors.muted),
               ),
             ]),
             const SizedBox(height: 4),
             Text(s.reason, style: const TextStyle(fontSize: 14, height: 1.6)),
             if (s.reviewNote != null) ...[
               const SizedBox(height: 4),
-              Text('ملاحظة: ${s.reviewNote}', style: const TextStyle(fontSize: 12, color: SubulColors.muted)),
+              Text('ملاحظة: ${s.reviewNote}', style: TextStyle(fontSize: 12, color: context.colors.muted)),
             ],
             if (reviewable) ...[
               const SizedBox(height: 10),

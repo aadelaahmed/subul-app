@@ -22,7 +22,7 @@ class ErrorView extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.all(28),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.cloud_off_outlined, size: 40, color: SubulColors.muted),
+          Icon(Icons.cloud_off_outlined, size: 40, color: context.colors.muted),
           const SizedBox(height: 12),
           Text(errorMessage(error), textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, height: 1.6)),
           const SizedBox(height: 16),
@@ -41,9 +41,9 @@ class EmptyView extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.all(32),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 40, color: SubulColors.muted),
+          Icon(icon, size: 40, color: context.colors.muted),
           const SizedBox(height: 12),
-          Text(message, textAlign: TextAlign.center, style: const TextStyle(color: SubulColors.muted, height: 1.6)),
+          Text(message, textAlign: TextAlign.center, style: TextStyle(color: context.colors.muted, height: 1.6)),
         ]),
       );
 }
@@ -84,9 +84,9 @@ class VideoThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final placeholder = Container(
-      color: SubulColors.thumb,
+      color: context.colors.thumb,
       alignment: Alignment.center,
-      child: const Icon(Icons.play_arrow_rounded, color: SubulColors.primary, size: 30),
+      child: Icon(Icons.play_arrow_rounded, color: context.colors.primary, size: 30),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),

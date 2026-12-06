@@ -101,13 +101,13 @@ class _ReminderCard extends StatelessWidget {
       child: Column(children: [
         SwitchListTile(
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text(spec.body, style: const TextStyle(color: SubulColors.muted, height: 1.5)),
+          subtitle: Text(spec.body, style: TextStyle(color: context.colors.muted, height: 1.5)),
           value: on,
           onChanged: onChanged,
         ),
         if (on)
           ListTile(
-            leading: const Icon(Icons.schedule, color: SubulColors.primary),
+            leading: Icon(Icons.schedule, color: context.colors.primary),
             title: Text(when),
             trailing: const Icon(Icons.edit_outlined, size: 20),
             onTap: () => _pickTime(context),
@@ -123,11 +123,11 @@ class _Blocked extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: SubulColors.pendingBg, borderRadius: BorderRadius.circular(12)),
-        child: const Text(
+        decoration: BoxDecoration(color: context.colors.pendingBg, borderRadius: BorderRadius.circular(12)),
+        child: Text(
           'الإشعارات مقفلة لسُبُل على هذا الهاتف، فلن تصلك التذكيرات. '
           'افتحها من إعدادات الهاتف ← التطبيقات ← سُبُل ← الإشعارات.',
-          style: TextStyle(color: SubulColors.pendingFg, height: 1.6),
+          style: TextStyle(color: context.colors.pendingFg, height: 1.6),
         ),
       );
 }
@@ -150,15 +150,15 @@ class ReminderPromptCard extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const Row(children: [
-                  Icon(Icons.notifications_active_outlined, color: SubulColors.primary),
-                  SizedBox(width: 10),
-                  Expanded(
+                Row(children: [
+                  Icon(Icons.notifications_active_outlined, color: context.colors.primary),
+                  const SizedBox(width: 10),
+                  const Expanded(
                     child: Text('نذكّرك بمقطع كل يوم؟', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                   ),
                 ]),
                 const SizedBox(height: 8),
-                Text(_explanation(reminders), style: const TextStyle(color: SubulColors.muted, height: 1.6)),
+                Text(_explanation(reminders), style: TextStyle(color: context.colors.muted, height: 1.6)),
                 const SizedBox(height: 12),
                 ButtonRow(minWidth: 240, children: [
                   FilledButton(onPressed: () => reminders.answer(true), child: const Text('نعم، ذكّرني')),

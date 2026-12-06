@@ -240,7 +240,7 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-        color: highlight ? SubulColors.pendingBg : null,
+        color: highlight ? context.colors.pendingBg : null,
         child: InkWell(
           onTap: onTap,
           child: Padding(
@@ -251,9 +251,9 @@ class _Stat extends StatelessWidget {
                   style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
-                      color: highlight ? SubulColors.pendingFg : SubulColors.primary)),
+                      color: highlight ? context.colors.pendingFg : context.colors.primary)),
               const SizedBox(height: 2),
-              Text(label, style: const TextStyle(fontSize: 12, color: SubulColors.muted)),
+              Text(label, style: TextStyle(fontSize: 12, color: context.colors.muted)),
             ]),
           ),
         ),
@@ -287,7 +287,7 @@ class _BabList extends StatelessWidget {
         if (index < first) return header!;
         final bab = babs[index - first];
         return Card(
-          color: bab.id == selectedId ? SubulColors.acceptedBg : null,
+          color: bab.id == selectedId ? context.colors.acceptedBg : null,
           child: ListTile(
             title: Text(bab.name,
                 style: const TextStyle(fontFamily: kDisplayFont, fontSize: 19, fontWeight: FontWeight.w700)),
@@ -297,8 +297,8 @@ class _BabList extends StatelessWidget {
               child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
                 Pill(
                   text: bab.published ? 'منشور' : 'مخفي',
-                  background: bab.published ? SubulColors.acceptedBg : SubulColors.expiredBg,
-                  foreground: bab.published ? SubulColors.acceptedFg : SubulColors.expiredFg,
+                  background: bab.published ? context.colors.acceptedBg : context.colors.expiredBg,
+                  foreground: bab.published ? context.colors.acceptedFg : context.colors.expiredFg,
                 ),
                 Text(clipsLabel(bab.clipCount), style: const TextStyle(fontSize: 12.5)),
               ]),

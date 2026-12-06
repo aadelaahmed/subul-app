@@ -121,11 +121,12 @@ class _SuggestFormState extends State<SuggestForm> {
   @override
   Widget build(BuildContext context) {
     final reasonLength = _reason.text.trim().length;
+    final colors = context.colors;
     return Form(
       key: _form,
       child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-        const Text('شاركنا جزءًا نفعك. يراجعه المشرف وحده خلال أسبوع، ولا يظهر اقتراحك لأحد غيره.',
-            style: TextStyle(fontSize: 13.5, height: 1.7, color: SubulColors.muted)),
+        Text('شاركنا جزءًا نفعك. يراجعه المشرف وحده خلال أسبوع، ولا يظهر اقتراحك لأحد غيره.',
+            style: TextStyle(fontSize: 13.5, height: 1.7, color: colors.muted)),
         const SizedBox(height: 16),
         TextFormField(
           controller: _url,
@@ -139,7 +140,7 @@ class _SuggestFormState extends State<SuggestForm> {
                 : 'وجدنا وقت البداية في الرابط: ${clock(_linkStart!)}',
             helperStyle: _linkStart == null
                 ? null
-                : const TextStyle(color: SubulColors.primary, fontWeight: FontWeight.w600),
+                : TextStyle(color: colors.primary, fontWeight: FontWeight.w600),
           ),
           validator: (v) {
             final text = v?.trim() ?? '';
@@ -210,8 +211,8 @@ class _SuggestFormState extends State<SuggestForm> {
               : const Text('أرسل الاقتراح'),
         ),
         const SizedBox(height: 10),
-        const Text('يمكنك إرسال 20 اقتراحًا في اليوم',
-            textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: SubulColors.muted)),
+        Text('يمكنك إرسال 20 اقتراحًا في اليوم',
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: colors.muted)),
       ]),
     );
   }

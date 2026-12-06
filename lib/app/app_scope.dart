@@ -6,6 +6,7 @@ import '../core/google_auth.dart';
 import '../core/session.dart';
 import '../features/admin/pending_reviews.dart';
 import '../notifications/reminders.dart';
+import 'appearance.dart';
 
 /// Gives every screen the API clients and the session, without a state-management package.
 class AppScope extends InheritedWidget {
@@ -17,6 +18,7 @@ class AppScope extends InheritedWidget {
     required this.google,
     this.reminders,
     this.pendingReviews,
+    this.appearance,
     required super.child,
   });
 
@@ -31,6 +33,9 @@ class AppScope extends InheritedWidget {
   /// The admin's "waiting for review" count; null in tests that don't need it.
   final PendingReviews? pendingReviews;
 
+  /// Light, dark or the phone's setting; null in tests that don't need it (no theme button then).
+  final Appearance? appearance;
+
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
     assert(scope != null, 'No AppScope above this widget');
@@ -44,5 +49,6 @@ class AppScope extends InheritedWidget {
       session != oldWidget.session ||
       google != oldWidget.google ||
       reminders != oldWidget.reminders ||
-      pendingReviews != oldWidget.pendingReviews;
+      pendingReviews != oldWidget.pendingReviews ||
+      appearance != oldWidget.appearance;
 }

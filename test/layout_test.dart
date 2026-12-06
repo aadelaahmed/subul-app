@@ -1,8 +1,10 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subul/app/appearance.dart';
 import 'package:subul/app/home_shell.dart';
 import 'package:subul/common/messages.dart';
+import 'package:subul/core/session.dart';
 import 'package:subul/features/suggest/suggest_screen.dart';
 
 import 'helpers.dart';
@@ -41,6 +43,22 @@ void main() {
         }
       });
     }
+  }
+
+  // Dark mode: the header gains the sun/moon button; it must still fit beside the name at the largest text.
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('home in dark mode with the theme button fits on the small phone at text x$scale', (tester) async {
+      useViewport(tester, viewports['small phone 320x568']!);
+      final appearance = Appearance(store: MemoryTokenStore());
+      await appearance.set(ThemeMode.dark);
+      await tester.pumpWidget(wrap(const HomeShell(), backend: abwab(), textScale: scale, appearance: appearance));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final button = find.byTooltip('الوضع الفاتح');
+      expect(button, findsOneWidget);
+      final rect = tester.getRect(button);
+      expect(rect.left >= 0 && rect.right <= 320, isTrue, reason: 'the theme button is off screen: $rect');
+    });
   }
 
   // P2-13: the suggest form with the keyboard open on the smallest phone.

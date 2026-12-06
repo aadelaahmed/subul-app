@@ -152,10 +152,10 @@ class _ImportScreenState extends State<ImportScreen> {
         const Text('انسخ الصفوف من Google Sheets أو Excel والصقها هنا، ومعها صف أسماء الأعمدة.',
             style: TextStyle(fontSize: 15, height: 1.6)),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'الأعمدة: الباب، الرابط، العنوان (مطلوبة)، ثم من، إلى، الملخص، المصدر (اختيارية). '
           'الباب يجب أن يكون موجودًا. إن تُرك «من» فارغًا يُؤخذ الوقت من الرابط.',
-          style: TextStyle(fontSize: 13, color: SubulColors.muted, height: 1.6),
+          style: TextStyle(fontSize: 13, color: context.colors.muted, height: 1.6),
         ),
         const SizedBox(height: 12),
         TextField(
@@ -269,12 +269,13 @@ class _RowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final (IconData icon, Color color, String? note) = switch ((row.ok, started, result)) {
-      (false, _, _) => (Icons.block, SubulColors.rejectedFg, row.problems.join(' · ')),
-      (true, false, _) => (Icons.check_circle_outline, SubulColors.primary, null),
-      (true, true, null) => (Icons.schedule, SubulColors.muted, null),
-      (true, true, '') => (Icons.check_circle, SubulColors.primary, 'أُضيف'),
-      (true, true, final String reason) => (Icons.error_outline, SubulColors.rejectedFg, reason),
+      (false, _, _) => (Icons.block, c.rejectedFg, row.problems.join(' · ')),
+      (true, false, _) => (Icons.check_circle_outline, c.primary, null),
+      (true, true, null) => (Icons.schedule, c.muted, null),
+      (true, true, '') => (Icons.check_circle, c.primary, 'أُضيف'),
+      (true, true, final String reason) => (Icons.error_outline, c.rejectedFg, reason),
     };
     final times = [
       if (row.startSec != null) 'من ${clock(row.startSec!)}',

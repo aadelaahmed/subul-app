@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
+import '../../app/appearance.dart';
 import '../../app/theme.dart';
 import '../../common/format.dart';
 import '../../common/widgets.dart';
@@ -76,38 +77,47 @@ class _Header extends StatelessWidget {
   final VoidCallback? onAccount;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(22, 24, 22, 14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Expanded(
-              child: Text('سُبُل',
-                  style: TextStyle(
-                      fontFamily: kDisplayFont, fontSize: 40, fontWeight: FontWeight.w700, color: SubulColors.primary, height: 1.1)),
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final round = IconButton.styleFrom(backgroundColor: colors.chip, foregroundColor: colors.ink);
+    final appearance = AppScope.of(context).appearance;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 24, 22, 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text('سُبُل',
+                style: TextStyle(
+                    fontFamily: kDisplayFont, fontSize: 40, fontWeight: FontWeight.w700, color: colors.primary, height: 1.1)),
+          ),
+          if (AppScope.of(context).reminders?.supported ?? false) ...[
+            IconButton.filledTonal(
+              tooltip: 'التذكيرات',
+              style: round,
+              onPressed: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
+              icon: const Icon(Icons.notifications_none),
             ),
-            if (AppScope.of(context).reminders?.supported ?? false) ...[
-              IconButton.filledTonal(
-                tooltip: 'التذكيرات',
-                style: IconButton.styleFrom(backgroundColor: const Color(0xFFECE6D8), foregroundColor: SubulColors.ink),
-                onPressed: () =>
-                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
-                icon: const Icon(Icons.notifications_none),
-              ),
-              const SizedBox(width: 8),
-            ],
-            if (onAccount != null)
-              IconButton.filledTonal(
-                tooltip: 'حسابي',
-                style: IconButton.styleFrom(backgroundColor: const Color(0xFFECE6D8), foregroundColor: SubulColors.ink),
-                onPressed: onAccount,
-                icon: const Icon(Icons.person_outline),
-              ),
-          ]),
-          const SizedBox(height: 6),
-          const Text('ادخل الباب الذي تحتاجه الآن، وابدأ بمقطع قصير.',
-              style: TextStyle(fontSize: 15, color: SubulColors.muted, height: 1.6)),
+            const SizedBox(width: 8),
+          ],
+          if (appearance != null) ...[
+            AppearanceButton(appearance: appearance, style: round),
+            const SizedBox(width: 8),
+          ],
+          if (onAccount != null)
+            IconButton.filledTonal(
+              tooltip: 'حسابي',
+              style: round,
+              onPressed: onAccount,
+              icon: const Icon(Icons.person_outline),
+            ),
         ]),
-      );
+        const SizedBox(height: 6),
+        Text('ادخل الباب الذي تحتاجه الآن، وابدأ بمقطع قصير.',
+            style: TextStyle(fontSize: 15, color: colors.muted, height: 1.6)),
+      ]),
+    );
+  }
 }
 
 /// The abwab as cards, two per row when they fit and one per row otherwise.
@@ -179,12 +189,12 @@ class _BabCard extends StatelessWidget {
                     Text(bab.description!,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12.5, color: SubulColors.muted, height: 1.5)),
+                        style: TextStyle(fontSize: 12.5, color: context.colors.muted, height: 1.5)),
                   ],
                 ]),
                 const SizedBox(height: 8),
                 Text(clipsLabel(bab.clipCount),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: SubulColors.primary)),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.colors.primary)),
               ],
             ),
           ),

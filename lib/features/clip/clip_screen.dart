@@ -133,10 +133,11 @@ class _ClipScreenState extends State<ClipScreen> {
     final hasNext = index + 1 < clips.length || widget.loadMore != null;
     final isAdmin = AppScope.of(context).session.isAdmin;
     final isHidden = _hidden.contains(clip.id);
+    final colors = context.colors;
     return Scaffold(
       appBar: AppBar(
         title: Text('${bab.name} · ${index + 1} من ${bab.clipCount > clips.length ? bab.clipCount : clips.length}',
-            style: const TextStyle(fontSize: 14, color: SubulColors.muted)),
+            style: TextStyle(fontSize: 14, color: colors.muted)),
         actions: [
           if (isAdmin)
             IconButton(
@@ -163,8 +164,8 @@ class _ClipScreenState extends State<ClipScreen> {
                 Container(
                   width: 64,
                   height: 64,
-                  decoration: const BoxDecoration(color: Color(0xE6FFFFFF), shape: BoxShape.circle),
-                  child: const Icon(Icons.play_arrow_rounded, size: 36, color: SubulColors.primary),
+                  decoration: BoxDecoration(color: colors.card.withValues(alpha: 0.9), shape: BoxShape.circle),
+                  child: Icon(Icons.play_arrow_rounded, size: 36, color: colors.primary),
                 ),
               ]),
             ),
@@ -175,17 +176,17 @@ class _ClipScreenState extends State<ClipScreen> {
         if (clip.source != null || clip.video.title != null) ...[
           const SizedBox(height: 6),
           Text([clip.source?.name, clip.video.title].whereType<String>().join(' · '),
-              style: const TextStyle(fontSize: 13, color: SubulColors.muted)),
+              style: TextStyle(fontSize: 13, color: colors.muted)),
         ],
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          Pill(text: range, background: SubulColors.acceptedBg, foreground: SubulColors.acceptedFg, ltr: true),
+          Pill(text: range, background: colors.acceptedBg, foreground: colors.acceptedFg, ltr: true),
           if (length != null)
-            Pill(text: minutesLabel(length), background: SubulColors.pendingBg, foreground: SubulColors.pendingFg),
+            Pill(text: minutesLabel(length), background: colors.pendingBg, foreground: colors.pendingFg),
         ]),
         if (clip.summary != null) ...[
           const SizedBox(height: 14),
-          Text(clip.summary!, style: const TextStyle(fontSize: 15, height: 1.8, color: Color(0xFF36423E))),
+          Text(clip.summary!, style: TextStyle(fontSize: 15, height: 1.8, color: colors.body)),
         ],
         const SizedBox(height: 28),
         FilledButton.icon(
@@ -213,7 +214,7 @@ class _ClipScreenState extends State<ClipScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
                 fontSize: 12,
-                color: clip.opensAtStart ? SubulColors.muted : SubulColors.pendingFg,
+                color: clip.opensAtStart ? colors.muted : colors.pendingFg,
                 fontWeight: clip.opensAtStart ? FontWeight.normal : FontWeight.w600)),
       ]),
     );
@@ -230,14 +231,14 @@ class _HiddenBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.fromLTRB(12, 10, 8, 4),
-        decoration: BoxDecoration(color: SubulColors.expiredBg, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: context.colors.expiredBg, borderRadius: BorderRadius.circular(14)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(Icons.visibility_off_outlined, size: 20, color: SubulColors.expiredFg),
-            SizedBox(width: 8),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.visibility_off_outlined, size: 20, color: context.colors.expiredFg),
+            const SizedBox(width: 8),
             Expanded(
               child: Text('هذا المقطع مخفي عن المستخدمين. تراه لأنك مشرف.',
-                  style: TextStyle(color: SubulColors.expiredFg, height: 1.5)),
+                  style: TextStyle(color: context.colors.expiredFg, height: 1.5)),
             ),
           ]),
           Align(

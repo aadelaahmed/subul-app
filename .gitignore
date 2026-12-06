@@ -30,3 +30,5 @@ desktop.ini
 .claude/settings.local.json
 # one-off debug runner
 layout-check.bat
+# impeccable: local consent for this machine only
+.impeccable/config.local.json

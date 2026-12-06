@@ -88,8 +88,9 @@ class _BabScreenState extends State<BabScreen> {
     if (!_done) await _loadMore();
   }
 
-  static const _descriptionStyle = TextStyle(color: Color(0xFFE3EFEB), fontSize: 14, height: 1.6);
-  static const _countStyle = TextStyle(color: Color(0xFFCFE3DD), fontSize: 12.5);
+  // Sizes only (the header is measured with them); the colors come from the theme where they're drawn.
+  static const _descriptionStyle = TextStyle(fontSize: 14, height: 1.6);
+  static const _countStyle = TextStyle(fontSize: 12.5);
 
   String get _countLine => '${clipsLabel(_bab.clipCount)} · بترتيب المشرف';
 
@@ -117,13 +118,14 @@ class _BabScreenState extends State<BabScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return Scaffold(
       body: CustomScrollView(controller: _scroll, slivers: [
         SliverAppBar(
           pinned: true,
           expandedHeight: _headerHeight(context),
-          backgroundColor: SubulColors.primary,
-          foregroundColor: Colors.white,
+          backgroundColor: colors.hero,
+          foregroundColor: colors.heroText,
           title: Text(_bab.name, style: const TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w700)),
           flexibleSpace: FlexibleSpaceBar(
             collapseMode: CollapseMode.pin,
@@ -131,10 +133,13 @@ class _BabScreenState extends State<BabScreen> {
               padding: const EdgeInsets.fromLTRB(20, 96, 20, 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
                 if (_bab.description != null) ...[
-                  Text(_bab.description!, maxLines: 3, overflow: TextOverflow.ellipsis, style: _descriptionStyle),
+                  Text(_bab.description!,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: _descriptionStyle.copyWith(color: Color.lerp(colors.heroText, colors.heroMuted, 0.5))),
                   const SizedBox(height: 6),
                 ],
-                Text(_countLine, style: _countStyle),
+                Text(_countLine, style: _countStyle.copyWith(color: colors.heroMuted)),
               ]),
             ),
           ),
@@ -165,7 +170,7 @@ class _BabScreenState extends State<BabScreen> {
       floatingActionButton: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: SubulColors.ink),
+          style: FilledButton.styleFrom(backgroundColor: colors.ink),
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => SuggestScreen(initialBabId: _bab.id),
           )),
@@ -210,7 +215,7 @@ class ClipCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.45)),
                 const SizedBox(height: 4),
-                Text(meta, style: const TextStyle(fontSize: 12, color: SubulColors.muted)),
+                Text(meta, style: TextStyle(fontSize: 12, color: context.colors.muted)),
               ]),
             ),
           ]),

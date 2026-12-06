@@ -1,11 +1,13 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subul/api/admin_api.dart';
 import 'package:subul/api/subul_api.dart';
+import 'package:subul/app/appearance.dart';
 import 'package:subul/app/home_shell.dart';
 import 'package:subul/common/messages.dart';
 import 'package:subul/core/api_client.dart';
@@ -43,6 +45,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('باب التوبة'), findsOneWidget);
     expect(find.text('الأبواب'), findsOneWidget); // bottom tab
+  });
+
+  testWidgets('the real app opens in the saved look, and the home button and the status bar follow it', (tester) async {
+    final backend = FakeBackend()..on('GET /api/v1/babs', [babJson(1, 'tawba', 'باب التوبة')]);
+    final client = ApiClient(baseUrl: Uri.parse('http://localhost:8080'), httpClient: backend.client);
+    final store = MemoryTokenStore();
+    await store.write(Appearance.storeKey, 'dark');
+    final appearance = Appearance(store: store);
+    await appearance.load();
+    await tester.pumpWidget(SubulApp(
+        session: Session(store: MemoryTokenStore()),
+        api: SubulApi(client),
+        admin: AdminApi(client),
+        google: FakeGoogle(available: false),
+        appearance: appearance));
+    await tester.pumpAndSettle();
+
+    Brightness shown() => Theme.of(tester.element(find.text('باب التوبة'))).brightness;
+    SystemUiOverlayStyle statusBar() =>
+        tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first).value;
+    expect(shown(), Brightness.dark);
+    expect(statusBar(), SystemUiOverlayStyle.light, reason: 'light icons on the dark background');
+
+    await tester.tap(find.byTooltip('الوضع الفاتح'));
+    await tester.pumpAndSettle();
+    expect(shown(), Brightness.light);
+    expect(statusBar(), SystemUiOverlayStyle.dark);
+    expect(await store.read(Appearance.storeKey), 'light');
   });
 
   testWidgets('the account button on the home header opens the account tab', (tester) async {
