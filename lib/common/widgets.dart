@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app/length_bands.dart';
 import '../app/theme.dart';
 import '../models/models.dart';
 import 'messages.dart';
@@ -159,58 +160,80 @@ class ButtonRow extends StatelessWidget {
   }
 }
 
-IconData lengthIcon(ClipLength length) => length == ClipLength.short ? Icons.bolt_rounded : Icons.video_library_outlined;
+IconData lengthIcon(ClipLength length) => switch (length) {
+      ClipLength.short => Icons.bolt_rounded,
+      ClipLength.medium => Icons.timelapse_rounded,
+      ClipLength.long => Icons.video_library_outlined,
+    };
 
-/// The small "قصير" / "طويل" tag on a clip card and in lists. With [onTap] (admins) it is a button
-/// that switches the clip to the other length, marked with a swap icon.
+/// The tag's colours for each length, all readable in both themes (see appearance_test).
+(Color, Color) lengthColors(BuildContext context, ClipLength length) {
+  final c = context.colors;
+  return switch (length) {
+    ClipLength.short => (c.thumb, c.primary),
+    ClipLength.medium => (c.pendingBg, c.pendingFg),
+    ClipLength.long => (c.chip, c.body),
+  };
+}
+
+/// The small "قصير" / "متوسط" / "طويل" tag on a clip card and in lists. With [onChanged] (admins) it
+/// opens a menu of the three lengths, marked with a small arrow.
 class LengthTag extends StatelessWidget {
-  const LengthTag({super.key, required this.length, this.onTap});
+  const LengthTag({super.key, required this.length, this.onChanged});
 
   final ClipLength length;
-  final VoidCallback? onTap;
+  final ValueChanged<ClipLength>? onChanged;
 
-  static String switchLabel(ClipLength length) =>
-      length == ClipLength.short ? 'اجعله فيديو طويلًا' : 'اجعله مقطعًا قصيرًا';
+  static const changeLabel = 'غيّر نوع المقطع';
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final short = length == ClipLength.short;
-    final foreground = short ? colors.primary : colors.body;
+    final (background, foreground) = lengthColors(context, length);
     final tag = Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(color: short ? colors.thumb : colors.chip, borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(999)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(lengthIcon(length), size: 13, color: foreground),
         const SizedBox(width: 3),
-        Text(length.label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: foreground)),
-        if (onTap != null) ...[
-          const SizedBox(width: 3),
-          Icon(Icons.swap_horiz_rounded, size: 13, color: foreground),
+        // Flexible: in a narrow list row at the largest text the word fades instead of overflowing.
+        Flexible(
+          child: Text(length.label,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.fade,
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: foreground)),
+        ),
+        if (onChanged != null) ...[
+          const SizedBox(width: 1),
+          Icon(Icons.arrow_drop_down_rounded, size: 16, color: foreground),
         ],
       ]),
     );
-    if (onTap == null) return tag;
-    return Tooltip(
-      message: switchLabel(length),
-      child: Semantics(
-        button: true,
-        label: '${length.choice}. ${switchLabel(length)}',
-        excludeSemantics: true,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const StadiumBorder(),
-          child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: tag),
-        ),
-      ),
+    if (onChanged == null) return tag;
+    return PopupMenuButton<ClipLength>(
+      tooltip: changeLabel,
+      initialValue: length,
+      onSelected: (l) {
+        if (l != length) onChanged!(l);
+      },
+      itemBuilder: (context) => [
+        for (final l in ClipLength.values)
+          PopupMenuItem(
+            value: l,
+            child: Row(children: [
+              Icon(lengthIcon(l), size: 18),
+              const SizedBox(width: 8),
+              Text(l.choice),
+            ]),
+          ),
+      ],
+      child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: tag),
     );
   }
 }
 
-/// Pick short or long: two options side by side, or stacked when side by side would squeeze them
-/// (small phones, large text). [value] null means nothing picked yet; [error] replaces [helper].
-/// Use [stacked] inside a dialog: dialogs measure their content's intrinsic size, which a
-/// LayoutBuilder cannot give.
+/// Pick short, medium or long: three options one above the other, each with what it means.
+/// [value] null means nothing picked yet; [error] replaces [helper].
 class LengthChoice extends StatelessWidget {
   const LengthChoice({
     super.key,
@@ -219,10 +242,8 @@ class LengthChoice extends StatelessWidget {
     this.label = 'نوع المقطع',
     this.helper,
     this.error,
-    this.stacked = false,
   });
 
-  final bool stacked;
   final ClipLength? value;
   final ValueChanged<ClipLength>? onChanged;
   final String label;
@@ -232,29 +253,14 @@ class LengthChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final options = [for (final l in ClipLength.values) _LengthOption(length: l, selected: value == l, onTap: onChanged)];
     final note = error ?? helper;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),
-      if (stacked)
-        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [options[0], const SizedBox(height: 8), options[1]])
-      else
-        LayoutBuilder(builder: (context, constraints) {
-          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-          if ((constraints.maxWidth - 10) / 2 / scale < 150) {
-            return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [options[0], const SizedBox(height: 8), options[1]]);
-          }
-          return IntrinsicHeight(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Expanded(child: options[0]),
-              const SizedBox(width: 10),
-              Expanded(child: options[1]),
-            ]),
-          );
-        }),
+      for (final l in ClipLength.values) ...[
+        if (l != ClipLength.values.first) const SizedBox(height: 8),
+        _LengthOption(length: l, selected: value == l, onTap: onChanged),
+      ],
       if (note != null) ...[
         const SizedBox(height: 6),
         Text(note,
@@ -289,7 +295,7 @@ class _LengthOption extends StatelessWidget {
           customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           onTap: onTap == null ? null : () => onTap!(length),
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Icon(lengthIcon(length), size: 22, color: selected ? colors.primary : colors.muted),
               const SizedBox(width: 8),
@@ -298,7 +304,11 @@ class _LengthOption extends StatelessWidget {
                   Text(length.choice, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: colors.ink)),
                   const SizedBox(height: 2),
                   // muted is too faint on the chosen option's tint (4.4:1 in light mode); body is not.
-                  Text(length.hint, style: TextStyle(fontSize: 12, height: 1.45, color: selected ? colors.body : colors.muted)),
+                  ValueListenableBuilder(
+                    valueListenable: lengthBands,
+                    builder: (context, bands, _) => Text(length.hint(bands),
+                        style: TextStyle(fontSize: 12, height: 1.45, color: selected ? colors.body : colors.muted)),
+                  ),
                 ]),
               ),
               if (selected) Icon(Icons.check_circle, size: 20, color: colors.primary),

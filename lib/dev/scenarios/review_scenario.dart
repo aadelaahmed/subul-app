@@ -1,3 +1,4 @@
+import '../../models/models.dart';
 import 'scenario.dart';
 
 /// The admin's review queue: suggestions grouped by video, accept as new, accept onto an existing
@@ -22,7 +23,7 @@ class ReviewScenario extends Scenario {
     if (bab == null) return;
     final shared = r.videoId();
     final known = r.videoId();
-    final existing = await r.step('Prepare: a clip we already have', () => r.admin.createClip(
+    final existing = await r.step('Prepare: a clip we already have', () => r.admin.createClip(length: ClipLength.long, 
         url: 'https://youtu.be/$known', title: 'Existing ${r.tag}', babIds: [bab.id]), (c) => 'clip ${c.clip.id}');
     if (existing == null) return;
 
@@ -53,7 +54,7 @@ class ReviewScenario extends Scenario {
         groupKnown?.existingClips.any((c) => c.clipId == existing.clip.id) ?? false);
 
     final accepted = await r.step('Accept Aisha\'s as a new clip', () =>
-        r.admin.accept(s1.id, title: 'Accepted ${r.tag}', note: 'Thank you'), (s) => 'clip ${s.clipId}');
+        r.admin.accept(s1.id, title: 'Accepted ${r.tag}', length: ClipLength.long, note: 'Thank you'), (s) => 'clip ${s.clipId}');
     await r.expectError('Accepting the same suggestion twice is a conflict', 409,
         () => r.admin.accept(s1.id, title: 'Again'));
     await r.step('Accept Omar\'s onto the same new clip', () =>

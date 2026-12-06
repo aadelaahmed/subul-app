@@ -186,7 +186,10 @@ class _ClipScreenState extends State<ClipScreen> {
         ],
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          Pill(text: clip.length.choice, background: colors.chip, foreground: colors.ink),
+          Pill(
+              text: clip.length.choice,
+              background: lengthColors(context, clip.length).$1,
+              foreground: lengthColors(context, clip.length).$2),
           Pill(text: range, background: colors.acceptedBg, foreground: colors.acceptedFg, ltr: true),
           if (length != null)
             Pill(text: minutesLabel(length), background: colors.pendingBg, foreground: colors.pendingFg),

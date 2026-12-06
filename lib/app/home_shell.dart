@@ -68,35 +68,42 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final payload = _reminders?.tapped.value;
     if (payload == null || !mounted) return;
     _reminders!.tapped.value = null;
-    switch (payload) {
-      case ReminderPayload.daily:
-        _openDailyClip();
-      case ReminderPayload.suggest:
-        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SuggestScreen()));
+    if (ReminderPayload.isDaily(payload)) {
+      _openDailyClip(ReminderPayload.kindOf(payload));
+    } else if (payload == ReminderPayload.suggest) {
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SuggestScreen()));
     }
   }
 
   /// The next clip of the daily bab, in order, one per reminder, however many clips the bab has.
-  Future<void> _openDailyClip() async {
+  /// A reminder for a [kind] (short most days, medium mid-week, long on Friday) opens the next clip of
+  /// that kind; when the bab has none of it, the next clip of any kind.
+  Future<void> _openDailyClip(ClipLength? kind) async {
     final scope = AppScope.of(context);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final reminders = scope.reminders;
     final slug = reminders?.config.daily.babSlug;
     if (reminders == null || slug == null) return;
-    Future<BabClips> page(String? cursor) => scope.api.babClips(slug, cursor: cursor, limit: 100);
+    var length = kind;
+    Future<BabClips> page(String? cursor) => scope.api.babClips(slug, length: length, cursor: cursor, limit: 100);
     try {
-      final pick = await reminders.nextDailyClip(page);
-      if (pick == null) {
+      var pick = await reminders.nextDailyClip(page, kind: kind);
+      if (pick == null && kind != null) {
+        length = null;
+        pick = await reminders.nextDailyClip(page);
+      }
+      final found = pick;
+      if (found == null) {
         messenger.showSnackBar(const SnackBar(content: Text('لا مقاطع في باب اليوم بعد.')));
         return;
       }
-      var cursor = pick.nextCursor;
+      var cursor = found.nextCursor;
       navigator.push(MaterialPageRoute<void>(
         builder: (_) => ClipScreen(
-          bab: pick.bab,
-          clips: pick.clips,
-          index: pick.index,
+          bab: found.bab,
+          clips: found.clips,
+          index: found.index,
           // "Next" past what was read goes on into the bab's following pages.
           loadMore: cursor == null
               ? null
@@ -104,7 +111,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
                   final at = cursor;
                   if (at == null) return;
                   final more = await page(at);
-                  pick.clips.addAll(more.items);
+                  found.clips.addAll(more.items);
                   cursor = more.nextCursor;
                 },
         ),

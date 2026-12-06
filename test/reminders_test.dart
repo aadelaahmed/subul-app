@@ -46,6 +46,28 @@ void main() {
       expect(timeOfDayLabel(12, 0), '12:00 م');
     });
 
+    test('the daily plan in words, and a day in both lists counts as long', () {
+      expect(dailyPlanText(ReminderConfig.fromJson(remindersJson())),
+          'مقطع متوسط يوم الثلاثاء، ومقطع طويل يوم الجمعة، ومقطع قصير في باقي الأيام.');
+      expect(dailyPlanText(ReminderConfig.fromJson(remindersJson(byLength: false))),
+          'مقطع اليوم من باب تزكية النفس في انتظارك');
+      expect(dailyPlanText(ReminderConfig.fromJson(remindersJson(mediumDays: [4, 2], longDays: []))),
+          'مقطع متوسط أيام الثلاثاء والخميس، ومقطع قصير في باقي الأيام.');
+      final clash = DailyLengths.fromJson({'enabled': true, 'mediumDays': [5], 'longDays': [5]});
+      expect(clash.mediumDays, isEmpty);
+      expect(clash.kindOn(5), ClipLength.long);
+      expect(DailyLengths.fromJson(null).kindOn(5), isNull); // an older server: any clip
+    });
+
+    test('a daily payload names its kind', () {
+      expect(ReminderPayload.dailyOf(ClipLength.medium), 'daily.medium');
+      expect(ReminderPayload.dailyOf(null), 'daily');
+      expect(ReminderPayload.kindOf('daily.long'), ClipLength.long);
+      expect(ReminderPayload.kindOf('daily'), isNull);
+      expect(ReminderPayload.isDaily('daily.short'), isTrue);
+      expect(ReminderPayload.isDaily(ReminderPayload.suggest), isFalse);
+    });
+
     test('days read from Saturday', () {
       expect(weekdaysLabel([1, 2, 3, 4, 5, 6, 7]), 'كل يوم');
       expect(weekdaysLabel([2, 5]), 'الثلاثاء والجمعة');
@@ -88,46 +110,110 @@ void main() {
       store = MemoryTokenStore();
     });
 
-    test('nothing is scheduled, and no permission asked, until the user answers', () async {
+    test('first start: reminders are on, the phone is asked once, no card', () async {
       final r = make();
       await r.start();
-      expect(r.shouldAsk, isTrue);
-      expect(phone.scheduled, isEmpty);
-      expect(phone.permissionRequests, 0);
-    });
-
-    test('yes: asks once, then every day at 20:00 and Tuesday/Friday at 21:00', () async {
-      final r = make();
-      await r.start();
-      await r.answer(true);
       expect(phone.permissionRequests, 1);
       expect(r.shouldAsk, isFalse);
-      final daily = phone.of(ReminderPayload.daily).toList();
-      expect(daily.map((d) => d.weekday), unorderedEquals([1, 2, 3, 4, 5, 6, 7]));
-      expect(daily.every((d) => d.hour == 20 && d.minute == 0 && d.body.contains('تزكية النفس')), isTrue);
+      expect(phone.of(ReminderPayload.daily), hasLength(7));
+      expect(phone.of(ReminderPayload.suggest), hasLength(2));
+
+      final again = make();
+      await again.start();
+      expect(phone.permissionRequests, 1); // once, not on every start
+    });
+
+    test('the week: short most days, medium on Tuesday, long on Friday, each with its own text', () async {
+      final r = make();
+      await r.start();
+      final daily = {for (final d in phone.of(ReminderPayload.daily)) d.weekday: d};
+      expect(daily.keys, unorderedEquals([1, 2, 3, 4, 5, 6, 7]));
+      expect(daily.values.every((d) => d.hour == 20 && d.minute == 0 && d.body.contains('تزكية النفس')), isTrue);
+      expect(daily[2]!.payload, 'daily.medium');
+      expect(daily[2]!.body, contains('متوسط'));
+      expect(daily[5]!.payload, 'daily.long');
+      expect(daily[5]!.body, contains('الجمعة'));
+      for (final d in [6, 7, 1, 3, 4]) {
+        expect(daily[d]!.payload, 'daily.short');
+        expect(daily[d]!.body, contains('قصير'));
+      }
       final suggest = phone.of(ReminderPayload.suggest).toList();
       expect(suggest.map((d) => d.weekday), unorderedEquals([2, 5]));
       expect(suggest.every((d) => d.hour == 21), isTrue);
       expect(phone.scheduled.keys, containsAll([1001, 1007, 2002, 2005]));
     });
 
-    test('no: nothing scheduled and the card does not come back', () async {
+    test('the server moves the days without an app update, or turns the plan off', () async {
+      backend.on('GET /api/v1/reminders', remindersJson(mediumDays: [3], longDays: [4]));
       final r = make();
       await r.start();
+      final daily = {for (final d in phone.of(ReminderPayload.daily)) d.weekday: d.payload};
+      expect([daily[2], daily[3], daily[4], daily[5]], ['daily.short', 'daily.medium', 'daily.long', 'daily.short']);
+
+      backend.on('GET /api/v1/reminders', remindersJson(byLength: false));
+      await r.refresh();
+      expect(phone.of(ReminderPayload.daily).every((d) => d.payload == 'daily'), isTrue);
+      expect(phone.of(ReminderPayload.daily).first.body, 'مقطع اليوم من باب تزكية النفس في انتظارك');
+    });
+
+    test('refused at first start: the card offers it; "not now" switches both off for good', () async {
+      phone.allow = false;
+      final r = make();
+      await r.start();
+      expect(r.permission, isFalse);
+      expect(r.shouldAsk, isTrue);
       await r.answer(false);
       expect(phone.scheduled, isEmpty);
-      expect(phone.permissionRequests, 0);
+      expect(r.shouldAsk, isFalse);
 
       final again = make();
       await again.start();
       expect(again.shouldAsk, isFalse);
       expect(again.dailyOn, isFalse);
+      expect(phone.permissionRequests, 1);
+    });
+
+    test('refused, then yes on the card: the phone is asked again; allowed now, the card goes', () async {
+      phone.allow = false;
+      final r = make();
+      await r.start();
+      phone.allow = true;
+      await r.answer(true);
+      expect(phone.permissionRequests, 2);
+      expect(r.shouldAsk, isFalse);
+      expect(phone.of(ReminderPayload.daily), hasLength(7));
+    });
+
+    test('refused twice: the card says where to allow it, and "OK" hides it for good', () async {
+      phone.allow = false;
+      final r = make();
+      await r.start();
+      await r.answer(true);
+      expect(r.askedAgain, isTrue);
+      expect(r.shouldAsk, isTrue);
+      expect(r.dailyOn, isTrue); // still on: allowing notifications in the phone settings is enough
+      await r.dismissCard();
+      expect(r.shouldAsk, isFalse);
+
+      final again = make();
+      await again.start();
+      expect(again.shouldAsk, isFalse);
+    });
+
+    test('someone who said no to the old opt-in card keeps their choice and is not asked', () async {
+      await store.write('reminders.answered', 'true');
+      await store.write('reminders.daily.on', 'false');
+      await store.write('reminders.suggest.on', 'false');
+      final r = make();
+      await r.start();
+      expect(phone.permissionRequests, 0);
+      expect(phone.scheduled, isEmpty);
+      expect(r.shouldAsk, isFalse);
     });
 
     test('switching one off and moving the other keeps only what the user wants', () async {
       final r = make();
       await r.start();
-      await r.answer(true);
       await r.setSuggestOn(false);
       await r.setDailyTime(7, 30);
       expect(phone.of(ReminderPayload.suggest), isEmpty);
@@ -145,7 +231,6 @@ void main() {
     test('the server can change the wording and the days without an app update', () async {
       final r = make();
       await r.start();
-      await r.answer(true);
       backend.on('GET /api/v1/reminders', remindersJson(dailyDays: [5], suggest: false));
       await r.refresh();
       expect(phone.of(ReminderPayload.daily).map((d) => d.weekday), [5]);
@@ -156,7 +241,6 @@ void main() {
       backend.on('GET /api/v1/reminders', remindersJson(dailyTime: '06:15'));
       final first = make();
       await first.start();
-      await first.answer(true);
 
       backend.fail('GET /api/v1/reminders', 503);
       phone.scheduled.clear();
@@ -169,7 +253,6 @@ void main() {
       phone.allow = false;
       final r = make();
       await r.start();
-      await r.answer(true);
       expect(r.permission, isFalse);
     });
 
@@ -182,6 +265,22 @@ void main() {
       final again = make();
       await again.start();
       expect(await next(again, ids), 12); // remembered across restarts
+    });
+
+    test('each kind of clip goes round on its own', () async {
+      final r = make();
+      await r.start();
+      Future<int?> nextOf(ClipLength kind, List<int> ids) async {
+        final pick = await r.nextDailyClip(pages(ids), kind: kind);
+        return pick?.clips[pick.index].id;
+      }
+
+      expect(await nextOf(ClipLength.short, [1, 2, 3]), 1);
+      expect(await nextOf(ClipLength.long, [9]), 9);
+      expect(await nextOf(ClipLength.short, [1, 2, 3]), 2); // the long one did not move the short ones on
+      expect(await nextOf(ClipLength.medium, [5, 6]), 5);
+      expect(await nextOf(ClipLength.short, [1, 2, 3]), 3);
+      expect(await nextOf(ClipLength.medium, [5, 6]), 6);
     });
 
     test('a long bab: clips past the first page get their turn too', () async {
@@ -222,7 +321,6 @@ void main() {
     test('notifications switched off in the phone settings are noticed, and switched on again', () async {
       final r = make();
       await r.start();
-      await r.answer(true);
       expect(r.permission, isTrue);
       expect(r.blocked, isFalse);
 
@@ -235,15 +333,6 @@ void main() {
       await r.resumed();
       expect(r.blocked, isFalse);
       expect(phone.permissionRequests, 1); // checked, never asked again
-    });
-
-    test('before the user answered, the phone is not checked and nothing looks blocked', () async {
-      phone.enabled = false;
-      final r = make();
-      await r.start();
-      await r.resumed();
-      expect(r.permission, isNull);
-      expect(r.blocked, isFalse);
     });
 
     test('with both reminders off, a blocked phone needs no banner', () async {
@@ -260,7 +349,6 @@ void main() {
       var now = DateTime(2026, 12, 5, 9);
       final r = make(clock: () => now);
       await r.start();
-      await r.answer(true);
       expect(backend.count('GET /api/v1/reminders'), 1);
 
       now = now.add(const Duration(hours: 5));
@@ -296,22 +384,44 @@ void main() {
       ..on('GET /api/v1/reminders', remindersJson())
       ..on('GET /api/v1/babs', [babJson(1, 'tawba', 'باب التوبة')]);
 
-    testWidgets('the home card asks once; yes turns the reminders on', (tester) async {
+    testWidgets('first open asks the phone; allowed, home shows no card', (tester) async {
       final phone = FakeNotifier();
       await tester.pumpWidget(wrap(const AbwabScreen(), backend: home(), notifier: phone));
       await tester.pumpAndSettle();
-      expect(find.text('نذكّرك بمقطع كل يوم؟'), findsOneWidget);
-      expect(find.textContaining('الثلاثاء والجمعة'), findsOneWidget);
-
-      await tester.tap(find.text('نعم، ذكّرني'));
-      await tester.pumpAndSettle();
-      expect(find.text('نذكّرك بمقطع كل يوم؟'), findsNothing);
       expect(phone.permissionRequests, 1);
+      expect(find.text('نذكّرك بمقطع كل يوم؟'), findsNothing);
       expect(phone.scheduled, hasLength(9));
     });
 
+    testWidgets('refused on first open: the home card asks again; yes turns them on', (tester) async {
+      final phone = FakeNotifier(allow: false);
+      await tester.pumpWidget(wrap(const AbwabScreen(), backend: home(), notifier: phone));
+      await tester.pumpAndSettle();
+      expect(find.text('نذكّرك بمقطع كل يوم؟'), findsOneWidget);
+      expect(find.textContaining('مقطع متوسط يوم الثلاثاء'), findsOneWidget);
+      expect(find.textContaining('الثلاثاء والجمعة'), findsOneWidget);
+
+      phone.allow = true;
+      await tester.tap(find.text('نعم، ذكّرني'));
+      await tester.pumpAndSettle();
+      expect(find.text('نذكّرك بمقطع كل يوم؟'), findsNothing);
+      expect(phone.permissionRequests, 2);
+    });
+
+    testWidgets('refused twice: the card says where to allow it; "حسنًا" hides it', (tester) async {
+      final phone = FakeNotifier(allow: false);
+      await tester.pumpWidget(wrap(const AbwabScreen(), backend: home(), notifier: phone));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('نعم، ذكّرني'));
+      await tester.pumpAndSettle();
+      expect(find.text('الإشعارات مقفلة لسُبُل'), findsOneWidget);
+      await tester.tap(find.text('حسنًا'));
+      await tester.pumpAndSettle();
+      expect(find.text('الإشعارات مقفلة لسُبُل'), findsNothing);
+    });
+
     testWidgets('"ليس الآن" hides the card and schedules nothing', (tester) async {
-      final phone = FakeNotifier();
+      final phone = FakeNotifier(allow: false);
       await tester.pumpWidget(wrap(const AbwabScreen(), backend: home(), notifier: phone));
       await tester.pumpAndSettle();
       await tester.tap(find.text('ليس الآن'));
@@ -337,20 +447,19 @@ void main() {
       expect(find.byType(RemindersScreen), findsOneWidget);
       expect(find.text('مقطع اليوم'), findsOneWidget);
       expect(find.text('اقتراح مقطع'), findsOneWidget);
-      expect(find.text('كل يوم · 8:00 م'), findsNothing); // off until the user turns it on
+      expect(find.text('كل يوم · 8:00 م'), findsOneWidget); // on from the first start
+      expect(find.text('مقطع متوسط يوم الثلاثاء، ومقطع طويل يوم الجمعة، ومقطع قصير في باقي الأيام.'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(SwitchListTile, 'مقطع اليوم'));
       await tester.pumpAndSettle();
-      expect(find.text('كل يوم · 8:00 م'), findsOneWidget);
-      expect(phone.of(ReminderPayload.daily), hasLength(7));
-      expect(phone.of(ReminderPayload.suggest), isEmpty);
+      expect(find.text('كل يوم · 8:00 م'), findsNothing);
+      expect(phone.of(ReminderPayload.daily), isEmpty);
+      expect(phone.of(ReminderPayload.suggest), hasLength(2));
     });
 
     testWidgets('a blocked phone is explained on the reminders screen', (tester) async {
       final phone = FakeNotifier(allow: false);
       await tester.pumpWidget(wrap(const RemindersScreen(), backend: home(), notifier: phone));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(SwitchListTile, 'مقطع اليوم'));
       await tester.pumpAndSettle();
       expect(find.textContaining('الإشعارات مقفلة لسُبُل'), findsOneWidget);
     });
@@ -359,8 +468,6 @@ void main() {
         (tester) async {
       final phone = FakeNotifier();
       await tester.pumpWidget(wrap(const HomeShell(), backend: home(), notifier: phone));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('نعم، ذكّرني'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('التذكيرات'));
       await tester.pumpAndSettle();
@@ -376,8 +483,6 @@ void main() {
     testWidgets('the reminders screen checks the phone when it opens', (tester) async {
       final phone = FakeNotifier();
       await tester.pumpWidget(wrap(const AbwabScreen(), backend: home(), notifier: phone));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('نعم، ذكّرني'));
       await tester.pumpAndSettle();
       phone.enabled = false;
 
@@ -439,6 +544,33 @@ void main() {
       phone.tap(ReminderPayload.daily);
       await tester.pumpAndSettle();
       expect(find.text('مقطع 2'), findsWidgets); // the next one, not the same again
+    });
+
+    testWidgets('a Friday reminder opens a long clip; a kind the bab lacks opens any clip', (tester) async {
+      final phone = FakeNotifier();
+      final backend = home();
+      backend.routes['GET /api/v1/babs/tazkiya/clips'] = (r) {
+        final items = switch (r.url.queryParameters['length']) {
+          'long' => [clipJson(7, length: 'long')],
+          'medium' => <Map<String, dynamic>>[],
+          _ => [clipJson(1), clipJson(2)],
+        };
+        return FakeBackend.json(
+            {'bab': babJson(9, 'tazkiya', 'تزكية النفس', clips: 3), 'items': items, 'nextCursor': null}, 200);
+      };
+      await tester.pumpWidget(wrap(const HomeShell(), backend: backend, notifier: phone));
+      await tester.pumpAndSettle();
+
+      phone.tap(ReminderPayload.dailyOf(ClipLength.long));
+      await tester.pumpAndSettle();
+      expect(find.text('مقطع 7'), findsWidgets);
+
+      Navigator.of(tester.element(find.byType(ClipScreen))).pop();
+      await tester.pumpAndSettle();
+      phone.tap(ReminderPayload.dailyOf(ClipLength.medium));
+      await tester.pumpAndSettle();
+      expect(find.text('مقطع 1'), findsWidgets); // no medium clip yet: the next of any kind
+      expect(backend.requests.where((r) => r.url.queryParameters['length'] == 'medium'), hasLength(1));
     });
 
     testWidgets('a reminder that started the app is opened once the home screen is up', (tester) async {

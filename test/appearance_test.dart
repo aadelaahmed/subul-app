@@ -187,8 +187,9 @@ void main() {
           'warning on cards': (c.warning, c.card),
           'reading text on cards': (c.body, c.card),
           'short tag': (c.primary, c.thumb),
+          'medium tag': (c.pendingFg, c.pendingBg),
           'long tag': (c.body, c.chip),
-          'chosen short/long option': (c.ink, c.thumb),
+          'chosen length option': (c.ink, c.thumb),
           'chosen option hint': (c.body, c.thumb),
         };
         for (final MapEntry(key: what, value: (fg, bg)) in pairs.entries) {

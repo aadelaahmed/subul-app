@@ -95,6 +95,8 @@ class AdminApi {
   Future<AdminClip> clip(int id) async => AdminClip.fromJson(await _client.get('$_base/clips/$id') as Map<String, dynamic>);
 
   /// Give exactly one of [url] or [videoId]. Starts at 0 and is published unless told otherwise.
+  /// [length]: null lets the server compute it from the times and the video's length; give it to pick by
+  /// hand. A 400 on `length` means it can't be computed (no end time, and the site gives no length).
   Future<AdminClip> createClip({
     String? url,
     int? videoId,
@@ -120,7 +122,8 @@ class AdminApi {
         'babIds': babIds,
       }) as Map<String, dynamic>);
 
-  /// Replaces every field; [babIds] replaces the abwab the clip is in. A null [length] keeps it.
+  /// Replaces every field; [babIds] replaces the abwab the clip is in. A [length] different from the clip's
+  /// is the admin's pick and stays from then on; null (or the same value) lets it follow the new times.
   Future<AdminClip> updateClip(
     int id, {
     required int startSec,
@@ -145,7 +148,7 @@ class AdminApi {
   Future<AdminClip> setClipPublished(int id, bool published) async => AdminClip.fromJson(
       await _client.put('$_base/clips/$id/published', {'published': published}) as Map<String, dynamic>);
 
-  /// The short/long switch: only the length changes.
+  /// The length switch: only the length changes.
   Future<AdminClip> setClipLength(int id, ClipLength length) async => AdminClip.fromJson(
       await _client.put('$_base/clips/$id/length', {'length': length.name}) as Map<String, dynamic>);
 
@@ -165,6 +168,7 @@ class AdminApi {
           .toList();
 
   /// Accept as a new clip (defaults come from the suggestion), or onto [existingClipId] of the same video.
+  /// [length]: the admin's pick; null computes it from the final times (required when it can't be).
   Future<Submission> accept(
     int submissionId, {
     int? existingClipId,

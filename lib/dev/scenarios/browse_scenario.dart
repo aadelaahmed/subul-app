@@ -1,3 +1,4 @@
+import '../../models/models.dart';
 import 'scenario.dart';
 
 /// What any visitor does without an account: home, a bab page by page, a clip, and the 404s.
@@ -19,7 +20,7 @@ class BrowseScenario extends Scenario {
     if (bab == null) return;
     final ids = <int>[];
     for (final (i, start) in [(1, 30), (2, 95), (3, 3725)]) {
-      final c = await r.step('Prepare: clip $i', () => r.admin.createClip(
+      final c = await r.step('Prepare: clip $i', () => r.admin.createClip(length: ClipLength.long, 
           url: 'https://youtu.be/${r.videoId()}', startSec: start, title: 'Browse clip $i ${r.tag}', babIds: [bab.id]));
       if (c != null) ids.add(c.clip.id);
     }

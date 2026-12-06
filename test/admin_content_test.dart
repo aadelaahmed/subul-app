@@ -146,6 +146,7 @@ void main() {
     expect(body['title'], 'معنى التوبة');
     expect(body['babIds'], [1]);
     expect(body['published'], true);
+    expect(body['length'], isNull); // not picked: the server computes it
     expect(find.text('open'), findsOneWidget); // back on the previous screen
   });
 
@@ -167,10 +168,10 @@ void main() {
     expect(find.text('1:30'), findsOneWidget);
 
     await tester.enterText(find.widgetWithText(TextFormField, 'إلى (اختياري)'), '12:00');
-    await tester.ensureVisible(find.text('حفظ'));
-    await tester.pumpAndSettle();
+    await reveal(tester, find.text('حفظ'));
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
+    await reveal(tester, find.text('الفيديو مدته 10:00 فقط'));
     expect(find.text('الفيديو مدته 10:00 فقط'), findsOneWidget);
     expect(backend.requests.where((r) => r.method == 'PUT'), isEmpty);
   });
@@ -197,14 +198,14 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.widgetWithText(TextFormField, 'إلى (اختياري)'), '12:00');
-    await tester.ensureVisible(find.text('حفظ'));
-    await tester.pumpAndSettle();
+    await reveal(tester, find.text('حفظ'));
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
 
     expect(backend.requests.where((r) => r.method == 'PUT'), hasLength(1));
-    expect(find.text(fieldMessage('endSec')!), findsOneWidget); // under the end-time field
     expect(find.text(fieldMessage('babIds')!), findsOneWidget); // in the snackbar
+    await reveal(tester, find.text(fieldMessage('endSec')!));
+    expect(find.text(fieldMessage('endSec')!), findsOneWidget); // under the end-time field
     expect(find.text('open'), findsNothing); // still on the editor
   });
 

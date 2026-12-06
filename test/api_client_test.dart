@@ -203,8 +203,10 @@ void main() {
           return jsonResponse(_mySubmissionJson(), 200);
         }),
       ));
-      final s = await api.suggest(url: 'https://youtu.be/abc?t=90', babId: 3, reason: 'سبب كافٍ لهذا الباب');
-      expect(sent.keys.toSet(), {'url', 'babId', 'reason', 'startSec', 'endSec', 'length'});
+      final s = await api.suggest(
+          url: 'https://youtu.be/abc?t=90', babId: 3, reason: 'سبب كافٍ لهذا الباب');
+      // No length: the server computes it.
+      expect(sent.keys.toSet(), {'url', 'babId', 'reason', 'startSec', 'endSec'});
       expect(s.startSec, 90);
     });
   });

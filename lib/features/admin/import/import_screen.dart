@@ -6,6 +6,7 @@ import '../../../common/format.dart';
 import '../../../common/messages.dart';
 import '../../../common/widgets.dart';
 import '../../../core/api_exception.dart';
+import '../../../models/models.dart';
 import 'clip_import.dart';
 
 /// Admin: add many clips at once. Copy rows from a sheet (or CSV), paste, check the preview, import.
@@ -25,14 +26,18 @@ class _ImportScreenState extends State<ImportScreen> {
   _Stage _stage = _Stage.paste;
   ImportSheet? _sheet;
   bool _publish = true;
+
+  /// Optional: the length for rows whose length the server can't compute (no end time, and a site that
+  /// gives no length). Every other row's length is computed from its times.
+  ClipLength? _length;
   bool _checking = false;
   String? _error;
 
   /// Result per row line: null = waiting, '' = added, otherwise the reason it failed.
   final Map<int, String?> _results = {};
 
-  static const _example = 'الباب\tالرابط\tالعنوان\tمن\tإلى\tالملخص\tالمصدر\tالنوع\n'
-      'باب الصبر\thttps://youtu.be/VIDEO_ID?t=2465\tحين يطول البلاء\t\t48:15\tملخص قصير\tبودكاست وعي\tطويل';
+  static const _example = 'الباب\tالرابط\tالعنوان\tمن\tإلى\tالملخص\tالمصدر\n'
+      'باب الصبر\thttps://youtu.be/VIDEO_ID?t=2465\tحين يطول البلاء\t\t48:15\tملخص قصير\tبودكاست وعي';
 
   @override
   void dispose() {
@@ -108,21 +113,28 @@ class _ImportScreenState extends State<ImportScreen> {
       if (sourceKey != null && sourceErrors.containsKey(sourceKey)) {
         result = sourceErrors[sourceKey]!;
       } else {
+        Future<void> add(ClipLength? length) => scope.admin.createClip(
+              url: row.link,
+              startSec: row.startSec,
+              endSec: row.endSec,
+              title: row.title,
+              summary: row.summary,
+              length: length,
+              sourceId: sourceKey == null ? null : sourceIds[sourceKey],
+              published: _publish,
+              babIds: [row.babId!],
+            );
         try {
-          await scope.admin.createClip(
-            url: row.link,
-            startSec: row.startSec,
-            endSec: row.endSec,
-            title: row.title,
-            summary: row.summary,
-            length: row.length,
-            sourceId: sourceKey == null ? null : sourceIds[sourceKey],
-            published: _publish,
-            babIds: [row.babId!],
-          );
+          try {
+            await add(null); // computed by the server
+          } on ApiException catch (e) {
+            // Its length can't be computed: use the admin's pick for such rows, if they made one.
+            if (_length == null || !e.fieldErrors.containsKey('length')) rethrow;
+            await add(_length);
+          }
           result = '';
         } on ApiException catch (e) {
-          result = errorMessage(e);
+          result = e.fieldErrors.containsKey('length') ? fieldMessage('length')! : errorMessage(e);
         }
       }
       if (mounted) setState(() => _results[row.line] = result);
@@ -154,9 +166,8 @@ class _ImportScreenState extends State<ImportScreen> {
             style: TextStyle(fontSize: 15, height: 1.6)),
         const SizedBox(height: 6),
         Text(
-          'الأعمدة: الباب، الرابط، العنوان (مطلوبة)، ثم من، إلى، الملخص، المصدر، النوع (اختيارية). '
-          'الباب يجب أن يكون موجودًا. إن تُرك «من» فارغًا يُؤخذ الوقت من الرابط. '
-          'النوع: قصير أو طويل؛ إن تُرك فارغًا يُختار من الرابط والمدة.',
+          'الأعمدة: الباب، الرابط، العنوان (مطلوبة)، ثم من، إلى، الملخص، المصدر (اختيارية). '
+          'الباب يجب أن يكون موجودًا. إن تُرك «من» فارغًا يُؤخذ الوقت من الرابط.',
           style: TextStyle(fontSize: 13, color: context.colors.muted, height: 1.6),
         ),
         const SizedBox(height: 12),
@@ -215,6 +226,16 @@ class _ImportScreenState extends State<ImportScreen> {
             value: _publish,
             onChanged: (v) => setState(() => _publish = v),
           ),
+        if (_stage == _Stage.preview) ...[
+          const SizedBox(height: 4),
+          LengthChoice(
+            label: 'نوع المقاطع التي لا نعرف مدتها (اختياري)',
+            value: _length,
+            onChanged: (v) => setState(() => _length = _length == v ? null : v), // tap again to clear
+            helper: 'نوع كل مقطع يُحسب من أوقاته ومدة الفيديو. هذا الاختيار للمقاطع بلا وقت نهاية من مواقع لا تذكر المدة فقط.',
+          ),
+          const SizedBox(height: 8),
+        ],
       ]),
     );
     return Column(children: [
@@ -283,7 +304,6 @@ class _RowCard extends StatelessWidget {
       if (row.startSec != null) 'من ${clock(row.startSec!)}',
       if (row.endSec != null) 'إلى ${clock(row.endSec!)}',
       if (row.sourceName != null) row.sourceName!,
-      if (row.length != null) row.length!.choice,
     ].join(' · ');
     return Card(
       child: ListTile(

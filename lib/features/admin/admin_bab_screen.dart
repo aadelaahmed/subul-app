@@ -208,11 +208,10 @@ class _AdminBabViewState extends State<AdminBabView> {
     }
   }
 
-  /// The short/long tag on a clip: switches it to the other length.
-  Future<void> _switchLength(RankedClip c) async {
+  /// The length tag's menu on a clip: gives it another length.
+  Future<void> _setLength(RankedClip c, ClipLength to) async {
     final messenger = ScaffoldMessenger.of(context);
     final admin = AppScope.of(context).admin;
-    final to = c.clip.length == ClipLength.short ? ClipLength.long : ClipLength.short;
     setState(() => _saving.add(c.clip.id));
     try {
       final saved = await admin.setClipLength(c.clip.id, to);
@@ -319,7 +318,7 @@ class _AdminBabViewState extends State<AdminBabView> {
               subtitle: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 LengthTag(
                   length: c.clip.length,
-                  onTap: _saving.contains(c.clip.id) ? null : () => _switchLength(c),
+                  onChanged: _saving.contains(c.clip.id) ? null : (to) => _setLength(c, to),
                 ),
                 Text(
                   [

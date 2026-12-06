@@ -31,9 +31,9 @@ class SuggestionsScenario extends Scenario {
     final me = await r.step('Who am I', r.api.me, (m) => '${m.displayName}, ${m.role}');
     r.check('A new user is not an admin', me != null && !me.isAdmin, me?.role ?? '');
 
-    await r.expectError('A too-short reason is refused, naming the field', 400,
-        () => r.api.suggest(url: 'https://youtu.be/${r.videoId()}', babId: open.id, reason: 'short'),
-        also: (e) => e.fieldErrors.containsKey('reason'));
+    final noReason = await r.step('Suggest without a reason (it is optional)',
+        () => r.api.suggest(url: 'https://youtu.be/${r.videoId()}', babId: open.id), (s) => 'reason: ${s.reason ?? 'none'}');
+    r.check('Sent with no reason', noReason != null && noReason.reason == null);
     await r.expectError('Something that is not a link is refused', 400,
         () => r.api.suggest(url: 'hello', babId: open.id, reason: reason));
     await r.expectError('A hidden bab cannot be chosen', 400,
@@ -55,8 +55,10 @@ class SuggestionsScenario extends Scenario {
 
     final mine = await r.step('My suggestions', () => r.api.mySuggestions(), (p) => '${p.items.length} on the first page');
     final ids = mine?.items.map((s) => s.id).toList() ?? [];
-    r.check('Both are listed, newest first', ids.length == 2 && ids[0] == typed?.id && ids[1] == fromLink?.id, ids.join(','));
-    r.check('Both are waiting, in the right bab',
+    // Three were sent: without a reason, with the time in the link, with typed times (refused ones add none).
+    r.check('All three are listed, newest first',
+        ids.length == 3 && ids[0] == typed?.id && ids[1] == fromLink?.id && ids[2] == noReason?.id, ids.join(','));
+    r.check('All are waiting, in the right bab',
         mine?.items.every((s) => s.status.name == 'pending' && s.babName == open.name) ?? false);
 
     final other = await r.signIn('Suggest Other ${r.tag}');

@@ -95,8 +95,7 @@ void main() {
       await fill('رابط الفيديو', 'https://youtu.be/dQw4w9WgXcQ?t=90');
       await fill('من (اختياري)', '1:30');
       await fill('إلى (اختياري)', '4:00');
-      await fill('لماذا يناسب هذا الباب؟', 'هذا الجزء يشرح التوبة بوضوح');
-
+      await fill('لماذا يناسب هذا الباب؟ (اختياري)', 'هذا الجزء يشرح التوبة بوضوح');
       // The send button can be brought above the keyboard and pressed.
       final send = find.text('أرسل الاقتراح');
       await reveal(tester, send);

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_scope.dart';
+import '../../app/length_bands.dart';
 import '../../app/theme.dart';
 import '../../common/format.dart';
 import '../../common/messages.dart';
@@ -45,6 +46,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final asNew = decision.existingClipId == null;
     await _run(() => AppScope.of(context).admin.accept(s.id,
         title: asNew ? decision.title : null,
+        startSec: asNew ? decision.startSec : null,
+        endSec: asNew ? decision.endSec : null,
         length: asNew ? decision.length : null,
         existingClipId: decision.existingClipId), 'قُبل الاقتراح');
   }
@@ -170,7 +173,13 @@ class _GroupCard extends StatelessWidget {
             // Who and where, then the times; the times move to their own line when the names are long.
             Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 2, children: [
               Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                if (s.length != null) LengthTag(length: s.length!),
+                if (s.length != null)
+                  LengthTag(length: s.length!)
+                else
+                  Pill(
+                      text: 'المدة غير معروفة',
+                      background: context.colors.pendingBg,
+                      foreground: context.colors.pendingFg),
                 Text('${s.userName} · ${s.babName}', style: TextStyle(fontSize: 12, color: context.colors.muted)),
               ]),
               Text(
@@ -179,8 +188,10 @@ class _GroupCard extends StatelessWidget {
                 style: TextStyle(fontSize: 12, color: context.colors.muted),
               ),
             ]),
-            const SizedBox(height: 4),
-            Text(s.reason, style: const TextStyle(fontSize: 14, height: 1.6)),
+            if (s.reason != null) ...[
+              const SizedBox(height: 4),
+              Text(s.reason!, style: const TextStyle(fontSize: 14, height: 1.6)),
+            ],
             if (s.reviewNote != null) ...[
               const SizedBox(height: 4),
               Text('ملاحظة: ${s.reviewNote}', style: TextStyle(fontSize: 12, color: context.colors.muted)),
@@ -208,9 +219,15 @@ class _GroupCard extends StatelessWidget {
 }
 
 class _Acceptance {
-  const _Acceptance({this.title, this.length, this.existingClipId});
+  const _Acceptance({this.title, this.startSec, this.endSec, this.length, this.existingClipId});
 
   final String? title;
+
+  /// Null: the times the user sent.
+  final int? startSec;
+  final int? endSec;
+
+  /// The admin's own pick; null: computed by the server from the times.
   final ClipLength? length;
   final int? existingClipId;
 }
@@ -227,25 +244,56 @@ class _AcceptDialog extends StatefulWidget {
 
 class _AcceptDialogState extends State<_AcceptDialog> {
   final _title = TextEditingController();
+  late final _from = TextEditingController(text: _clockOrEmpty(widget.submission.startSec));
+  late final _to = TextEditingController(text: _clockOrEmpty(widget.submission.endSec));
   int? _existingClipId;
 
-  /// Starts at what the sender chose; the admin can correct it. An existing clip keeps its own.
-  late ClipLength _length = widget.submission.length ?? ClipLength.long;
+  /// The admin tapped a length. Otherwise it is computed from the times, which the admin can set after
+  /// watching the link (suggesting never asks YouTube how long a video is).
+  ClipLength? _picked;
+
+  static String _clockOrEmpty(int? sec) => sec == null ? '' : clock(sec);
+
+  /// What the times give, the way the server will compute it; null when there is no end time.
+  ClipLength? get _computed => lengthBands.value.classify(
+        startSec: parseClock(_from.text) ?? 0,
+        endSec: parseClock(_to.text),
+        url: widget.submission.url,
+      );
+
+  bool get _timesValid {
+    final from = _from.text.trim(), to = _to.text.trim();
+    final start = parseClock(from), end = parseClock(to);
+    if ((from.isNotEmpty && start == null) || (to.isNotEmpty && end == null)) return false;
+    return end == null || end > (start ?? 0);
+  }
 
   @override
   void dispose() {
-    _title.dispose();
+    for (final c in [_title, _from, _to]) {
+      c.dispose();
+    }
     super.dispose();
   }
+
+  Widget _timeField(TextEditingController c, String label, String hint) => TextField(
+        controller: c,
+        textDirection: TextDirection.ltr,
+        keyboardType: TextInputType.datetime,
+        decoration: InputDecoration(labelText: label, hintText: hint),
+        onChanged: (_) => setState(() {}),
+      );
 
   @override
   Widget build(BuildContext context) {
     final asNew = _existingClipId == null;
+    final computed = _computed;
+    final length = _picked ?? computed;
     return AlertDialog(
       scrollable: true, // small phone + keyboard + large text: the title and field scroll, the buttons stay
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       title: const Text('قبول الاقتراح'),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (widget.existing.isNotEmpty) ...[
           RadioGroup<int?>(
             groupValue: _existingClipId,
@@ -265,12 +313,35 @@ class _AcceptDialogState extends State<_AcceptDialog> {
             decoration: const InputDecoration(labelText: 'عنوان المقطع'),
             onChanged: (_) => setState(() {}),
           ),
+          const SizedBox(height: 12),
+          // Watch it to know where the part ends: the length is computed from these times.
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: () => launchUrl(Uri.parse(widget.submission.url), mode: LaunchMode.externalApplication),
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('افتح الرابط'),
+            ),
+          ),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: _timeField(_from, 'من', '0:00')),
+            const SizedBox(width: 10),
+            Expanded(child: _timeField(_to, 'إلى', 'حتى النهاية')),
+          ]),
+          if (!_timesValid) ...[
+            const SizedBox(height: 4),
+            Text('اكتب الأوقات هكذا 41:05، والنهاية بعد البداية.',
+                style: TextStyle(fontSize: 12, color: context.colors.error)),
+          ],
           const SizedBox(height: 16),
           LengthChoice(
-            stacked: true,
-            value: _length,
-            onChanged: (v) => setState(() => _length = v),
-            helper: widget.submission.length == null ? null : 'اختاره المرسل: ${widget.submission.length!.choice}',
+            value: length,
+            onChanged: (v) => setState(() => _picked = v == computed ? null : v),
+            helper: _picked != null
+                ? 'اخترته بنفسك.'
+                : computed != null
+                    ? 'حُسب من الأوقات: ${computed.choice}. غيّره إن أردت.'
+                    : 'لم نعرف المدة: أضف وقت النهاية بعد مشاهدة الرابط، أو اختر النوع.',
           ),
         ],
       ]),
@@ -278,10 +349,17 @@ class _AcceptDialogState extends State<_AcceptDialog> {
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
-          onPressed: asNew && _title.text.trim().isEmpty
+          onPressed: asNew && (_title.text.trim().isEmpty || !_timesValid || length == null)
               ? null
               : () => Navigator.pop(
-                  context, _Acceptance(title: _title.text.trim(), length: _length, existingClipId: _existingClipId)),
+                  context,
+                  _Acceptance(
+                    title: _title.text.trim(),
+                    startSec: parseClock(_from.text),
+                    endSec: parseClock(_to.text),
+                    length: _picked,
+                    existingClipId: _existingClipId,
+                  )),
           child: const Text('قبول'),
         ),
       ],

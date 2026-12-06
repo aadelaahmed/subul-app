@@ -1,3 +1,4 @@
+import '../../models/models.dart';
 import 'scenario.dart';
 
 /// The admin dashboard cycle: a hidden bab, its items, their order, publishing, editing, hiding, deleting.
@@ -29,17 +30,17 @@ class AdminContentScenario extends Scenario {
     await r.expectError('Users get 404 for the hidden bab', 404, () => r.api.babClips(bab.slug));
     r.use(admin);
 
-    final a = await r.step('Add item A (start from the link, t=75)', () => r.admin.createClip(
+    final a = await r.step('Add item A (start from the link, t=75)', () => r.admin.createClip(length: ClipLength.long, 
         url: 'https://youtu.be/${r.videoId()}?t=75', title: 'Item A ${r.tag}', babIds: [bab.id]),
         (c) => 'clip ${c.clip.id} at ${c.clip.startSec}s');
     r.check('Item A starts at 75 s', a?.clip.startSec == 75, 'startSec ${a?.clip.startSec}');
-    final b = await r.step('Add item B (times typed in, 10:00–15:00)', () => r.admin.createClip(
+    final b = await r.step('Add item B (times typed in, 10:00–15:00)', () => r.admin.createClip(length: ClipLength.long, 
         url: 'https://www.youtube.com/watch?v=${r.videoId()}', startSec: 600, endSec: 900,
         title: 'Item B ${r.tag}', babIds: [bab.id]), (c) => 'clip ${c.clip.id}');
-    final c = await r.step('Add item C', () => r.admin.createClip(
+    final c = await r.step('Add item C', () => r.admin.createClip(length: ClipLength.long, 
         url: 'https://youtu.be/${r.videoId()}', title: 'Item C ${r.tag}', babIds: [bab.id]), (c) => 'clip ${c.clip.id}');
     if (a == null || b == null || c == null) return;
-    await r.expectError('An end before the start is refused', 400, () => r.admin.createClip(
+    await r.expectError('An end before the start is refused', 400, () => r.admin.createClip(length: ClipLength.long, 
         url: 'https://youtu.be/${r.videoId()}', startSec: 100, endSec: 50, title: 'Bad', babIds: [bab.id]));
 
     final ids = [a.clip.id, b.clip.id, c.clip.id];

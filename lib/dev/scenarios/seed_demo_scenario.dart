@@ -1,3 +1,4 @@
+import '../../models/models.dart';
 import 'scenario.dart';
 
 /// Fills an empty dev backend with demo content to click through: four published abwab with clips,
@@ -54,7 +55,7 @@ class SeedDemoScenario extends Scenario {
       if (published) created.add(bab.id);
       var start = 45;
       for (final title in clips) {
-        await r.step('$name: add "$title"', () => r.admin.createClip(
+        await r.step('$name: add "$title"', () => r.admin.createClip(length: ClipLength.long, 
             url: 'https://youtu.be/${r.videoId()}', startSec: start, endSec: start + 420,
             title: '$title [تجريبي]', summary: 'مقطع تجريبي لتجربة التطبيق.', babIds: [bab.id]));
         start += 300;

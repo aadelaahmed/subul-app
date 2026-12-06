@@ -88,7 +88,7 @@ String timeOfDayLabel(int hour, int minute) {
 const _weekdayNames = {1: 'الاثنين', 2: 'الثلاثاء', 3: 'الأربعاء', 4: 'الخميس', 5: 'الجمعة', 6: 'السبت', 7: 'الأحد'};
 
 /// "كل يوم", "الجمعة", "الثلاثاء والجمعة", "السبت والاثنين والخميس" for ISO weekdays (1 = Monday).
-/// Listed from Saturday, the way the week is read in Egypt.
+/// Listed from Saturday to Friday, the week as Muslims count it (Friday is its last day).
 String weekdaysLabel(List<int> days) {
   final set = days.where(_weekdayNames.containsKey).toSet();
   if (set.length == 7) return 'كل يوم';

@@ -17,7 +17,7 @@ class LocalNotifier implements Notifier {
   final FlutterLocalNotificationsPlugin _plugin;
 
   static const _channels = {
-    'daily': ('مقطع اليوم', 'تذكير يومي بمقطع قصير'),
+    'daily': ('مقطع اليوم', 'تذكير يومي بمقطع: قصير، أو متوسط منتصف الأسبوع، أو طويل يوم الجمعة'),
     'suggest': ('اقتراح مقطع', 'تذكير باقتراح مقطع نفعك'),
   };
 

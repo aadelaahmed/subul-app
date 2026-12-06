@@ -104,6 +104,7 @@ class _Case {
     this.actions = const [],
     this.fields = const {},
     this.reminders = false,
+    this.phoneAllows = true,
   });
 
   final String name;
@@ -122,6 +123,9 @@ class _Case {
 
   /// Field label -> text to type. Cases with fields also run with the keyboard up.
   final Map<String, String> fields;
+
+  /// With [reminders]: whether the phone allows notifications when first asked.
+  final bool phoneAllows;
 
   /// Runs with the phone reminders on (a fake notifier), like the real app.
   final bool reminders;
@@ -234,9 +238,10 @@ final _cases = <_Case>[
   ),
 
   _Case(
-    'home with the reminder card',
+    'home with the reminder card (the phone refused at first open)',
     build: () => const AbwabScreen(onAccount: _noop),
     reminders: true,
+    phoneAllows: false,
     routes: {
       'GET /api/v1/reminders': remindersJson(),
       'GET /api/v1/babs': [babJson(1, 'tawba', _longBab, clips: 3, description: _longText)],
@@ -248,10 +253,6 @@ final _cases = <_Case>[
     build: () => const RemindersScreen(),
     reminders: true,
     routes: {'GET /api/v1/reminders': remindersJson()},
-    open: (tester) async {
-      await _tapAction(tester, 'مقطع اليوم');
-      await _tapAction(tester, 'اقتراح مقطع');
-    },
     actions: ['مقطع اليوم', 'كل يوم · 8:00 م', 'اقتراح مقطع', 'الثلاثاء والجمعة · 9:00 م'],
   ),
 
@@ -350,7 +351,7 @@ final _cases = <_Case>[
     admin: true,
     routes: {'GET /api/v1/admin/submissions': _reviewQueue},
     open: (tester) => _tapAction(tester, 'قبول', first: true),
-    actions: ['أضِفه إلى: $_longTitle', 'قبول', 'إلغاء'],
+    actions: ['أضِفه إلى: $_longTitle', 'افتح الرابط', 'قبول', 'إلغاء'],
     fields: {'عنوان المقطع': _longTitle},
   ),
   _Case(
@@ -407,7 +408,7 @@ final _cases = <_Case>[
       await _tapAction(tester, 'معاينة');
       expect(find.text('انشر المقاطع مباشرة'), findsOneWidget, reason: 'the preview did not open');
     },
-    actions: ['انشر المقاطع مباشرة', 'استورد 2', 'عدّل الصفوف'],
+    actions: ['انشر المقاطع مباشرة', 'فيديو طويل', 'عدّل الصفوف'],
   ),
 ];
 
@@ -432,7 +433,7 @@ Future<void> _check(WidgetTester tester, _Case c, Size screen, double scale,
       backend: backend,
       session: session,
       textScale: scale,
-      notifier: c.reminders ? FakeNotifier() : null,
+      notifier: c.reminders ? FakeNotifier(allow: c.phoneAllows) : null,
       themeMode: themeMode));
   await tester.pumpAndSettle();
   _expectNoError(tester, 'on first layout');

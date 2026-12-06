@@ -11,9 +11,10 @@ lib/
               appearance.dart   light / dark / the phone's setting: saved choice, home sun/moon button,
                                 Account › المظهر (الإعداد التلقائي للنظام · فاتح · داكن)
               home_shell.dart   the three tabs; opens what a tapped reminder asks for; admin badge
+              length_bands.dart the minutes behind قصير / متوسط / طويل, read from the server at start
   notifications/                the phone reminders (daily clip, suggest a clip): server settings,
                                 user choices, scheduling (local_notifier.dart is the only plugin file),
-                                the opt-in card and the reminders screen
+                                the card shown when the phone refused, and the reminders screen
   features/   abwab/            home: published abwab grid
               bab/              a bab's clips, paged; "suggest a clip" button
               clip/             one clip: time range, length, open in YouTube at the start
@@ -26,7 +27,8 @@ lib/
                                 waiting-suggestions count (pending_reviews.dart)
   common/     format.dart       41:05 clocks, Arabic counting words, "بعد 6 أيام"
               messages.dart     Arabic error messages for every ApiException case
-              widgets.dart      loading, error+retry, empty, pills, thumbnails, short/long tag and choice
+              widgets.dart      loading, error+retry, empty, pills, thumbnails, length tag and choice
+              form_scroll.dart  FormScroll (keeps every field built) + revealFirstError (scrolls to the error)
   core/                         HTTP client, ApiException, paging, session + token store, config
   api/                          SubulApi (public + signed-in), AdminApi
   models/                       one class per JSON shape

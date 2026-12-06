@@ -8,6 +8,7 @@ import 'api/subul_api.dart';
 import 'app/app_scope.dart';
 import 'app/appearance.dart';
 import 'app/home_shell.dart';
+import 'app/length_bands.dart';
 import 'app/theme.dart';
 import 'core/api_client.dart';
 import 'core/config.dart';
@@ -42,6 +43,7 @@ Future<void> main() async {
   final admin = AdminApi(client);
   final reminders = Reminders(api: api, notifier: LocalNotifier(), store: const SecureTokenStore());
   unawaited(reminders.start()); // never holds up the first screen; a tap that started the app waits in `tapped`
+  unawaited(refreshLengthBands(api)); // the minutes under قصير / متوسط / طويل
   final pending = PendingReviews(admin: admin, session: session);
   session.addListener(pending.refresh); // signed in as admin, or signed out
 

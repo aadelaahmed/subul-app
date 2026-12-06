@@ -4,8 +4,8 @@ import '../app/app_scope.dart';
 import '../app/theme.dart';
 import '../common/format.dart';
 import '../common/widgets.dart';
+import '../models/models.dart';
 import 'reminder_config.dart';
-import 'reminders.dart';
 
 /// "التذكيرات": turn each reminder on or off and choose its time.
 class RemindersScreen extends StatefulWidget {
@@ -44,6 +44,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
                   if (config.daily.enabled)
                     _ReminderCard(
                       title: 'مقطع اليوم',
+                      subtitle: dailyPlanText(config),
                       spec: config.daily,
                       on: reminders.dailyOn,
                       time: reminders.dailyTime,
@@ -54,6 +55,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
                   if (config.suggest.enabled)
                     _ReminderCard(
                       title: 'اقتراح مقطع',
+                      subtitle: config.suggest.body,
                       spec: config.suggest,
                       on: reminders.suggestOn,
                       time: reminders.suggestTime,
@@ -71,6 +73,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
 class _ReminderCard extends StatelessWidget {
   const _ReminderCard({
     required this.title,
+    required this.subtitle,
     required this.spec,
     required this.on,
     required this.time,
@@ -79,6 +82,7 @@ class _ReminderCard extends StatelessWidget {
   });
 
   final String title;
+  final String subtitle;
   final ReminderSpec spec;
   final bool on;
   final (int, int) time;
@@ -101,7 +105,7 @@ class _ReminderCard extends StatelessWidget {
       child: Column(children: [
         SwitchListTile(
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text(spec.body, style: TextStyle(color: context.colors.muted, height: 1.5)),
+          subtitle: Text(subtitle, style: TextStyle(color: context.colors.muted, height: 1.5)),
           value: on,
           onChanged: onChanged,
         ),
@@ -132,7 +136,27 @@ class _Blocked extends StatelessWidget {
       );
 }
 
-/// The one-time card on the home screen that asks whether to send reminders, before any OS dialog.
+/// What the daily reminder brings over the week, e.g. "مقطع متوسط يوم الثلاثاء، ومقطع طويل يوم الجمعة،
+/// ومقطع قصير في باقي الأيام". Without a plan (an older server), the reminder's own text.
+String dailyPlanText(ReminderConfig c) {
+  final lengths = c.dailyLengths;
+  if (!lengths.enabled) return c.daily.body;
+  final days = c.daily.days;
+  String when(List<int> d) =>
+      d.length == 7 ? 'كل يوم' : (d.length == 1 ? 'يوم ${weekdaysLabel(d)}' : 'أيام ${weekdaysLabel(d)}');
+  final medium = [for (final d in days) if (c.dailyKindOn(d) == ClipLength.medium) d];
+  final long = [for (final d in days) if (c.dailyKindOn(d) == ClipLength.long) d];
+  final short = [for (final d in days) if (c.dailyKindOn(d) == ClipLength.short) d];
+  final parts = [
+    if (medium.isNotEmpty) 'مقطع متوسط ${when(medium)}',
+    if (long.isNotEmpty) 'مقطع طويل ${when(long)}',
+    if (short.isNotEmpty) 'مقطع قصير ${medium.isEmpty && long.isEmpty ? when(short) : 'في باقي الأيام'}',
+  ];
+  return '${[for (var i = 0; i < parts.length; i++) i == 0 ? parts[i] : 'و${parts[i]}'].join('، ')}.';
+}
+
+/// The home card, shown when reminders are on but the phone refused notifications at the first start:
+/// it offers to ask again. Refused a second time, it says where to allow them in the phone's settings.
 class ReminderPromptCard extends StatelessWidget {
   const ReminderPromptCard({super.key});
 
@@ -144,6 +168,7 @@ class ReminderPromptCard extends StatelessWidget {
       listenable: reminders,
       builder: (context, _) {
         if (!reminders.shouldAsk) return const SizedBox.shrink();
+        final again = reminders.askedAgain;
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Card(
@@ -151,19 +176,28 @@ class ReminderPromptCard extends StatelessWidget {
               padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Row(children: [
-                  Icon(Icons.notifications_active_outlined, color: context.colors.primary),
+                  Icon(again ? Icons.notifications_off_outlined : Icons.notifications_active_outlined,
+                      color: context.colors.primary),
                   const SizedBox(width: 10),
-                  const Expanded(
-                    child: Text('نذكّرك بمقطع كل يوم؟', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                  Expanded(
+                    child: Text(again ? 'الإشعارات مقفلة لسُبُل' : 'نذكّرك بمقطع كل يوم؟',
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                   ),
                 ]),
                 const SizedBox(height: 8),
-                Text(_explanation(reminders), style: TextStyle(color: context.colors.muted, height: 1.6)),
+                Text(again ? _settingsHelp : explanation(reminders.config),
+                    style: TextStyle(color: context.colors.muted, height: 1.6)),
                 const SizedBox(height: 12),
-                ButtonRow(minWidth: 240, children: [
-                  FilledButton(onPressed: () => reminders.answer(true), child: const Text('نعم، ذكّرني')),
-                  TextButton(onPressed: () => reminders.answer(false), child: const Text('ليس الآن')),
-                ]),
+                if (again)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FilledButton(onPressed: reminders.dismissCard, child: const Text('حسنًا')),
+                  )
+                else
+                  ButtonRow(minWidth: 240, children: [
+                    FilledButton(onPressed: () => reminders.answer(true), child: const Text('نعم، ذكّرني')),
+                    TextButton(onPressed: () => reminders.answer(false), child: const Text('ليس الآن')),
+                  ]),
               ]),
             ),
           ),
@@ -172,14 +206,15 @@ class ReminderPromptCard extends StatelessWidget {
     );
   }
 
-  static String _explanation(Reminders r) {
-    final c = r.config;
+  static const _settingsHelp = 'الهاتف لم يعد يعرض طلب الإذن. لتصلك التذكيرات افتح إعدادات الهاتف ← التطبيقات ← سُبُل ← '
+      'الإشعارات، ثم فعّلها. ويمكنك إيقاف أي تذكير متى شئت من زر الجرس.';
+
+  static String explanation(ReminderConfig c) {
     final parts = <String>[
-      if (c.daily.enabled)
-        c.daily.everyDay ? 'تذكير يومي بمقطع قصير' : 'تذكير بمقطع قصير (${weekdaysLabel(c.daily.days)})',
+      if (c.daily.enabled) dailyPlanText(c),
       if (c.suggest.enabled)
-        '${c.daily.enabled ? 'و' : ''}دعوة لتقترح مقطعًا نفعك (${weekdaysLabel(c.suggest.days)})',
+        '${c.daily.enabled ? 'و' : ''}دعوة لتقترح مقطعًا نفعك (${weekdaysLabel(c.suggest.days)}).',
     ];
-    return '${parts.join(' ')}. تغيّر الوقت أو توقفه متى شئت من زر الجرس في الأعلى.';
+    return '${parts.join(' ')} اسمح لسُبُل بالإشعارات لتصلك. تغيّر الوقت أو توقفها متى شئت من زر الجرس في الأعلى.';
   }
 }

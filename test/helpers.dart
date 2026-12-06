@@ -53,10 +53,14 @@ class FakeBackend {
       );
 }
 
-Map<String, dynamic> babJson(int id, String slug, String name, {int clips = 0, int? short, String? description}) => {
+/// With [short] (and [medium]), the bab says how many clips of each length it has; without, it is an
+/// older server's bab.
+Map<String, dynamic> babJson(int id, String slug, String name,
+        {int clips = 0, int? short, int medium = 0, String? description}) =>
+    {
       'id': id, 'slug': slug, 'name': name, 'description': description, 'clipCount': clips,
-      if (short != null) 'shortCount': short,
-      if (short != null) 'longCount': clips - short,
+      'shortCount': ?short,
+      if (short != null) ...{'mediumCount': medium, 'longCount': clips - short - medium},
     };
 
 Map<String, dynamic> clipJson(int id, {int start = 0, int? end, String? source, String? length}) => {
@@ -152,17 +156,23 @@ Widget wrap(Widget child,
   );
 }
 
-/// Scrolls the screen's main list until [finder] is built and on screen (lists build lazily, so
-/// ensureVisible cannot find what is off screen). Works for widgets above the screen too.
+/// Scrolls the screen until [finder] is built and on screen. Lazy lists build only what is near the
+/// screen, so first scroll until it exists; forms (FormScroll) build everything, so then bring it into
+/// view, which scrollUntilVisible alone does not do for a widget that already exists.
+///
+/// It settles first: typing into a field (enterText) schedules "show the caret" for the next frame,
+/// which would scroll the page back to that field right after we scrolled away from it.
 Future<void> reveal(WidgetTester tester, Finder finder) async {
+  await tester.pumpAndSettle();
   final list = find.byType(Scrollable).first;
   if (finder.evaluate().isEmpty) {
     // Not built: it may be above as well as below the screen, so search down from the top.
     final position = tester.state<ScrollableState>(list).position;
     position.jumpTo(position.minScrollExtent);
     await tester.pump();
+    await tester.scrollUntilVisible(finder, 200, scrollable: list);
   }
-  await tester.scrollUntilVisible(finder, 200, scrollable: list);
+  await tester.ensureVisible(finder.first);
   await tester.pumpAndSettle();
 }
 
@@ -240,7 +250,8 @@ class FakeNotifier implements Notifier {
   /// The user taps a notification with this payload while the app runs.
   void tap(String payload) => _onTap!(payload);
 
-  Iterable<ScheduledReminder> of(String payload) => scheduled.values.where((r) => r.payload == payload);
+  /// What is scheduled on one channel: "daily" or "suggest".
+  Iterable<ScheduledReminder> of(String channel) => scheduled.values.where((r) => r.channel == channel);
 }
 
 class ScheduledReminder {
@@ -264,6 +275,9 @@ Map<String, dynamic> remindersJson({
   bool suggest = true,
   String suggestTime = '21:00',
   List<int> suggestDays = const [2, 5],
+  bool byLength = true,
+  List<int> mediumDays = const [2],
+  List<int> longDays = const [5],
 }) =>
     {
       'daily': {
@@ -273,5 +287,11 @@ Map<String, dynamic> remindersJson({
       'suggest': {
         'enabled': suggest, 'title': 'شاركنا مقطعًا نفعك', 'body': 'شفت مقطع عجبك؟ اقترحه علشان يوصل لغيرك',
         'time': suggestTime, 'days': suggestDays, 'babSlug': null,
+      },
+      'dailyLengths': {
+        'enabled': byLength, 'mediumDays': mediumDays, 'longDays': longDays,
+        'shortBody': 'مقطع قصير لليوم من باب تزكية النفس في انتظارك',
+        'mediumBody': 'منتصف الأسبوع: مقطع متوسط من باب تزكية النفس في انتظارك',
+        'longBody': 'يوم الجمعة: مقطع طويل من باب تزكية النفس تختم به أسبوعك',
       },
     };

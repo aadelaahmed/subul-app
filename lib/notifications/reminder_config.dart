@@ -1,6 +1,9 @@
+import '../models/models.dart';
+
 /// What the server says about the two reminders (GET /api/v1/reminders): wording, days and time.
 ///
-/// Days are 1 (Monday) to 7 (Sunday), like [DateTime.weekday]. The time is on the phone's own clock.
+/// Days are 1 (Monday) to 7 (Sunday), like [DateTime.weekday]; the app shows the week from Saturday to
+/// Friday. The time is on the phone's own clock.
 class ReminderSpec {
   const ReminderSpec({
     required this.enabled,
@@ -61,11 +64,87 @@ class ReminderSpec {
       };
 }
 
+/// Which length of clip the daily reminder opens on each day: medium on [mediumDays] (mid-week), long
+/// on [longDays] (Friday), short on the other days. Off (an older server): any clip of the bab.
+class DailyLengths {
+  const DailyLengths({
+    required this.enabled,
+    this.mediumDays = const [],
+    this.longDays = const [],
+    this.shortBody,
+    this.mediumBody,
+    this.longBody,
+  });
+
+  final bool enabled;
+  final List<int> mediumDays;
+  final List<int> longDays;
+
+  /// Each kind's notification text; null uses the daily reminder's body.
+  final String? shortBody;
+  final String? mediumBody;
+  final String? longBody;
+
+  static const off = DailyLengths(enabled: false);
+
+  /// The kind of clip for [weekday]; null when the plan is off (any clip).
+  ClipLength? kindOn(int weekday) {
+    if (!enabled) return null;
+    if (longDays.contains(weekday)) return ClipLength.long;
+    if (mediumDays.contains(weekday)) return ClipLength.medium;
+    return ClipLength.short;
+  }
+
+  String? bodyFor(ClipLength? kind) => switch (kind) {
+        ClipLength.short => shortBody,
+        ClipLength.medium => mediumBody,
+        ClipLength.long => longBody,
+        null => null,
+      };
+
+  factory DailyLengths.fromJson(Map<String, dynamic>? j) {
+    if (j == null) return off;
+    List<int> days(Object? v) => (v is List ? v : const [])
+        .whereType<num>()
+        .map((d) => d.toInt())
+        .where((d) => d >= 1 && d <= 7)
+        .toSet()
+        .toList()
+      ..sort();
+    String? text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
+    final long = days(j['longDays']);
+    return DailyLengths(
+      enabled: j['enabled'] == true,
+      mediumDays: days(j['mediumDays']).where((d) => !long.contains(d)).toList(), // long wins a clash
+      longDays: long,
+      shortBody: text(j['shortBody']),
+      mediumBody: text(j['mediumBody']),
+      longBody: text(j['longBody']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'enabled': enabled,
+        'mediumDays': mediumDays,
+        'longDays': longDays,
+        'shortBody': shortBody,
+        'mediumBody': mediumBody,
+        'longBody': longBody,
+      };
+}
+
 class ReminderConfig {
-  const ReminderConfig({required this.daily, required this.suggest});
+  const ReminderConfig({required this.daily, required this.suggest, this.dailyLengths = DailyLengths.off});
 
   final ReminderSpec daily;
   final ReminderSpec suggest;
+  final DailyLengths dailyLengths;
+
+  /// The daily reminder's kind of clip on [weekday] (null: any clip).
+  ClipLength? dailyKindOn(int weekday) => dailyLengths.kindOn(weekday);
+
+  /// The daily notification's text on a day of this [kind].
+  String dailyBody(ClipLength? kind) => dailyLengths.bodyFor(kind) ?? daily.body;
 
   bool get anyEnabled => daily.enabled || suggest.enabled;
 
@@ -78,7 +157,7 @@ class ReminderConfig {
       body: 'مقطع اليوم من باب تزكية النفس في انتظارك',
       hour: 20,
       minute: 0,
-      days: [1, 2, 3, 4, 5, 6, 7],
+      days: [6, 7, 1, 2, 3, 4, 5],
       babSlug: 'tazkiya',
     ),
     suggest: ReminderSpec(
@@ -89,14 +168,24 @@ class ReminderConfig {
       minute: 0,
       days: [2, 5],
     ),
+    dailyLengths: DailyLengths(
+      enabled: true,
+      mediumDays: [2],
+      longDays: [5],
+      shortBody: 'مقطع قصير لليوم من باب تزكية النفس في انتظارك',
+      mediumBody: 'منتصف الأسبوع: مقطع متوسط من باب تزكية النفس في انتظارك',
+      longBody: 'يوم الجمعة: مقطع طويل من باب تزكية النفس تختم به أسبوعك',
+    ),
   );
 
   factory ReminderConfig.fromJson(Map<String, dynamic> j) => ReminderConfig(
         daily: ReminderSpec.fromJson(j['daily'] as Map<String, dynamic>?),
         suggest: ReminderSpec.fromJson(j['suggest'] as Map<String, dynamic>?),
+        dailyLengths: DailyLengths.fromJson(j['dailyLengths'] as Map<String, dynamic>?),
       );
 
-  Map<String, dynamic> toJson() => {'daily': daily.toJson(), 'suggest': suggest.toJson()};
+  Map<String, dynamic> toJson() =>
+      {'daily': daily.toJson(), 'suggest': suggest.toJson(), 'dailyLengths': dailyLengths.toJson()};
 }
 
 /// "20:00" -> (20, 0). Null for anything that is not a valid HH:mm.

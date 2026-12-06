@@ -162,8 +162,10 @@ class SuggestionCard extends StatelessWidget {
                   style: TextStyle(fontSize: 12.5, color: c.muted)),
             ),
           ]),
-          const SizedBox(height: 6),
-          Text(item.reason, style: TextStyle(fontSize: 14, height: 1.65, color: c.body)),
+          if (item.reason != null) ...[
+            const SizedBox(height: 6),
+            Text(item.reason!, style: TextStyle(fontSize: 14, height: 1.65, color: c.body)),
+          ],
           if (note.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(note, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: noteColor)),

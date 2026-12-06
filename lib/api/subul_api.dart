@@ -19,7 +19,7 @@ class SubulApi {
       Bab.fromJson(await _client.get('/api/v1/babs/${Uri.encodeComponent(slug)}') as Map<String, dynamic>);
 
   /// Clips in a bab, in order. Pass the previous page's `nextCursor` to load more, with the same
-  /// [length]: null lists every clip, short or long only those.
+  /// [length]: null lists every clip, otherwise only that kind.
   Future<BabClips> babClips(String slug, {ClipLength? length, String? cursor, int? limit}) async =>
       BabClips.fromJson(
         await _client.get('/api/v1/babs/${Uri.encodeComponent(slug)}/clips',
@@ -38,6 +38,10 @@ class SubulApi {
             as Map<String, dynamic>,
         Clip.fromJson,
       );
+
+  /// The minutes behind قصير / متوسط / طويل (public, set on the server).
+  Future<LengthBands> lengthBands() async =>
+      LengthBands.fromJson(await _client.get('/api/v1/clip-lengths') as Map<String, dynamic>);
 
   /// Wording, days and default time of the phone's reminders (public).
   Future<ReminderConfig> reminders() async =>
@@ -68,16 +72,15 @@ class SubulApi {
 
   // ---------------------------------------------------------------- Suggestions (signed in)
 
-  /// Suggest a clip for a bab. [reason] must be at least 10 characters. A start time written in the
-  /// link (?t=90) is used when [startSec] is null. [length] is the sender's short/long choice; the
-  /// server guesses it when null. 429 when today's limit is reached.
+  /// Suggest a clip for a bab. [reason] (why it fits) is optional. A start time written in the
+  /// link (?t=90) is used when [startSec] is null. Short, medium or long is not the sender's to choose:
+  /// the server computes it. 429 when today's limit is reached.
   Future<MySubmission> suggest({
     required String url,
     required int babId,
-    required String reason,
+    String? reason,
     int? startSec,
     int? endSec,
-    ClipLength? length,
   }) async =>
       MySubmission.fromJson(await _client.post('/api/v1/submissions', {
         'url': url,
@@ -85,7 +88,6 @@ class SubulApi {
         'reason': reason,
         'startSec': startSec,
         'endSec': endSec,
-        'length': length?.name,
       }) as Map<String, dynamic>);
 
   /// My suggestions, newest first.

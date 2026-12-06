@@ -1,3 +1,4 @@
+import '../../models/models.dart';
 import 'scenario.dart';
 
 /// Who may do what: admin pages need an admin, private pages need a valid token, public pages
@@ -28,7 +29,7 @@ class SecurityScenario extends Scenario {
     await r.expectError('User: admin abwab list is 403', 403, () => r.admin.babs());
     await r.expectError('User: creating a bab is 403', 403, () => r.admin.createBab(slug: 'nope-${r.tag}', name: 'Nope'));
     await r.expectError('User: creating a clip is 403', 403,
-        () => r.admin.createClip(url: 'https://youtu.be/${r.videoId()}', title: 'Nope', babIds: [1]));
+        () => r.admin.createClip(length: ClipLength.long, url: 'https://youtu.be/${r.videoId()}', title: 'Nope', babIds: [1]));
     await r.expectError('User: review queue is 403', 403, () => r.admin.reviewQueue());
 
     final admin = await r.signIn('Security Admin ${r.tag}', asAdmin: true);

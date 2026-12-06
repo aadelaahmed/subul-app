@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:subul/common/messages.dart';
 import 'package:subul/features/admin/import/clip_import.dart';
 import 'package:subul/features/admin/import/import_screen.dart';
 import 'package:subul/models/models.dart';
@@ -91,6 +92,7 @@ void main() {
 
     await tester.tap(find.text('انشر المقاطع مباشرة'));
     await tester.pumpAndSettle();
+    // Nothing to pick: each row's length is computed by the server.
     await tester.tap(find.text('استورد 2'));
     await tester.pumpAndSettle();
 
@@ -102,5 +104,40 @@ void main() {
     expect(clips[0]['sourceId'], 9);
     expect(clips[0]['published'], false);
     expect(clips[0]['babIds'], [1]);
+    expect(clips.map((c) => c['length']).toSet(), {null});
+  });
+
+  testWidgets('a row whose length can\'t be computed uses the pick for such rows, or says why it failed',
+      (tester) async {
+    Future<FakeBackend> run(WidgetTester tester, {String? pick}) async {
+      final backend = FakeBackend()..on('GET /api/v1/admin/babs', [
+          {'id': 1, 'slug': 'sabr', 'name': 'باب الصبر', 'description': null, 'sortOrder': 0, 'published': true, 'clipCount': 0}
+        ]);
+      backend.routes['POST /api/v1/admin/clips'] = (r) => (jsonDecode(r.body) as Map)['length'] == null
+          ? FakeBackend.json({'status': 400, 'detail': 'length unknown', 'errors': {'length': 'unknown'}}, 400)
+          : FakeBackend.json({'clip': clipJson(1), 'published': true, 'babIds': [1]}, 201);
+      // A new key each run: the same screen type would otherwise keep the first run's state.
+      await tester.pumpWidget(wrap(ImportScreen(key: ValueKey(pick)), backend: backend, session: await signedInSession(admin: true)));
+      await tester.enterText(find.byType(TextField), 'الباب\tالرابط\tالعنوان\tالمصدر\nباب الصبر\thttps://fb.watch/x/\tأولى\t\n');
+      await tester.tap(find.text('معاينة'));
+      await tester.pumpAndSettle();
+      if (pick != null) {
+        await tester.ensureVisible(find.text(pick));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(pick));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.text('استورد 1'));
+      await tester.pumpAndSettle();
+      return backend;
+    }
+
+    await run(tester);
+    expect(find.text(fieldMessage('length')!), findsOneWidget);
+
+    final backend = await run(tester, pick: 'فيديو طويل');
+    expect(find.text('انتهى: أُضيف 1'), findsOneWidget);
+    final sent = backend.requests.where((r) => r.url.path == '/api/v1/admin/clips').map((r) => jsonDecode(r.body)['length']);
+    expect(sent, [null, 'long']); // computed first, then the pick
   });
 }

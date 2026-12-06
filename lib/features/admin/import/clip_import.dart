@@ -9,11 +9,10 @@
 //   end / إلى            optional
 //   summary / الملخص     optional
 //   source / المصدر      optional: a source by name; one that does not exist yet is created
-//   length / النوع       optional: short/long or قصير/طويل; empty = the server guesses (Shorts or 3 min or less: short)
 import '../../../common/format.dart';
 import '../../../models/models.dart';
 
-enum ImportField { bab, link, title, start, end, summary, source, length }
+enum ImportField { bab, link, title, start, end, summary, source }
 
 const Map<ImportField, List<String>> importHeaders = {
   ImportField.bab: ['bab', 'الباب', 'باب'],
@@ -23,15 +22,7 @@ const Map<ImportField, List<String>> importHeaders = {
   ImportField.end: ['end', 'to', 'إلى', 'الى', 'النهاية'],
   ImportField.summary: ['summary', 'الملخص', 'ملخص'],
   ImportField.source: ['source', 'المصدر', 'مصدر'],
-  ImportField.length: ['length', 'النوع', 'نوع', 'المدة'],
 };
-
-/// What the length column may say, in English or Arabic.
-ClipLength? parseImportLength(String raw) => switch (raw.trim().toLowerCase()) {
-      'short' || 'قصير' || 'قصيرة' => ClipLength.short,
-      'long' || 'طويل' || 'طويلة' => ClipLength.long,
-      _ => null,
-    };
 
 /// One pasted row, checked. [problems] empty = ready to import.
 class ImportRow {
@@ -44,7 +35,6 @@ class ImportRow {
     this.endSec,
     this.summary,
     this.sourceName,
-    this.length,
     this.babId,
     List<String>? problems,
   }) : problems = problems ?? [];
@@ -58,9 +48,6 @@ class ImportRow {
   final int? endSec;
   final String? summary;
   final String? sourceName;
-
-  /// Null: left to the server's guess.
-  final ClipLength? length;
 
   /// Filled by [resolveBabs].
   int? babId;
@@ -137,9 +124,6 @@ ImportSheet parseImport(String text) {
     seen.putIfAbsent(key, () => n + 1);
 
     final summary = cell(ImportField.summary), source = cell(ImportField.source);
-    final lengthText = cell(ImportField.length);
-    final length = parseImportLength(lengthText);
-    if (lengthText.isNotEmpty && length == null) problems.add('النوع غير مفهوم: $lengthText (اكتب قصير أو طويل)');
     rows.add(ImportRow(
       line: n + 1,
       babText: bab,
@@ -149,7 +133,6 @@ ImportSheet parseImport(String text) {
       endSec: end,
       summary: summary.isEmpty ? null : summary,
       sourceName: source.isEmpty ? null : source,
-      length: length,
       problems: problems,
     ));
   }

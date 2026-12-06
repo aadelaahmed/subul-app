@@ -37,14 +37,14 @@ class LinksScenario extends Scenario {
     };
     final clipIds = <String, int>{};
     for (final MapEntry(key: site, value: url) in links.entries) {
-      final c = await r.step('Add a $site clip from 1:30', () => r.admin.createClip(
+      final c = await r.step('Add a $site clip from 1:30', () => r.admin.createClip(length: ClipLength.long, 
           url: url, startSec: 90, title: '$site ${r.tag}', babIds: [bab.id],
           sourceId: site == 'YouTube' ? source?.id : null));
       if (c != null) clipIds[site] = c.clip.id;
     }
 
     await r.expectError('A Vimeo link is refused for a clip, on the link field', 400,
-        () => r.admin.createClip(url: 'https://vimeo.com/$n', title: 'Vimeo ${r.tag}', babIds: [bab.id]),
+        () => r.admin.createClip(length: ClipLength.long, url: 'https://vimeo.com/$n', title: 'Vimeo ${r.tag}', babIds: [bab.id]),
         also: (e) => e.fieldErrors.containsKey('url'));
     await r.expectError('Fetching an unknown site is refused too', 400,
         () => r.admin.resolveVideo('https://example.com/talk-$n.mp4'),

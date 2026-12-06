@@ -194,26 +194,23 @@ void main() {
       return backend;
     }
 
-    Future<void> fill(WidgetTester tester, {required String reason, String from = '', String? length = 'فيديو طويل'}) async {
+    Future<void> fill(WidgetTester tester, {required String reason, String from = ''}) async {
       await tester.enterText(find.widgetWithText(TextFormField, 'رابط الفيديو'), 'https://youtu.be/dQw4w9WgXcQ');
       await tester.enterText(find.widgetWithText(TextFormField, 'من (اختياري)'), from);
-      await tester.enterText(find.widgetWithText(TextFormField, 'لماذا يناسب هذا الباب؟'), reason);
-      if (length != null) {
-        await tester.ensureVisible(find.text(length));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(length));
-      }
+      await tester.enterText(find.widgetWithText(TextFormField, 'لماذا يناسب هذا الباب؟ (اختياري)'), reason);
       await tester.ensureVisible(find.text('أرسل الاقتراح'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('أرسل الاقتراح'));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('checks the reason and the times before sending', (tester) async {
+    testWidgets('checks the times before sending; a short reason is fine', (tester) async {
       final backend = await open(tester);
       await fill(tester, reason: 'قصير', from: '1:75');
-      expect(find.text(fieldMessage('reason')!), findsOneWidget);
+      expect(find.text(fieldMessage('reason')!), findsNothing);
       expect(find.text('اكتب الوقت هكذا: 41:05'), findsOneWidget);
+      // The send button is at the bottom; the form scrolls back up to the bad time.
+      expect(find.text('اكتب الوقت هكذا: 41:05').hitTestable(), findsOneWidget);
       expect(backend.requests.where((r) => r.method == 'POST'), isEmpty);
     });
 
@@ -226,6 +223,27 @@ void main() {
       }, status: 400);
       await fill(tester, reason: 'هذا الجزء يشرح التوبة بوضوح شديد');
       expect(find.text(fieldMessage('url')!), findsOneWidget);
+      // The send button is at the bottom; the form scrolls back up so the user sees the problem.
+      expect(find.text(fieldMessage('url')!).hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('the reason is optional: none is sent as null', (tester) async {
+      final backend = await open(tester);
+      backend.on('POST /api/v1/submissions', {
+        'id': 9, 'url': 'https://youtu.be/dQw4w9WgXcQ', 'babId': 1, 'babName': 'باب التوبة', 'startSec': null,
+        'endSec': null, 'reason': null, 'status': 'pending', 'createdAt': '2026-12-02T18:00:00Z',
+        'expiresAt': '2026-12-09T18:00:00Z', 'reviewNote': null, 'clipId': null,
+      });
+      await fill(tester, reason: '   ');
+      final post = backend.requests.singleWhere((r) => r.method == 'POST');
+      expect(jsonDecode(post.body)['reason'], isNull);
+      expect(find.text('وصل اقتراحك. يراجعه المشرف خلال أسبوع.'), findsOneWidget);
+    });
+
+    testWidgets('the user is never asked how long the clip is', (tester) async {
+      await open(tester);
+      expect(find.text('نوع المقطع'), findsNothing);
+      expect(find.text('فيديو طويل'), findsNothing);
     });
 
     testWidgets('says when the link already has a start time', (tester) async {
@@ -234,6 +252,7 @@ void main() {
       await tester.enterText(find.widgetWithText(TextFormField, 'رابط الفيديو'), 'https://youtu.be/dQw4w9WgXcQ?t=2465');
       await tester.pump();
       expect(find.text('وجدنا وقت البداية في الرابط: 41:05'), findsOneWidget);
+      await reveal(tester, find.text('يمكنك إرسال 20 اقتراحًا في اليوم'));
       expect(find.text('يمكنك إرسال 20 اقتراحًا في اليوم'), findsOneWidget);
     });
 
@@ -247,8 +266,7 @@ void main() {
       await fill(tester, reason: 'هذا الجزء يشرح التوبة بوضوح شديد', from: '1:30');
       final post = backend.requests.singleWhere((r) => r.method == 'POST');
       expect(jsonDecode(post.body),
-          {'url': 'https://youtu.be/dQw4w9WgXcQ', 'babId': 1, 'reason': 'هذا الجزء يشرح التوبة بوضوح شديد', 'startSec': 90, 'endSec': null,
-           'length': 'long'});
+          {'url': 'https://youtu.be/dQw4w9WgXcQ', 'babId': 1, 'reason': 'هذا الجزء يشرح التوبة بوضوح شديد', 'startSec': 90, 'endSec': null});
       expect(post.headers['Authorization'], 'Bearer token');
       expect(find.text('وصل اقتراحك. يراجعه المشرف خلال أسبوع.'), findsOneWidget);
     });
@@ -308,11 +326,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'عنوان المقطع'), 'الأمل بعد الشدة');
     await tester.pump();
+    // The server could not compute this suggestion's length, so the admin must pick one.
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'قبول').last).onPressed, isNull);
+    await tester.ensureVisible(find.text('مقطع متوسط'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('مقطع متوسط'));
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, 'قبول').last);
     await tester.pumpAndSettle();
 
     final post = backend.requests.singleWhere((r) => r.method == 'POST');
     expect(jsonDecode(post.body)['title'], 'الأمل بعد الشدة');
+    expect(jsonDecode(post.body)['length'], 'medium');
     expect(find.text('قُبل الاقتراح'), findsOneWidget);
   });
 

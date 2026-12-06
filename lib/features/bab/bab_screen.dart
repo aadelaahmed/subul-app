@@ -9,7 +9,7 @@ import '../clip/clip_screen.dart';
 import '../suggest/suggest_screen.dart';
 
 /// One bab: its description and its clips in the admin's order, loaded page by page. When the bab has
-/// both short and long clips, chips on top list only one kind.
+/// clips of more than one length, chips on top list only one kind.
 class BabScreen extends StatefulWidget {
   const BabScreen({super.key, required this.bab});
 
@@ -31,7 +31,7 @@ class _BabScreenState extends State<BabScreen> {
   bool _done = false;
   Object? _error;
 
-  /// Null: every clip. Otherwise only short or only long ones.
+  /// Null: every clip. Otherwise only that length.
   ClipLength? _length;
 
   /// Bumped when the filter changes, so a page asked for under the old filter is thrown away.
@@ -166,7 +166,7 @@ class _BabScreenState extends State<BabScreen> {
             ),
           ),
         ),
-        if (_bab.hasBothLengths || _length != null)
+        if (_bab.hasSeveralLengths || _length != null)
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
@@ -189,6 +189,7 @@ class _BabScreenState extends State<BabScreen> {
                     message: switch (_length) {
                   null => 'لا توجد مقاطع في هذا الباب بعد. كن أول من يقترح.',
                   ClipLength.short => 'لا توجد مقاطع قصيرة في هذا الباب الآن.',
+                  ClipLength.medium => 'لا توجد مقاطع متوسطة في هذا الباب الآن.',
                   ClipLength.long => 'لا توجد فيديوهات طويلة في هذا الباب الآن.',
                 });
               }
@@ -215,7 +216,8 @@ class _BabScreenState extends State<BabScreen> {
   }
 }
 
-/// الكل · قصيرة · طويلة, each with its count. Wraps to a second line when the row is too narrow.
+/// الكل · قصيرة · متوسطة · طويلة, each with its count; a length with no clips here has no chip.
+/// Wraps to a second line when the row is too narrow.
 class LengthFilter extends StatelessWidget {
   const LengthFilter({super.key, required this.bab, required this.value, required this.onChanged});
 
@@ -223,15 +225,11 @@ class LengthFilter extends StatelessWidget {
   final ClipLength? value;
   final ValueChanged<ClipLength?> onChanged;
 
-  static String label(ClipLength? length) => switch (length) {
-        null => 'الكل',
-        ClipLength.short => 'قصيرة',
-        ClipLength.long => 'طويلة',
-      };
+  static String label(ClipLength? length) => length?.plural ?? 'الكل';
 
   @override
   Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final length in const [null, ClipLength.short, ClipLength.long])
+        for (final length in <ClipLength?>[null, ...ClipLength.values.where((l) => bab.countOf(l) > 0 || l == value)])
           ChoiceChip(
             avatar: length == null ? null : Icon(lengthIcon(length), size: 16),
             label: Text('${label(length)} (${bab.countOf(length)})'),
@@ -242,7 +240,7 @@ class LengthFilter extends StatelessWidget {
       ]);
 }
 
-/// A clip in a list: thumbnail with its length, title, its short/long tag, source and start time.
+/// A clip in a list: thumbnail with its length, title, its length tag, source and start time.
 class ClipCard extends StatelessWidget {
   const ClipCard({super.key, required this.clip, required this.onTap, this.hidden = false});
 

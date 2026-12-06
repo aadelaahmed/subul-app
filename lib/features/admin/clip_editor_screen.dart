@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
+import '../../app/length_bands.dart';
 import '../../app/theme.dart';
+import '../../common/form_scroll.dart';
 import '../../common/format.dart';
 import '../../common/messages.dart';
 import '../../common/widgets.dart';
@@ -39,9 +41,12 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
   int? _sourceId;
   bool _published = true;
 
-  /// Short or long. A new clip follows the link and the times until the admin picks.
+  /// Short, medium or long: the clip's current one, or the admin's pick. Computed by the server otherwise.
   ClipLength? _length;
+
+  /// The admin tapped a length: sent as their pick. Otherwise the server computes it from the times.
   bool _lengthPicked = false;
+  final _lengthKey = GlobalKey();
   ResolvedVideo? _resolved;
   VideoInfo? _video; // the edited clip's video
   bool _busy = false;
@@ -59,18 +64,15 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
   void initState() {
     super.initState();
     if (widget.babId != null) _babIds.add(widget.babId!);
+    // The length line under the choice says what the times will give.
     for (final c in [_url, _from, _to]) {
-      c.addListener(_guessLength);
+      c.addListener(_timesChanged);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
-  /// The server's guess for a new clip, shown so the admin sees it and can change it.
-  void _guessLength() {
-    if (_lengthPicked || !_isNew) return;
-    final guess = ClipLength.guess(_url.text,
-        startSec: parseClock(_from.text), endSec: parseClock(_to.text), durationSec: _resolved?.video.durationSec);
-    if (guess != _length) setState(() => _length = guess);
+  void _timesChanged() {
+    if (mounted && _isNew && !_lengthPicked) setState(() {});
   }
 
   @override
@@ -123,7 +125,6 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
         _resolved = resolved;
         if (_from.text.trim().isEmpty && resolved.startSecInLink != null) _from.text = clock(resolved.startSecInLink!);
       });
-      _guessLength(); // the video's length is known now
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
     } finally {
@@ -133,7 +134,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
 
   Future<void> _save() async {
     setState(() => _serverErrors = {});
-    if (!(_form.currentState?.validate() ?? false)) return;
+    final valid = _form.currentState?.validate() ?? false;
+    if (!valid) {
+      revealFirstError(_form, fallback: _lengthKey);
+      return;
+    }
     if (_babIds.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('اختر بابًا واحدًا على الأقل.')));
       return;
@@ -154,7 +159,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
           endSec: end,
           title: _title.text.trim(),
           summary: summary.isEmpty ? null : summary,
-          length: _length,
+          length: _lengthPicked ? _length : null,
           published: _published,
           babIds: _babIds.toList(),
         );
@@ -164,7 +169,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
             endSec: end,
             title: _title.text.trim(),
             summary: summary.isEmpty ? null : summary,
-            length: _length,
+            length: _lengthPicked ? _length : null,
             published: _published,
             babIds: _babIds.toList());
       }
@@ -175,6 +180,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
       if (e.fieldErrors.isNotEmpty) {
         setState(() => _serverErrors = e.fieldErrors);
         _form.currentState?.validate();
+        revealFirstError(_form, fallback: _lengthKey);
         // babIds and sourceId have no text input here: say it in a snackbar so it is not lost.
         final unshown = unshownFieldError(e, _isNew ? _formFields : _formFields.difference({'url'}));
         if (unshown != null) messenger.showSnackBar(SnackBar(content: Text(unshown)));
@@ -227,6 +233,25 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     return null;
   }
 
+  /// What the server will do with the length: computed from the times unless the admin picks one.
+  String _lengthHelper() {
+    if (!_isNew) {
+      return _lengthPicked
+          ? 'اخترته بنفسك: يبقى كما هو حتى لو غيّرت الأوقات.'
+          : 'يُحسب من الأوقات. إن غيّرت الأوقات يُحسب من جديد، إلا إذا اخترته بنفسك من قبل.';
+    }
+    if (_lengthPicked) return 'اخترته بنفسك.';
+    final computed = lengthBands.value.classify(
+      durationSec: _resolved?.video.durationSec ?? _video?.durationSec,
+      startSec: parseClock(_from.text) ?? 0,
+      endSec: parseClock(_to.text),
+      url: _url.text.trim(),
+    );
+    return computed == null
+        ? 'لم نعرف مدة الفيديو بعد: أضف وقت النهاية، أو اختر النوع بنفسك.'
+        : 'يُحسب تلقائيًا: ${computed.choice}. اختر نوعًا آخر إن أردت.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final babs = _babs;
@@ -245,7 +270,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
               ? const LoadingView()
               : Form(
                   key: _form,
-                  child: ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
+                  child: FormScroll(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
                     if (_isNew) ...[
                       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Expanded(
@@ -332,12 +357,14 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                     ]),
                     const SizedBox(height: 16),
                     LengthChoice(
-                      value: _length,
+                      key: _lengthKey,
+                      value: _lengthPicked || !_isNew ? _length : null,
                       onChanged: (v) => setState(() {
                         _length = v;
                         _lengthPicked = true;
+                        _serverErrors = {..._serverErrors}..remove('length');
                       }),
-                      helper: _isNew && !_lengthPicked ? 'اخترناه من الرابط والمدة: 3 دقائق أو أقل قصير. غيّره إن لزم.' : null,
+                      helper: _lengthHelper(),
                       error: _serverError('length'),
                     ),
                     const SizedBox(height: 16),
