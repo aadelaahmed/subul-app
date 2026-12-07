@@ -52,12 +52,14 @@ assets/fonts/                   Amiri, IBM Plex Sans Arabic (downloaded by flutt
 - **On a real Android system** (`integration_test/`): the real app on an emulator or a phone (real engine,
   plugins, keyboard, fonts), signing in, suggesting and previewing an import against the dev backend.
   1. `..\subul-backend\run-scenarios.bat seed -KeepRunning`: the backend in dev mode with the demo data.
-  2. Start an emulator: Android Studio › Device Manager, or
-     `%LOCALAPPDATA%\Android\Sdk\emulator\emulator.exe -avd Medium_Phone_API_37.0`.
+  2. Start one emulator: `%LOCALAPPDATA%\Android\Sdk\emulator\emulator.exe -avd <name> -no-snapshot`, with
+     `Medium_Phone_API_37.0` (Android 17), `Subul_Android_10_API_29` or `Subul_Android_7_API_24` (the oldest
+     Android the app installs on).
   3. `powershell -File tool\device-matrix.ps1 [-Only small,tablet]`: runs the tests in five shapes on the same
-     device (phone; 360×640 dark at 130% text; 320×569 at 200% text; 800×1280 tablet, dark; landscape), then puts
-     the device back. Report: `device-matrix-report.md`; everything else: `device-matrix.log`.
-  Older Android versions need their emulator images (Device Manager › Create device), or Firebase Test Lab.
+     device (phone; 360×640 dark at 130% text; 320×569 at 200% text; 800×1280 tablet, dark; landscape at 130%),
+     then puts the device back. Each test prints the shape the app really got; a shape the app didn't get is
+     **WRONG SHAPE**, not a pass. Report: `device-matrix-report-api<N>.md`; everything else: `device-matrix.log`.
+  On emulator images without Google Play the script runs adb as root, so dark mode can be set on Android 7–10.
 
 Last verified 7 Dec 2026 with Flutter 3.50.1 / Dart 3.14: see the WORKLOG in subul-handoff for the latest numbers.
 

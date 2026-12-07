@@ -89,6 +89,20 @@ Future<void> start(WidgetTester tester) async {
   app.main();
   await settle(tester);
   await waitFor(tester, find.text('حسابي'));
+  reportShape(tester);
+}
+
+/// Prints the shape the app really got: its size, light or dark, and its text size. tool/device-matrix.ps1 checks
+/// it against the shape it asked the device for, because an old Android may silently ignore a setting.
+void reportShape(WidgetTester tester) {
+  // The screen itself, not a tab label: the navigation bar caps its own labels at 130% text.
+  final context = tester.element(find.byType(Scaffold).first);
+  final size = MediaQuery.sizeOf(context);
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  // The text size as the phone sends it. (Android 14 and later then grow large text less than small text.)
+  final text = tester.platformDispatcher.textScaleFactor;
+  debugPrint('SUBUL-SHAPE: ${size.width.round()}x${size.height.round()} dp, ${dark ? 'dark' : 'light'}, '
+      'text ${text.toStringAsFixed(1)}');
 }
 
 /// Leaves every test in the same signed-out state, whatever the last run left in secure storage.

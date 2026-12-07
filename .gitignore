@@ -7,7 +7,7 @@ build/
 *.iml
 *.log
 # written by tool/device-matrix.ps1; the Kotlin compiler cache from Gradle builds
-device-matrix-report.md
+device-matrix-report*.md
 android/.kotlin/
 # downloaded by tool/flutter-check.ps1 or tool/get-fonts.sh
 assets/fonts/
