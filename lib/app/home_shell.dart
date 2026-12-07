@@ -27,6 +27,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _tab = 0;
   Reminders? _reminders;
   PendingReviews? _pending;
+  /// Fired each time «اقتراحاتي» is opened, so it shows a suggestion sent a moment ago and any decision since.
+  final _mineOpened = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -52,6 +54,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void dispose() {
     _reminders?.tapped.removeListener(_onReminderTapped);
+    _mineOpened.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -125,6 +128,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   void _select(int tab) {
     setState(() => _tab = tab);
+    if (tab == 1) _mineOpened.value++;
     if (tab == 2) _pending?.refresh();
   }
 
@@ -134,7 +138,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     return Scaffold(
       body: IndexedStack(index: _tab, children: [
         AbwabScreen(onAccount: () => _select(2)),
-        const MySuggestionsScreen(),
+        MySuggestionsScreen(opened: _mineOpened),
         const AccountScreen(),
       ]),
       bottomNavigationBar: ListenableBuilder(

@@ -49,8 +49,17 @@ assets/fonts/                   Amiri, IBM Plex Sans Arabic (downloaded by flutt
 - `..\subul-backend\start-demo.bat`: backend + demo data + this app in Edge, to try everything by hand.
 - `..\subul-backend\check-all.bat`: backend tests, then this Flutter check, then every scenario.
   The scenarios and scripts are described in the backend README (Scenario kit).
+- **On a real Android system** (`integration_test/`): the real app on an emulator or a phone (real engine,
+  plugins, keyboard, fonts), signing in, suggesting and previewing an import against the dev backend.
+  1. `..\subul-backend\run-scenarios.bat seed -KeepRunning`: the backend in dev mode with the demo data.
+  2. Start an emulator: Android Studio › Device Manager, or
+     `%LOCALAPPDATA%\Android\Sdk\emulator\emulator.exe -avd Medium_Phone_API_37.0`.
+  3. `powershell -File tool\device-matrix.ps1 [-Only small,tablet]`: runs the tests in five shapes on the same
+     device (phone; 360×640 dark at 130% text; 320×569 at 200% text; 800×1280 tablet, dark; landscape), then puts
+     the device back. Report: `device-matrix-report.md`; everything else: `device-matrix.log`.
+  Older Android versions need their emulator images (Device Manager › Create device), or Firebase Test Lab.
 
-Last verified 2 Dec 2026 with Flutter 3.50.1 / Dart 3.14: analyze clean, 22 tests pass, live check 24/24.
+Last verified 7 Dec 2026 with Flutter 3.50.1 / Dart 3.14: see the WORKLOG in subul-handoff for the latest numbers.
 
 Elsewhere: install Flutter (stable), then `flutter create . --org app.subul --project-name subul --platforms android,ios,web`,
 `flutter pub get`, `flutter test`.

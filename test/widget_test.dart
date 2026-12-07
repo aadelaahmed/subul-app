@@ -296,6 +296,35 @@ void main() {
     expect(find.text('ملاحظة المشرف: موجود بالفعل'), findsOneWidget);
   });
 
+  testWidgets('opening اقتراحاتي again reloads it, so a suggestion sent meanwhile shows', (tester) async {
+    // Found on a device: the tab is kept alive, so a list loaded at sign-in missed the suggestion sent right after.
+    final backend = FakeBackend()
+      ..on('GET /api/v1/babs', [])
+      ..on('GET /api/v1/me/submissions', {'items': [], 'nextCursor': null});
+    await tester.pumpWidget(wrap(const HomeShell(), backend: backend, session: await signedInSession()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اقتراحاتي').last);
+    await tester.pumpAndSettle();
+    expect(find.text('قيد المراجعة'), findsNothing);
+
+    backend.on('GET /api/v1/me/submissions', {
+      'items': [
+        {
+          'id': 7, 'url': 'https://youtu.be/x', 'babId': 1, 'babName': 'باب الصبر', 'startSec': null,
+          'endSec': null, 'reason': null, 'status': 'pending', 'createdAt': '2026-12-02T18:00:00Z',
+          'expiresAt': DateTime.now().toUtc().add(const Duration(days: 6, hours: 1)).toIso8601String(),
+          'reviewNote': null, 'clipId': null,
+        }
+      ],
+      'nextCursor': null,
+    });
+    await tester.tap(find.text('الأبواب').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اقتراحاتي').last);
+    await tester.pumpAndSettle();
+    expect(find.text('قيد المراجعة'), findsOneWidget);
+  });
+
   testWidgets('admin review accepts a suggestion as a new clip', (tester) async {
     final backend = FakeBackend()
       ..on('GET /api/v1/admin/submissions', [

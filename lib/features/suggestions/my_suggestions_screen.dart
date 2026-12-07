@@ -9,7 +9,11 @@ import '../account/sign_in_view.dart';
 
 /// "اقتراحاتي": the signed-in user's suggestions, newest first, with what happened to each.
 class MySuggestionsScreen extends StatelessWidget {
-  const MySuggestionsScreen({super.key});
+  const MySuggestionsScreen({super.key, this.opened});
+
+  /// Fires when the tab is opened; the list then reloads. The tab is kept alive behind the others, so without
+  /// it a suggestion sent after signing in would not show until a pull to refresh.
+  final Listenable? opened;
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +23,7 @@ class MySuggestionsScreen extends StatelessWidget {
         listenable: session,
         builder: (context, _) => session.isSignedIn
             // Keyed by user, so signing in as someone else starts a fresh list.
-            ? _MySuggestionsList(key: ValueKey(session.user?.id))
+            ? _MySuggestionsList(key: ValueKey(session.user?.id), opened: opened)
             : const SignInView(reason: 'سجّل الدخول لترى اقتراحاتك وما حدث لكل واحد منها.'),
       ),
     );
@@ -27,7 +31,9 @@ class MySuggestionsScreen extends StatelessWidget {
 }
 
 class _MySuggestionsList extends StatefulWidget {
-  const _MySuggestionsList({super.key});
+  const _MySuggestionsList({super.key, this.opened});
+
+  final Listenable? opened;
 
   @override
   State<_MySuggestionsList> createState() => _MySuggestionsListState();
@@ -43,7 +49,27 @@ class _MySuggestionsListState extends State<_MySuggestionsList> {
   @override
   void initState() {
     super.initState();
+    widget.opened?.addListener(_onOpened);
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadMore());
+  }
+
+  @override
+  void didUpdateWidget(_MySuggestionsList old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.opened, widget.opened)) {
+      old.opened?.removeListener(_onOpened);
+      widget.opened?.addListener(_onOpened);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.opened?.removeListener(_onOpened);
+    super.dispose();
+  }
+
+  void _onOpened() {
+    if (mounted && !_loading) _refresh();
   }
 
   Future<void> _refresh() async {
