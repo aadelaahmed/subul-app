@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../app/theme.dart';
 import '../../common/format.dart';
+import '../../common/link_icon.dart';
 import '../../common/widgets.dart';
 import '../../models/models.dart';
 import '../clip/clip_screen.dart';
@@ -240,7 +241,7 @@ class LengthFilter extends StatelessWidget {
       ]);
 }
 
-/// A clip in a list: thumbnail with its length, title, its length tag, source and start time.
+/// A clip in a list: thumbnail with its length, title, its length tag, watch / listen icons, source and start time.
 class ClipCard extends StatelessWidget {
   const ClipCard({super.key, required this.clip, required this.onTap, this.hidden = false});
 
@@ -275,6 +276,8 @@ class ClipCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   LengthTag(length: clip.length),
+                  // Where it can be watched or listened to: people looking for audio see it at a glance.
+                  if (clip.links.isNotEmpty) LinkMarks(links: clip.links),
                   Text(meta, style: TextStyle(fontSize: 12, color: context.colors.muted)),
                 ]),
               ]),

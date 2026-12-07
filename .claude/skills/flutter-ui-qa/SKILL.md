@@ -79,7 +79,7 @@ Infos count as issues: `analyze` must report none. Finish every cycle with the f
 ### b. Forms and errors
 
 - **Client validation:** a bad input shows its message and sends **no** request. Assert `backend.requests.where((r) => r.method == 'POST')` is empty.
-- **Server field errors:** a 400 with `errors: {field: ...}` shows `fieldMessage(field)` **under that field** for fields the form has: suggest uses `url`, `babId`, `reason`, `startSec`, `endSec`; the clip editor uses `url`, `title`, `summary`, `startSec`, `endSec`.
+- **Server field errors:** a 400 with `errors: {field: ...}` shows `fieldMessage(field)` **under that field** for fields the form has: suggest uses `url`, `audioUrl`, `babId`, `reason`, `startSec`, `endSec`; the clip editor uses `url`, `audioUrl`, `title`, `summary`, `startSec`, `endSec`.
 - **Fields with no input** (e.g. `babIds`, `sourceId`, `existingClipId`) or with no Arabic text must still reach the user in a **snackbar** (`unshownFieldError`).
 - **A non-400** shows `errorMessage(e)` in a snackbar. Nothing may fail silently.
 - **A new field key** from the backend gets Arabic text in `lib/common/messages.dart` and a test.

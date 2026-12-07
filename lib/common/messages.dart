@@ -1,4 +1,6 @@
 import '../core/api_exception.dart';
+import '../models/models.dart';
+import 'sites.dart';
 
 /// The Arabic message to show for a failed call. Server details are English, so known cases get
 /// their own words and only unknown ones fall back to the server's detail.
@@ -35,7 +37,9 @@ String errorMessage(Object error, {String? conflict}) {
 /// The server sends these field names in `errors` for bean validation and for its own rules
 /// (see `ApiException.badRequest(field, message)` in the backend).
 String? fieldMessage(String field) => switch (field) {
-      'url' => 'الرابط غير مقبول. الصق الرابط كاملًا من يوتيوب أو فيسبوك أو إنستغرام أو تيك توك أو ساوند كلاود أو سبوتيفاي.',
+      // The sites come from the server (GET /api/v1/link-sites), so a site added there is named here too.
+      'url' => 'رابط الفيديو غير مقبول. الصق الرابط كاملًا${_from(sitesText(LinkKind.video))}.',
+      'audioUrl' => 'الرابط السمعي غير مقبول. الصق الرابط كاملًا${_from(sitesText(LinkKind.audio))}.',
       'babId' => 'اختر الباب.',
       'babIds' => 'اختر بابًا واحدًا على الأقل.',
       'reason' => 'السبب طويل جدًا: 1000 حرف كحد أقصى.',
@@ -49,6 +53,8 @@ String? fieldMessage(String field) => switch (field) {
       'length' => 'لم نعرف مدة هذا المقطع: أضف وقت النهاية، أو اختر قصير أو متوسط أو طويل.',
       _ => null,
     };
+
+String _from(String? sites) => sites == null ? '' : ' من $sites';
 
 /// The message for a server field error that a form cannot show next to a field, or null when the
 /// form shows them all. A form passes the fields it marks itself; anything else (a field it has no

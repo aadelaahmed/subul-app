@@ -36,8 +36,9 @@ class _ImportScreenState extends State<ImportScreen> {
   /// Result per row line: null = waiting, '' = added, otherwise the reason it failed.
   final Map<int, String?> _results = {};
 
-  static const _example = 'الباب\tالرابط\tالعنوان\tمن\tإلى\tالملخص\tالمصدر\n'
-      'باب الصبر\thttps://youtu.be/VIDEO_ID?t=2465\tحين يطول البلاء\t\t48:15\tملخص قصير\tبودكاست وعي';
+  static const _example = 'الباب\tالرابط\tالرابط السمعي\tالعنوان\tمن\tإلى\tالملخص\tالمصدر\n'
+      'باب الصبر\thttps://youtu.be/VIDEO_ID?t=2465\thttps://soundcloud.com/SHOW/EPISODE\tحين يطول البلاء\t\t48:15'
+      '\tملخص قصير\tبودكاست وعي';
 
   @override
   void dispose() {
@@ -115,6 +116,7 @@ class _ImportScreenState extends State<ImportScreen> {
       } else {
         Future<void> add(ClipLength? length) => scope.admin.createClip(
               url: row.link,
+              audioUrl: row.audioLink,
               startSec: row.startSec,
               endSec: row.endSec,
               title: row.title,
@@ -166,8 +168,8 @@ class _ImportScreenState extends State<ImportScreen> {
             style: TextStyle(fontSize: 15, height: 1.6)),
         const SizedBox(height: 6),
         Text(
-          'الأعمدة: الباب، الرابط، العنوان (مطلوبة)، ثم من، إلى، الملخص، المصدر (اختيارية). '
-          'الباب يجب أن يكون موجودًا. إن تُرك «من» فارغًا يُؤخذ الوقت من الرابط.',
+          'الأعمدة: الباب، العنوان، والرابط (فيديو) أو الرابط السمعي أو كلاهما (مطلوبة)، ثم من، إلى، الملخص، المصدر '
+          '(اختيارية). الباب يجب أن يكون موجودًا. إن تُرك «من» فارغًا يُؤخذ الوقت من الرابط.',
           style: TextStyle(fontSize: 13, color: context.colors.muted, height: 1.6),
         ),
         const SizedBox(height: 12),

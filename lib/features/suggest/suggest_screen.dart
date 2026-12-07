@@ -4,7 +4,9 @@ import '../../app/app_scope.dart';
 import '../../app/theme.dart';
 import '../../common/form_scroll.dart';
 import '../../common/format.dart';
+import '../../common/link_field.dart';
 import '../../common/messages.dart';
+import '../../common/link_icon.dart';
 import '../../common/widgets.dart';
 import '../../core/api_exception.dart';
 import '../../models/models.dart';
@@ -43,6 +45,7 @@ class SuggestForm extends StatefulWidget {
 class _SuggestFormState extends State<SuggestForm> {
   final _form = GlobalKey<FormState>();
   final _url = TextEditingController();
+  final _audioUrl = TextEditingController();
   final _from = TextEditingController();
   final _to = TextEditingController();
   final _reason = TextEditingController();
@@ -51,17 +54,20 @@ class _SuggestFormState extends State<SuggestForm> {
   bool _sending = false;
   Map<String, String> _serverErrors = {};
 
-  /// The start time written in the pasted link, shown so the user knows it will be used.
+  /// The start time written in a pasted link (the video link's, else the audio link's), shown so the user knows
+  /// it will be used.
   int? _linkStart;
 
   @override
   void initState() {
     super.initState();
     _babId = widget.initialBabId;
-    _url.addListener(() {
-      final start = startFromLink(_url.text);
-      if (start != _linkStart) setState(() => _linkStart = start);
-    });
+    for (final c in [_url, _audioUrl]) {
+      c.addListener(() {
+        final start = startFromLink(_url.text) ?? startFromLink(_audioUrl.text);
+        if (start != _linkStart) setState(() => _linkStart = start);
+      });
+    }
   }
 
   @override
@@ -72,14 +78,14 @@ class _SuggestFormState extends State<SuggestForm> {
 
   @override
   void dispose() {
-    for (final c in [_url, _from, _to, _reason]) {
+    for (final c in [_url, _audioUrl, _from, _to, _reason]) {
       c.dispose();
     }
     super.dispose();
   }
 
   /// The fields this form marks itself when the server rejects them.
-  static const _formFields = {'url', 'babId', 'reason', 'startSec', 'endSec'};
+  static const _formFields = {'url', 'audioUrl', 'babId', 'reason', 'startSec', 'endSec'};
 
   String? _serverError(String field) => _serverErrors.containsKey(field) ? fieldMessage(field) : null;
 
@@ -96,7 +102,8 @@ class _SuggestFormState extends State<SuggestForm> {
     setState(() => _sending = true);
     try {
       await scope.api.suggest(
-        url: _url.text.trim(),
+        url: _url.text.trim().isEmpty ? null : _url.text.trim(),
+        audioUrl: _audioUrl.text.trim().isEmpty ? null : _audioUrl.text.trim(),
         babId: _babId!,
         reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
         startSec: parseClock(_from.text),
@@ -127,27 +134,35 @@ class _SuggestFormState extends State<SuggestForm> {
     return Form(
       key: _form,
       child: FormScroll(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-        Text('شاركنا جزءًا نفعك. يراجعه المشرف وحده خلال أسبوع، ولا يظهر اقتراحك لأحد غيره.',
+        Text('شاركنا جزءًا نفعك: رابط فيديو، أو رابطًا سمعيًا، أو الاثنين. يراجعه المشرف وحده خلال أسبوع، '
+            'ولا يظهر اقتراحك لأحد غيره.',
             style: TextStyle(fontSize: 13.5, height: 1.7, color: colors.muted)),
         const SizedBox(height: 16),
-        TextFormField(
+        LinkField(
           controller: _url,
-          keyboardType: TextInputType.url,
-          textDirection: TextDirection.ltr,
-          decoration: InputDecoration(
-            labelText: 'رابط الفيديو',
-            hintText: 'https://youtu.be/…',
-            helperText: _linkStart == null
-                ? 'من يوتيوب أو فيسبوك أو إنستغرام أو تيك توك أو ساوند كلاود أو سبوتيفاي. وقت البداية في الرابط (t=) نستخدمه تلقائيًا'
-                : 'وجدنا وقت البداية في الرابط: ${clock(_linkStart!)}',
-            helperStyle: _linkStart == null
-                ? null
-                : TextStyle(color: colors.primary, fontWeight: FontWeight.w600),
-          ),
+          kind: LinkKind.video,
+          helper: startFromLink(_url.text) != null
+              ? 'وجدنا وقت البداية في الرابط: ${clock(_linkStart!)}'
+              : '${fromSites(LinkKind.video)}وقت البداية في الرابط (t=) نستخدمه تلقائيًا',
+          highlightHelper: startFromLink(_url.text) != null,
           validator: (v) {
             final text = v?.trim() ?? '';
-            if (text.isEmpty) return 'الصق رابط الفيديو.';
-            return _serverError('url');
+            if (text.isEmpty) return _audioUrl.text.trim().isEmpty ? needOneLink : null;
+            return wrongFieldMessage(text, LinkKind.video) ?? _serverError('url');
+          },
+        ),
+        const SizedBox(height: 14),
+        LinkField(
+          controller: _audioUrl,
+          kind: LinkKind.audio,
+          helper: startFromLink(_url.text) == null && startFromLink(_audioUrl.text) != null
+              ? 'وجدنا وقت البداية في الرابط: ${clock(_linkStart!)}'
+              : fromSites(LinkKind.audio),
+          highlightHelper: startFromLink(_url.text) == null && startFromLink(_audioUrl.text) != null,
+          validator: (v) {
+            final text = v?.trim() ?? '';
+            if (text.isEmpty) return _serverError('audioUrl');
+            return wrongFieldMessage(text, LinkKind.audio) ?? _serverError('audioUrl');
           },
         ),
         const SizedBox(height: 14),

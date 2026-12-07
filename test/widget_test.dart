@@ -248,7 +248,8 @@ void main() {
 
     testWidgets('says when the link already has a start time', (tester) async {
       await open(tester);
-      expect(find.text('من يوتيوب أو فيسبوك أو إنستغرام أو تيك توك أو ساوند كلاود أو سبوتيفاي. وقت البداية في الرابط (t=) نستخدمه تلقائيًا'), findsOneWidget);
+      expect(find.text('من يوتيوب أو فيسبوك أو إنستغرام أو تيك توك. وقت البداية في الرابط (t=) نستخدمه تلقائيًا'), findsOneWidget);
+      expect(find.text('من ساوند كلاود أو سبوتيفاي أو يوتيوب ميوزك.'), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextFormField, 'رابط الفيديو'), 'https://youtu.be/dQw4w9WgXcQ?t=2465');
       await tester.pump();
       expect(find.text('وجدنا وقت البداية في الرابط: 41:05'), findsOneWidget);
@@ -266,7 +267,7 @@ void main() {
       await fill(tester, reason: 'هذا الجزء يشرح التوبة بوضوح شديد', from: '1:30');
       final post = backend.requests.singleWhere((r) => r.method == 'POST');
       expect(jsonDecode(post.body),
-          {'url': 'https://youtu.be/dQw4w9WgXcQ', 'babId': 1, 'reason': 'هذا الجزء يشرح التوبة بوضوح شديد', 'startSec': 90, 'endSec': null});
+          {'url': 'https://youtu.be/dQw4w9WgXcQ', 'audioUrl': null, 'babId': 1, 'reason': 'هذا الجزء يشرح التوبة بوضوح شديد', 'startSec': 90, 'endSec': null});
       expect(post.headers['Authorization'], 'Bearer token');
       expect(find.text('وصل اقتراحك. يراجعه المشرف خلال أسبوع.'), findsOneWidget);
     });

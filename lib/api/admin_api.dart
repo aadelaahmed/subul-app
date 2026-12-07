@@ -87,18 +87,23 @@ class AdminApi {
 
   // ---------------------------------------------------------------- Videos and clips
 
-  /// Finds or creates the video for a link and fetches its YouTube details.
-  Future<ResolvedVideo> resolveVideo(String url, {int? sourceId}) async => ResolvedVideo.fromJson(
-        await _client.post('$_base/videos/resolve', {'url': url, 'sourceId': sourceId}) as Map<String, dynamic>,
+  /// Finds or creates the video for a link and fetches its YouTube details. [kind]: an audio link's errors come
+  /// back on `audioUrl`.
+  Future<ResolvedVideo> resolveVideo(String url, {int? sourceId, LinkKind kind = LinkKind.video}) async =>
+      ResolvedVideo.fromJson(
+        await _client.post('$_base/videos/resolve', {'url': url, 'sourceId': sourceId, 'kind': kind.name})
+            as Map<String, dynamic>,
       );
 
   Future<AdminClip> clip(int id) async => AdminClip.fromJson(await _client.get('$_base/clips/$id') as Map<String, dynamic>);
 
-  /// Give exactly one of [url] or [videoId]. Starts at 0 and is published unless told otherwise.
+  /// The video link is [url] (or [videoId], an existing video), the audio link [audioUrl]; at least one.
+  /// Starts at 0 and is published unless told otherwise.
   /// [length]: null lets the server compute it from the times and the video's length; give it to pick by
   /// hand. A 400 on `length` means it can't be computed (no end time, and the site gives no length).
   Future<AdminClip> createClip({
     String? url,
+    String? audioUrl,
     int? videoId,
     int? sourceId,
     int? startSec,
@@ -111,6 +116,7 @@ class AdminApi {
   }) async =>
       AdminClip.fromJson(await _client.post('$_base/clips', {
         'url': url,
+        'audioUrl': audioUrl,
         'videoId': videoId,
         'sourceId': sourceId,
         'startSec': startSec,
@@ -124,8 +130,12 @@ class AdminApi {
 
   /// Replaces every field; [babIds] replaces the abwab the clip is in. A [length] different from the clip's
   /// is the admin's pick and stays from then on; null (or the same value) lets it follow the new times.
+  /// The links, [url] (video) and [audioUrl]: null keeps the clip's link, '' removes it, a link replaces it; at
+  /// least one must remain.
   Future<AdminClip> updateClip(
     int id, {
+    String? url,
+    String? audioUrl,
     required int startSec,
     int? endSec,
     required String title,
@@ -135,6 +145,8 @@ class AdminApi {
     required List<int> babIds,
   }) async =>
       AdminClip.fromJson(await _client.put('$_base/clips/$id', {
+        'url': url,
+        'audioUrl': audioUrl,
         'startSec': startSec,
         'endSec': endSec,
         'title': title,
@@ -169,9 +181,13 @@ class AdminApi {
 
   /// Accept as a new clip (defaults come from the suggestion), or onto [existingClipId] of the same video.
   /// [length]: the admin's pick; null computes it from the final times (required when it can't be).
+  /// The links, [url] (video) and [audioUrl]: null keeps the one the user sent, '' drops it, a link replaces or
+  /// adds it. On an existing clip, only a kind of link the clip lacks is added.
   Future<Submission> accept(
     int submissionId, {
     int? existingClipId,
+    String? url,
+    String? audioUrl,
     String? title,
     String? summary,
     int? startSec,
@@ -183,6 +199,8 @@ class AdminApi {
   }) async =>
       Submission.fromJson(await _client.post('$_base/submissions/$submissionId/accept', {
         'existingClipId': existingClipId,
+        'url': url,
+        'audioUrl': audioUrl,
         'title': title,
         'summary': summary,
         'startSec': startSec,

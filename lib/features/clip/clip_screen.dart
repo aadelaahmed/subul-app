@@ -6,11 +6,13 @@ import '../../app/app_scope.dart';
 import '../../app/theme.dart';
 import '../../common/format.dart';
 import '../../common/messages.dart';
+import '../../common/link_icon.dart';
 import '../../common/widgets.dart';
 import '../../models/models.dart';
 import '../suggest/suggest_screen.dart';
 
-/// One clip: what it is about, where it starts, and a button that opens the video at that moment.
+/// One clip: what it is about, where it starts, and a button per link that opens it at that moment: the video link
+/// (to watch, a play mark) and the audio link (to listen to, headphones).
 class ClipScreen extends StatefulWidget {
   const ClipScreen({
     super.key,
@@ -85,10 +87,13 @@ class _ClipScreenState extends State<ClipScreen> {
     }
   }
 
-  Future<void> _open(BuildContext context) async {
-    final ok = await launchUrl(Uri.parse(clip.openUrl), mode: LaunchMode.externalApplication);
+  /// Opens one of the clip's links (the main one by default) in its app: YouTube, SoundCloud, Spotify...
+  Future<void> _open(BuildContext context, [ClipLink? link]) async {
+    final target = link ?? clip.ways.first;
+    final ok = await launchUrl(Uri.parse(target.openUrl), mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذّر فتح الفيديو.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(target.isAudio ? 'تعذّر فتح الرابط السمعي.' : 'تعذّر فتح الفيديو.')));
     }
   }
 
@@ -119,17 +124,58 @@ class _ClipScreenState extends State<ClipScreen> {
     }
   }
 
-  /// The watch button's text. Promises the start minute only when the link really opens there.
-  static String watchLabel(Clip clip) {
+  /// A link button's text (the main link's by default): watch for a video link, listen for an audio link.
+  /// Promises the start minute only when the link really opens there.
+  static String watchLabel(Clip clip, [ClipLink? link]) {
+    final l = link ?? clip.ways.first;
+    if (l.isAudio) {
+      if (clip.startSec == 0) return 'استمع إلى المقطع';
+      return l.opensAtStart ? 'استمع من الدقيقة ${clock(clip.startSec)}' : 'استمع إلى التسجيل';
+    }
     if (clip.startSec == 0) return 'شاهد المقطع';
-    return clip.opensAtStart ? 'شاهد من الدقيقة ${clock(clip.startSec)}' : 'شاهد الفيديو';
+    return l.opensAtStart ? 'شاهد من الدقيقة ${clock(clip.startSec)}' : 'شاهد الفيديو';
   }
 
-  /// The line under the buttons: where the video will open, and what to do when it can't jump there.
+  /// What a screen reader says for a link button: its text and the app it opens in.
+  static String watchSemantics(Clip clip, ClipLink link) => isNamedSite(link.site)
+      ? '${watchLabel(clip, link)}، في ${siteName(link.site)}'
+      : watchLabel(clip, link);
+
+  /// What the picture says to a screen reader: it opens the main link.
+  String get _mainLabel {
+    final main = clip.ways.first;
+    final verb = main.isAudio ? 'استمع' : 'شاهد';
+    if (isNamedSite(main.site)) return '$verb في ${siteName(main.site)}';
+    return main.isAudio ? 'استمع إلى التسجيل' : 'شاهد الفيديو';
+  }
+
+  /// Whether every link lands on the clip's start.
+  static bool _allAtStart(Clip clip) => clip.startSec == 0 || clip.ways.every((l) => l.opensAtStart);
+
+  /// The line under the buttons: which app each link opens (the buttons only show watch or listen), where they open,
+  /// and what to do when one can't jump to the start.
   static String openNote(Clip clip) {
-    final where = clip.video.platform == 'youtube' ? 'في يوتيوب ' : '';
-    if (clip.startSec == 0 || clip.opensAtStart) return 'يفتح $whereعند بداية الجزء المختار';
-    return 'يفتح الفيديو من أوله. انتقل إلى الدقيقة ${clock(clip.startSec)} لتبدأ المقطع.';
+    final ways = clip.ways;
+    final at = clock(clip.startSec);
+    if (ways.length == 1) {
+      final only = ways.single;
+      if (_allAtStart(clip)) {
+        final where = isNamedSite(only.site) ? 'في ${siteName(only.site)} ' : '';
+        return 'يفتح $whereعند بداية الجزء المختار';
+      }
+      return '${only.isAudio ? 'يفتح التسجيل' : 'يفتح الفيديو'} من أوله. انتقل إلى الدقيقة $at لتبدأ المقطع.';
+    }
+    // Two links: «الفيديو على يوتيوب والصوت على ساوند كلاود», when both sites have a name.
+    final apps = ways.every((l) => isNamedSite(l.site))
+        ? ways.map((l) => '${l.isAudio ? 'الصوت' : 'الفيديو'} على ${siteName(l.site)}').join(' و')
+        : null;
+    if (_allAtStart(clip)) {
+      return apps == null ? 'يفتح كلاهما عند بداية الجزء المختار' : '$apps، ويفتح كلاهما عند بداية الجزء المختار';
+    }
+    final first = apps == null ? '' : '$apps. ';
+    final late = ways.where((l) => !l.opensAtStart).toList();
+    if (late.length == ways.length) return '$firstيفتح الرابطان من أولهما. انتقل إلى الدقيقة $at لتبدأ المقطع.';
+    return '$firstيفتح ${late.first.isAudio ? 'الرابط السمعي' : 'الفيديو'} من أوله: انتقل فيه إلى الدقيقة $at.';
   }
 
   @override
@@ -157,7 +203,7 @@ class _ClipScreenState extends State<ClipScreen> {
         if (isAdmin && isHidden) _HiddenBanner(onShow: _savingVisibility ? null : () => _setPublished(true)),
         Semantics(
           button: true,
-          label: clip.video.platform == 'youtube' ? 'شاهد في يوتيوب' : 'شاهد الفيديو',
+          label: _mainLabel,
           child: GestureDetector(
             onTap: () => _open(context),
             child: AspectRatio(
@@ -171,7 +217,9 @@ class _ClipScreenState extends State<ClipScreen> {
                   width: 64,
                   height: 64,
                   decoration: BoxDecoration(color: colors.card.withValues(alpha: 0.9), shape: BoxShape.circle),
-                  child: Icon(Icons.play_arrow_rounded, size: 36, color: colors.primary),
+                  // Only an audio link: headphones instead of a play mark.
+                  child: Icon(clip.videoLink == null ? Icons.headphones_rounded : Icons.play_arrow_rounded,
+                      size: clip.videoLink == null ? 32 : 36, color: colors.primary),
                 ),
               ]),
             ),
@@ -199,11 +247,27 @@ class _ClipScreenState extends State<ClipScreen> {
           Text(clip.summary!, style: TextStyle(fontSize: 15, height: 1.8, color: colors.body)),
         ],
         const SizedBox(height: 28),
-        FilledButton.icon(
-          onPressed: () => _open(context),
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: Text(watchLabel(clip)),
-        ),
+        // One button per link: watch (play mark) for the video link, listen (headphones) for the audio link. The main
+        // link (video, else audio) is filled, the other outlined; the line under them names the apps.
+        for (final (i, link) in clip.ways.indexed) ...[
+          if (i > 0) const SizedBox(height: 10),
+          Semantics(
+            label: watchSemantics(clip, link),
+            button: true,
+            excludeSemantics: true,
+            child: i == 0
+                ? FilledButton.icon(
+                    onPressed: () => _open(context, link),
+                    icon: LinkIcon(kind: link.kind, size: 22),
+                    label: Text(watchLabel(clip, link)),
+                  )
+                : OutlinedButton.icon(
+                    onPressed: () => _open(context, link),
+                    icon: LinkIcon(kind: link.kind, size: 22),
+                    label: Text(watchLabel(clip, link)),
+                  ),
+          ),
+        ],
         const SizedBox(height: 10),
         ButtonRow(spacing: 10, children: [
           OutlinedButton(
@@ -224,8 +288,8 @@ class _ClipScreenState extends State<ClipScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(
                 fontSize: 12,
-                color: clip.opensAtStart ? colors.muted : colors.pendingFg,
-                fontWeight: clip.opensAtStart ? FontWeight.normal : FontWeight.w600)),
+                color: _allAtStart(clip) ? colors.muted : colors.pendingFg,
+                fontWeight: _allAtStart(clip) ? FontWeight.normal : FontWeight.w600)),
       ]),
     );
   }

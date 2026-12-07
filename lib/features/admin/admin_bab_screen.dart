@@ -4,6 +4,7 @@ import '../../app/app_scope.dart';
 import '../../app/theme.dart';
 import '../../common/format.dart';
 import '../../common/messages.dart';
+import '../../common/link_icon.dart';
 import '../../common/widgets.dart';
 import '../../core/api_exception.dart';
 import '../../models/models.dart';
@@ -320,6 +321,8 @@ class _AdminBabViewState extends State<AdminBabView> {
                   length: c.clip.length,
                   onChanged: _saving.contains(c.clip.id) ? null : (to) => _setLength(c, to),
                 ),
+                // Which links it has, so the admin sees the clips still missing their audio link.
+                if (c.clip.links.isNotEmpty) LinkMarks(links: c.clip.links),
                 Text(
                   [
                     if (c.clip.source != null) c.clip.source!.name,

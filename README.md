@@ -12,13 +12,16 @@ lib/
                                 Account › المظهر (الإعداد التلقائي للنظام · فاتح · داكن)
               home_shell.dart   the three tabs; opens what a tapped reminder asks for; admin badge
               length_bands.dart the minutes behind قصير / متوسط / طويل, read from the server at start
+              link_sites.dart   which sites go in رابط الفيديو and which in الرابط السمعي, read from the server at start
   notifications/                the phone reminders (daily clip, suggest a clip): server settings,
                                 user choices, scheduling (local_notifier.dart is the only plugin file),
                                 the card shown when the phone refused, and the reminders screen
   features/   abwab/            home: published abwab grid
               bab/              a bab's clips, paged; "suggest a clip" button
-              clip/             one clip: time range, length, open in YouTube at the start
-              suggest/          suggest form with client and server field errors (needs sign-in)
+              clip/             one clip: time range, length, one button per link (watch the video / listen to the
+                                audio: a play mark or headphones; the line under them names the apps), opening at the start
+              suggest/          suggest form: a video link, an audio link or both; client and server field errors
+                                (needs sign-in)
               suggestions/      my suggestions with their status in words
               account/          sign-in (Google with --dart-define ids; Apple later; dev sign-in in debug), profile
               admin/            dashboard (totals; abwab and their items side by side on wide screens),
@@ -29,6 +32,10 @@ lib/
               messages.dart     Arabic error messages for every ApiException case
               widgets.dart      loading, error+retry, empty, pills, thumbnails, length tag and choice
               form_scroll.dart  FormScroll (keeps every field built) + revealFirstError (scrolls to the error)
+              sites.dart        a link's site, its Arabic name, and which field it belongs in (plain Dart)
+              link_icon.dart    LinkIcon (watch: play mark, listen: headphones), LinkMarks (small icons on clip
+                                cards), LinkLine
+              link_field.dart   the video-link / audio-link form field, with its watch or listen icon
   core/                         HTTP client, ApiException, paging, session + token store, config
   api/                          SubulApi (public + signed-in), AdminApi
   models/                       one class per JSON shape

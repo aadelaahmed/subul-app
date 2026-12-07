@@ -43,6 +43,10 @@ class SubulApi {
   Future<LengthBands> lengthBands() async =>
       LengthBands.fromJson(await _client.get('/api/v1/clip-lengths') as Map<String, dynamic>);
 
+  /// Which sites go in the video field and which in the audio field (public, set on the server).
+  Future<LinkSites> linkSites() async =>
+      LinkSites.fromJson(await _client.get('/api/v1/link-sites') as Map<String, dynamic>);
+
   /// Wording, days and default time of the phone's reminders (public).
   Future<ReminderConfig> reminders() async =>
       ReminderConfig.fromJson(await _client.get('/api/v1/reminders') as Map<String, dynamic>);
@@ -72,11 +76,13 @@ class SubulApi {
 
   // ---------------------------------------------------------------- Suggestions (signed in)
 
-  /// Suggest a clip for a bab. [reason] (why it fits) is optional. A start time written in the
+  /// Suggest a clip for a bab, with a video link ([url]), an audio link ([audioUrl]) or both; at least one.
+  /// [reason] (why it fits) is optional. A start time written in the
   /// link (?t=90) is used when [startSec] is null. Short, medium or long is not the sender's to choose:
   /// the server computes it. 429 when today's limit is reached.
   Future<MySubmission> suggest({
-    required String url,
+    String? url,
+    String? audioUrl,
     required int babId,
     String? reason,
     int? startSec,
@@ -84,6 +90,7 @@ class SubulApi {
   }) async =>
       MySubmission.fromJson(await _client.post('/api/v1/submissions', {
         'url': url,
+        'audioUrl': audioUrl,
         'babId': babId,
         'reason': reason,
         'startSec': startSec,

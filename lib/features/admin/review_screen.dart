@@ -5,12 +5,15 @@ import '../../app/app_scope.dart';
 import '../../app/length_bands.dart';
 import '../../app/theme.dart';
 import '../../common/format.dart';
+import '../../common/link_field.dart';
 import '../../common/messages.dart';
+import '../../common/link_icon.dart';
 import '../../common/widgets.dart';
 import '../../models/models.dart';
 
-/// Admin: suggestions grouped by video, soonest to expire first. Accept as a new clip (or onto a clip
-/// that already exists for the video), or reject with an optional note.
+/// Admin: suggestions grouped by link (the video link, else the audio link), soonest to expire first. Accept as a
+/// new clip (or onto a clip that already has one of its links, which then gets the link it lacks), or reject with
+/// an optional note. The admin may add, change or clear a link while accepting.
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({super.key});
 
@@ -45,6 +48,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
     if (decision == null || !mounted) return;
     final asNew = decision.existingClipId == null;
     await _run(() => AppScope.of(context).admin.accept(s.id,
+        // As the admin left them: '' drops a link, a new one replaces or adds it.
+        url: decision.url,
+        audioUrl: decision.audioUrl,
         title: asNew ? decision.title : null,
         startSec: asNew ? decision.startSec : null,
         endSec: asNew ? decision.endSec : null,
@@ -132,6 +138,24 @@ class _GroupCard extends StatelessWidget {
   final void Function(Submission, List<ExistingClip>) onAccept;
   final void Function(Submission) onReject;
 
+  static bool _sameLinks(Submission a, Submission b) => a.url == b.url && a.audioUrl == b.audioUrl;
+
+  /// A suggestion's links, one line each with its icon (watch or listen) and a button that opens it.
+  static List<Widget> _links(Submission s, TextStyle style) => [
+        for (final (url, kind) in [(s.url, LinkKind.video), (s.audioUrl, LinkKind.audio)])
+          if (url != null)
+            LinkLine(
+              url: url,
+              kind: kind,
+              style: style,
+              trailing: IconButton(
+                tooltip: kind == LinkKind.video ? 'افتح الفيديو' : 'افتح الرابط السمعي',
+                icon: const Icon(Icons.open_in_new, size: 20),
+                onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+              ),
+            ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final first = group.items.first;
@@ -140,20 +164,7 @@ class _GroupCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-              child: Text(first.url,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: TextDirection.ltr,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            ),
-            IconButton(
-              tooltip: 'افتح الفيديو',
-              icon: const Icon(Icons.open_in_new, size: 20),
-              onPressed: () => launchUrl(Uri.parse(first.url), mode: LaunchMode.externalApplication),
-            ),
-          ]),
+          ..._links(first, const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
           Text(
             [
               group.count == 1 ? 'اقتراح واحد' : '${group.count} اقتراحات',
@@ -188,6 +199,8 @@ class _GroupCard extends StatelessWidget {
                 style: TextStyle(fontSize: 12, color: context.colors.muted),
               ),
             ]),
+            // Same video, but this person sent other links (e.g. an audio link too): show them.
+            if (!_sameLinks(s, first)) ..._links(s, TextStyle(fontSize: 12, color: context.colors.muted)),
             if (s.reason != null) ...[
               const SizedBox(height: 4),
               Text(s.reason!, style: const TextStyle(fontSize: 14, height: 1.6)),
@@ -219,8 +232,11 @@ class _GroupCard extends StatelessWidget {
 }
 
 class _Acceptance {
-  const _Acceptance({this.title, this.startSec, this.endSec, this.length, this.existingClipId});
+  const _Acceptance({this.url, this.audioUrl, this.title, this.startSec, this.endSec, this.length, this.existingClipId});
 
+  /// The links as the admin left them: '' drops one, a new one replaces or adds it.
+  final String? url;
+  final String? audioUrl;
   final String? title;
 
   /// Null: the times the user sent.
@@ -244,9 +260,33 @@ class _AcceptDialog extends StatefulWidget {
 
 class _AcceptDialogState extends State<_AcceptDialog> {
   final _title = TextEditingController();
+  late final _url = TextEditingController(text: widget.submission.url ?? '');
+  late final _audioUrl = TextEditingController(text: widget.submission.audioUrl ?? '');
   late final _from = TextEditingController(text: _clockOrEmpty(widget.submission.startSec));
   late final _to = TextEditingController(text: _clockOrEmpty(widget.submission.endSec));
   int? _existingClipId;
+
+  /// Why the links can't be accepted as they are, or null.
+  String? get _linksError {
+    final url = _url.text.trim(), audio = _audioUrl.text.trim();
+    if (url.isEmpty && audio.isEmpty) return needOneLink;
+    return (url.isEmpty ? null : wrongFieldMessage(url, LinkKind.video)) ??
+        (audio.isEmpty ? null : wrongFieldMessage(audio, LinkKind.audio));
+  }
+
+  /// The link to watch or listen to while setting the times: the video one, else the audio one.
+  String get _linkToOpen => _url.text.trim().isNotEmpty ? _url.text.trim() : _audioUrl.text.trim();
+
+  Widget _linkField(TextEditingController c, LinkKind kind) => TextField(
+        controller: c,
+        keyboardType: TextInputType.url,
+        textDirection: TextDirection.ltr,
+        decoration: InputDecoration(
+          labelText: linkLabel(kind),
+          prefixIcon: ExcludeSemantics(child: LinkIcon(kind: kind, accent: true)),
+        ),
+        onChanged: (_) => setState(() {}),
+      );
 
   /// The admin tapped a length. Otherwise it is computed from the times, which the admin can set after
   /// watching the link (suggesting never asks YouTube how long a video is).
@@ -258,7 +298,7 @@ class _AcceptDialogState extends State<_AcceptDialog> {
   ClipLength? get _computed => lengthBands.value.classify(
         startSec: parseClock(_from.text) ?? 0,
         endSec: parseClock(_to.text),
-        url: widget.submission.url,
+        url: _linkToOpen,
       );
 
   bool get _timesValid {
@@ -270,7 +310,7 @@ class _AcceptDialogState extends State<_AcceptDialog> {
 
   @override
   void dispose() {
-    for (final c in [_title, _from, _to]) {
+    for (final c in [_title, _url, _audioUrl, _from, _to]) {
       c.dispose();
     }
     super.dispose();
@@ -314,11 +354,26 @@ class _AcceptDialogState extends State<_AcceptDialog> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 12),
+        ],
+        // The admin may add the link the user did not send, change one, or clear one.
+        _linkField(_url, LinkKind.video),
+        const SizedBox(height: 10),
+        _linkField(_audioUrl, LinkKind.audio),
+        const SizedBox(height: 4),
+        Text(
+          _linksError ??
+              (asNew ? 'يمكنك إضافة الرابط الناقص أو تغييره.' : 'يُضاف إلى المقطع ما ينقصه من هذين الرابطين.'),
+          style: TextStyle(fontSize: 12, color: _linksError == null ? context.colors.muted : context.colors.error),
+        ),
+        if (asNew) ...[
+          const SizedBox(height: 6),
           // Watch it to know where the part ends: the length is computed from these times.
           Align(
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
-              onPressed: () => launchUrl(Uri.parse(widget.submission.url), mode: LaunchMode.externalApplication),
+              onPressed: _linkToOpen.isEmpty
+                  ? null
+                  : () => launchUrl(Uri.parse(_linkToOpen), mode: LaunchMode.externalApplication),
               icon: const Icon(Icons.open_in_new, size: 18),
               label: const Text('افتح الرابط'),
             ),
@@ -349,11 +404,13 @@ class _AcceptDialogState extends State<_AcceptDialog> {
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
-          onPressed: asNew && (_title.text.trim().isEmpty || !_timesValid || length == null)
+          onPressed: _linksError != null || (asNew && (_title.text.trim().isEmpty || !_timesValid || length == null))
               ? null
               : () => Navigator.pop(
                   context,
                   _Acceptance(
+                    url: _url.text.trim(),
+                    audioUrl: _audioUrl.text.trim(),
                     title: _title.text.trim(),
                     startSec: parseClock(_from.text),
                     endSec: parseClock(_to.text),

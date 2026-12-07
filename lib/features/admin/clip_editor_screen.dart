@@ -5,13 +5,16 @@ import '../../app/length_bands.dart';
 import '../../app/theme.dart';
 import '../../common/form_scroll.dart';
 import '../../common/format.dart';
+import '../../common/link_field.dart';
 import '../../common/messages.dart';
+import '../../common/link_icon.dart';
 import '../../common/widgets.dart';
 import '../../core/api_exception.dart';
 import '../../models/models.dart';
 
-/// Admin: add a clip from a video link, or edit one. A clip is part of a video (start, optional end)
-/// with its own title, shown in one or more abwab.
+/// Admin: add a clip, or edit one. A clip is part of a video or audio recording (start, optional end) with its own
+/// title, shown in one or more abwab. It has a video link (to watch), an audio link (to listen to), or both; the
+/// editor can add, change or remove either while keeping one.
 class ClipEditorScreen extends StatefulWidget {
   const ClipEditorScreen({super.key, this.clipId, this.babId});
 
@@ -28,6 +31,7 @@ class ClipEditorScreen extends StatefulWidget {
 class _ClipEditorScreenState extends State<ClipEditorScreen> {
   final _form = GlobalKey<FormState>();
   final _url = TextEditingController();
+  final _audioUrl = TextEditingController();
   final _title = TextEditingController();
   final _summary = TextEditingController();
   final _from = TextEditingController();
@@ -56,7 +60,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
   Map<String, String> _serverErrors = {};
 
   /// The fields this form marks itself when the server rejects them.
-  static const _formFields = {'url', 'title', 'summary', 'startSec', 'endSec', 'length'};
+  static const _formFields = {'url', 'audioUrl', 'title', 'summary', 'startSec', 'endSec', 'length'};
 
   String? _serverError(String field) => _serverErrors.containsKey(field) ? fieldMessage(field) : null;
 
@@ -65,7 +69,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     super.initState();
     if (widget.babId != null) _babIds.add(widget.babId!);
     // The length line under the choice says what the times will give.
-    for (final c in [_url, _from, _to]) {
+    for (final c in [_url, _audioUrl, _from, _to]) {
       c.addListener(_timesChanged);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
@@ -77,7 +81,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
 
   @override
   void dispose() {
-    for (final c in [_url, _title, _summary, _from, _to]) {
+    for (final c in [_url, _audioUrl, _title, _summary, _from, _to]) {
       c.dispose();
     }
     super.dispose();
@@ -97,6 +101,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
         _sources = sources;
         if (clip != null) {
           _video = clip.clip.video;
+          _url.text = clip.clip.videoLink?.url ?? '';
+          _audioUrl.text = clip.clip.audioLink?.url ?? '';
           _title.text = clip.clip.title;
           _summary.text = clip.clip.summary ?? '';
           _from.text = clock(clip.clip.startSec);
@@ -113,14 +119,18 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     }
   }
 
-  /// Looks the link up: finds or creates the video and reads its title and length from YouTube.
+  /// Looks the link up (the video link, else the audio link): finds or creates its row and reads its title and
+  /// length from YouTube.
   Future<void> _resolve() async {
-    final url = _url.text.trim();
+    final audio = _url.text.trim().isEmpty;
+    final url = audio ? _audioUrl.text.trim() : _url.text.trim();
     if (url.isEmpty) return;
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
-      final resolved = await AppScope.of(context).admin.resolveVideo(url, sourceId: _sourceId);
+      final resolved = await AppScope.of(context)
+          .admin
+          .resolveVideo(url, sourceId: _sourceId, kind: audio ? LinkKind.audio : LinkKind.video);
       setState(() {
         _resolved = resolved;
         if (_from.text.trim().isEmpty && resolved.startSecInLink != null) _from.text = clock(resolved.startSecInLink!);
@@ -153,7 +163,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     try {
       if (_isNew) {
         await admin.createClip(
-          url: _url.text.trim(),
+          url: _url.text.trim().isEmpty ? null : _url.text.trim(),
+          audioUrl: _audioUrl.text.trim().isEmpty ? null : _audioUrl.text.trim(),
           sourceId: _sourceId,
           startSec: start,
           endSec: end,
@@ -165,6 +176,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
         );
       } else {
         await admin.updateClip(widget.clipId!,
+            // As the admin left them: '' removes a link (the server keeps at least one).
+            url: _url.text.trim(),
+            audioUrl: _audioUrl.text.trim(),
             startSec: start ?? 0,
             endSec: end,
             title: _title.text.trim(),
@@ -182,7 +196,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
         _form.currentState?.validate();
         revealFirstError(_form, fallback: _lengthKey);
         // babIds and sourceId have no text input here: say it in a snackbar so it is not lost.
-        final unshown = unshownFieldError(e, _isNew ? _formFields : _formFields.difference({'url'}));
+        final unshown = unshownFieldError(e, _formFields);
         if (unshown != null) messenger.showSnackBar(SnackBar(content: Text(unshown)));
       } else {
         messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
@@ -245,7 +259,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
       durationSec: _resolved?.video.durationSec ?? _video?.durationSec,
       startSec: parseClock(_from.text) ?? 0,
       endSec: parseClock(_to.text),
-      url: _url.text.trim(),
+      url: _url.text.trim().isNotEmpty ? _url.text.trim() : _audioUrl.text.trim(),
     );
     return computed == null
         ? 'لم نعرف مدة الفيديو بعد: أضف وقت النهاية، أو اختر النوع بنفسك.'
@@ -271,28 +285,41 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
               : Form(
                   key: _form,
                   child: FormScroll(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Expanded(
+                        child: LinkField(
+                          controller: _url,
+                          kind: LinkKind.video,
+                          validator: (v) {
+                            final text = v?.trim() ?? '';
+                            if (text.isEmpty) return _audioUrl.text.trim().isEmpty ? needOneLink : null;
+                            return wrongFieldMessage(text, LinkKind.video) ?? _serverError('url');
+                          },
+                          onSubmitted: (_) => _resolve(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(minimumSize: const Size(72, 48)),
+                          onPressed: _busy ? null : _resolve,
+                          child: const Text('جلب'),
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 12),
+                    LinkField(
+                      controller: _audioUrl,
+                      kind: LinkKind.audio,
+                      helper: fromSites(LinkKind.audio),
+                      validator: (v) {
+                        final text = v?.trim() ?? '';
+                        if (text.isEmpty) return _serverError('audioUrl');
+                        return wrongFieldMessage(text, LinkKind.audio) ?? _serverError('audioUrl');
+                      },
+                    ),
                     if (_isNew) ...[
-                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _url,
-                            keyboardType: TextInputType.url,
-                            textDirection: TextDirection.ltr,
-                            decoration: const InputDecoration(labelText: 'رابط الفيديو', hintText: 'https://youtu.be/…'),
-                            validator: (v) => (v?.trim().isEmpty ?? true) ? 'الصق رابط الفيديو.' : _serverError('url'),
-                            onFieldSubmitted: (_) => _resolve(),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: OutlinedButton(
-                            style: OutlinedButton.styleFrom(minimumSize: const Size(72, 48)),
-                            onPressed: _busy ? null : _resolve,
-                            child: const Text('جلب'),
-                          ),
-                        ),
-                      ]),
                       if (_sources.isNotEmpty) ...[
                         const SizedBox(height: 12),
                         DropdownButtonFormField<int?>(

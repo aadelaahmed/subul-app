@@ -370,6 +370,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('حُسب من الأوقات: مقطع متوسط. غيّره إن أردت.'), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextField, 'عنوان المقطع'), 'الأمل');
+      // Settle first: typing schedules a caret scroll that would undo ensureVisible (the dialog is taller now).
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('فيديو طويل'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('فيديو طويل'));

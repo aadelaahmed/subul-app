@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../app/theme.dart';
 import '../../common/format.dart';
+import '../../common/link_icon.dart';
 import '../../common/widgets.dart';
 import '../../models/models.dart';
 import '../account/sign_in_view.dart';
@@ -181,11 +182,10 @@ class SuggestionCard extends StatelessWidget {
           Row(children: [
             if (item.length != null) ...[LengthTag(length: item.length!), const SizedBox(width: 8)],
             Expanded(
-              child: Text(item.url,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(fontSize: 12.5, color: c.muted)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final (url, kind) in [(item.url, LinkKind.video), (item.audioUrl, LinkKind.audio)])
+                  if (url != null) LinkLine(url: url, kind: kind, style: TextStyle(fontSize: 12.5, color: c.muted)),
+              ]),
             ),
           ]),
           if (item.reason != null) ...[

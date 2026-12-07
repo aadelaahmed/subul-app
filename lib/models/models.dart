@@ -199,7 +199,52 @@ class SourceInfo {
   factory SourceInfo.fromJson(Map<String, dynamic> j) => SourceInfo(id: _int(j['id'])!, name: j['name'] as String);
 }
 
-/// A clip: part of a video, from [startSec] to [endSec] (null = to the end).
+/// Which field a link goes in: a video link (to watch) or an audio link (to listen to).
+enum LinkKind {
+  video,
+  audio;
+
+  /// The request field for this kind of link, and the field its server errors come back on.
+  String get field => this == video ? 'url' : 'audioUrl';
+
+  static LinkKind parse(Object? v) => v == 'audio' ? audio : video;
+}
+
+/// One way to follow a clip: its video link or its audio link. A clip has one or both.
+class ClipLink {
+  const ClipLink({
+    required this.kind,
+    required this.site,
+    required this.url,
+    required this.openUrl,
+    this.opensAtStart = true,
+  });
+
+  final LinkKind kind;
+
+  /// The site's short name, to name the app in words: youtube, youtube-music, soundcloud, spotify, facebook... or,
+  /// for a site the app has no Arabic name for, its domain (e.g. example.com).
+  final String site;
+
+  /// The plain link (no time), as the admin edits it.
+  final String url;
+
+  /// Opens at the clip's start when [opensAtStart]. Built by the server.
+  final String openUrl;
+  final bool opensAtStart;
+
+  bool get isAudio => kind == LinkKind.audio;
+
+  factory ClipLink.fromJson(Map<String, dynamic> j) => ClipLink(
+        kind: LinkKind.parse(j['kind']),
+        site: j['site'] as String? ?? '',
+        url: j['url'] as String? ?? j['openUrl'] as String,
+        openUrl: j['openUrl'] as String,
+        opensAtStart: j['opensAtStart'] as bool? ?? true,
+      );
+}
+
+/// A clip: part of a video (or of an audio recording), from [startSec] to [endSec] (null = to the end).
 class Clip {
   const Clip({
     required this.id,
@@ -212,6 +257,7 @@ class Clip {
     this.length = ClipLength.long,
     required this.video,
     this.source,
+    this.links = const [],
   });
 
   final int id;
@@ -229,8 +275,30 @@ class Clip {
 
   /// Short, medium or long, as the admin set it.
   final ClipLength length;
+
+  /// The main link's details (the video link's, or the audio link's when there is no video link).
   final VideoInfo video;
   final SourceInfo? source;
+
+  /// Its video link and its audio link, the video one first; one or both. Empty only from a server older
+  /// than audio links: use [ways], which falls back to the one link such a server sends.
+  final List<ClipLink> links;
+
+  /// The ways to follow this clip, one button each: never empty.
+  List<ClipLink> get ways => links.isNotEmpty
+      ? links
+      : [
+          ClipLink(
+            kind: LinkKind.video,
+            site: video.platform == 'youtube' ? 'youtube' : '',
+            url: openUrl,
+            openUrl: openUrl,
+            opensAtStart: opensAtStart,
+          ),
+        ];
+
+  ClipLink? get videoLink => ways.where((l) => !l.isAudio).firstOrNull;
+  ClipLink? get audioLink => ways.where((l) => l.isAudio).firstOrNull;
 
   /// Length in seconds, when the end is known.
   int? get lengthSec {
@@ -254,7 +322,70 @@ class Clip {
       length: ClipLength.parse(j['length']) ?? ClipLength.long,
       video: video,
       source: j['source'] == null ? null : SourceInfo.fromJson(j['source'] as Map<String, dynamic>),
+      links: (j['links'] as List? ?? const []).map((e) => ClipLink.fromJson(e as Map<String, dynamic>)).toList(),
     );
+  }
+}
+
+/// Which sites are accepted for a clip's video link and for its audio link (GET /api/v1/link-sites, set on the
+/// server). An entry covers its subdomains; when a site matches both lists the most specific entry decides
+/// (music.youtube.com is audio while youtube.com is video). '*' stands for any other site.
+class LinkSites {
+  const LinkSites({required this.video, required this.audio});
+
+  /// The server's defaults, used until it answers.
+  static const defaults = LinkSites(
+    video: ['youtube.com', 'facebook.com', 'instagram.com', 'tiktok.com'],
+    audio: ['soundcloud.com', 'spotify.com', 'music.youtube.com'],
+  );
+
+  final List<String> video;
+  final List<String> audio;
+
+  factory LinkSites.fromJson(Map<String, dynamic> j) => LinkSites(
+        video: (j['video'] as List? ?? const []).map((e) => '$e').toList(),
+        audio: (j['audio'] as List? ?? const []).map((e) => '$e').toList(),
+      );
+
+  /// Short-link and other names of a site, as the server reads them.
+  static const _siteOf = {
+    'youtu.be': 'youtube.com',
+    'youtube-nocookie.com': 'youtube.com',
+    'fb.watch': 'facebook.com',
+    'fb.com': 'facebook.com',
+    'instagr.am': 'instagram.com',
+    'spotify.link': 'spotify.com',
+    'twitter.com': 'x.com',
+  };
+
+  /// The site of a pasted link (lower-case, without www.), or null when it is not a web link.
+  static String? hostOf(String link) {
+    var text = link.trim();
+    if (text.isEmpty) return null;
+    if (!text.contains('://')) text = 'https://$text';
+    final host = Uri.tryParse(text)?.host.toLowerCase() ?? '';
+    if (!host.contains('.')) return null;
+    final bare = host.startsWith('www.') ? host.substring(4) : host;
+    return _siteOf[bare] ?? bare;
+  }
+
+  /// What a link can be: video, audio, both, or nothing when its site is in neither list (the server decides
+  /// then). Same rule as the server.
+  Set<LinkKind> kindsOf(String link) {
+    final host = hostOf(link);
+    if (host == null) return const {};
+    final v = _specificity(host, video), a = _specificity(host, audio);
+    if (v < 0 && a < 0) return const {};
+    if (v == a) return {LinkKind.video, LinkKind.audio};
+    return {v > a ? LinkKind.video : LinkKind.audio};
+  }
+
+  static int _specificity(String host, List<String> entries) {
+    var best = entries.isEmpty || entries.contains('*') ? 0 : -1;
+    for (final e in entries) {
+      if (e != '*' && (host == e || host.endsWith('.$e')) && e.length > best) best = e.length;
+    }
+    return best;
   }
 }
 
@@ -347,7 +478,8 @@ enum SubmissionStatus {
 class MySubmission {
   const MySubmission({
     required this.id,
-    required this.url,
+    this.url,
+    this.audioUrl,
     required this.babId,
     required this.babName,
     this.startSec,
@@ -362,7 +494,12 @@ class MySubmission {
   });
 
   final int id;
-  final String url;
+  /// The video link (to watch) and the audio link (to listen to): one or both.
+  final String? url;
+  final String? audioUrl;
+
+  /// The links it has, the video one first.
+  List<String> get links => [?url, ?audioUrl];
   final int babId;
   final String babName;
   final int? startSec;
@@ -384,7 +521,8 @@ class MySubmission {
 
   factory MySubmission.fromJson(Map<String, dynamic> j) => MySubmission(
         id: _int(j['id'])!,
-        url: j['url'] as String,
+        url: j['url'] as String?,
+        audioUrl: j['audioUrl'] as String?,
         babId: _int(j['babId'])!,
         babName: j['babName'] as String,
         startSec: _int(j['startSec']),
@@ -523,8 +661,10 @@ class Submission {
     required this.id,
     required this.userId,
     required this.userName,
-    required this.url,
-    required this.videoKey,
+    this.url,
+    this.audioUrl,
+    this.videoKey,
+    this.audioKey,
     required this.babId,
     required this.babName,
     this.startSec,
@@ -544,10 +684,15 @@ class Submission {
   final int userId;
   /// Never empty: [unnamedUser] when the server has no name.
   final String userName;
-  final String url;
+  /// The video link (to watch) and the audio link (to listen to): one or both.
+  final String? url;
+  final String? audioUrl;
 
-  /// Same value for every link form of one video, e.g. 'youtube:dQw4w9WgXcQ'.
-  final String videoKey;
+  /// Same value for every link form of one video, e.g. 'youtube:dQw4w9WgXcQ'; null when there is no video link.
+  final String? videoKey;
+
+  /// The same for the audio link; null when there is none.
+  final String? audioKey;
   final int babId;
   final String babName;
   final int? startSec;
@@ -569,8 +714,10 @@ class Submission {
         id: _int(j['id'])!,
         userId: _int(j['userId'])!,
         userName: _name(j['userName']),
-        url: j['url'] as String,
-        videoKey: j['videoKey'] as String,
+        url: j['url'] as String?,
+        audioUrl: j['audioUrl'] as String?,
+        videoKey: j['videoKey'] as String?,
+        audioKey: j['audioKey'] as String?,
         babId: _int(j['babId'])!,
         babName: j['babName'] as String,
         startSec: _int(j['startSec']),
