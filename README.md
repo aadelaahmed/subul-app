@@ -34,7 +34,8 @@ lib/
   models/                       one class per JSON shape
   dev/        scenarios/        the scenario kit: named API flows (browse, admin, suggest, review, links, length, security, seed)
               backend_check_screen.dart   runs them in the app (debug builds)
-tool/         flutter-check.ps1, build-debug.ps1 (Android build check), scenarios.dart (command-line runner)
+tool/         flutter-check.ps1, build-debug.ps1 (Android build check), build-release.ps1 (Play bundle),
+              build-apk.ps1 (APK for testers), scenarios.dart (command-line runner)
 assets/fonts/                   Amiri, IBM Plex Sans Arabic (downloaded by flutter-check)
 ```
 
@@ -106,6 +107,10 @@ One time, in this folder:
 
 Each release: raise `version:` in `pubspec.yaml` (the number after `+` must grow), then `build-release.bat` →
 `dist\subul-<version>.aab`, ready for Play Console › Testing. It is obfuscated; `build\symbols` reads its crash stacks.
+
+To share with testers outside Play (a WhatsApp message, Drive): `build-apk.bat` → `dist\subul-<version>.apk`, one
+universal APK built against the same `release.json`. Testers allow "install unknown apps" and tap it. It is signed
+with the upload key, so once the app is on Play they must uninstall it before installing the Play version.
 
 Store graphics: `store/icon-512.png`, `store/feature-1024x500.png` (sources in `tool/icon/`).
 
