@@ -259,6 +259,7 @@ class Clip {
     this.source,
     this.links = const [],
     this.useVideoPicture = true,
+    this.ownPicture,
   });
 
   final int id;
@@ -305,8 +306,13 @@ class Clip {
   /// The public API already leaves the picture out when it is off; admin views keep it, to show it in the editor.
   final bool useVideoPicture;
 
-  /// The picture to show for this clip; null means Subul's own picture.
-  String? get picture => useVideoPicture ? video.thumbnailUrl : null;
+  /// The picture an admin gave this clip (doc 38), as a path on the server (`/api/v1/clips/12/picture?v=…`), or null.
+  /// It comes before the link's picture, whatever the switch says.
+  final String? ownPicture;
+
+  /// The picture to show for this clip: its own, else the link's (unless switched off); null means Subul's own
+  /// picture. A path starting with '/' is on the server ([VideoThumb] puts the API address in front).
+  String? get picture => ownPicture ?? (useVideoPicture ? video.thumbnailUrl : null);
 
   /// Length in seconds, when the end is known.
   int? get lengthSec {
@@ -333,6 +339,7 @@ class Clip {
       links: (j['links'] as List? ?? const []).map((e) => ClipLink.fromJson(e as Map<String, dynamic>)).toList(),
       // Servers before the picture switch don't send it: every clip showed its link's picture.
       useVideoPicture: j['useVideoPicture'] as bool? ?? true,
+      ownPicture: j['ownPicture'] as String?,
     );
   }
 }

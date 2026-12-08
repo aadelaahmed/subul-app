@@ -8,6 +8,7 @@ import '../../common/format.dart';
 import '../../common/link_field.dart';
 import '../../common/messages.dart';
 import '../../common/link_icon.dart';
+import '../../common/picture_picker.dart';
 import '../../common/widgets.dart';
 import '../../core/api_exception.dart';
 import '../../models/models.dart';
@@ -47,6 +48,12 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
 
   /// «استخدم صورة الفيديو»: on for new clips (the link's picture); off shows Subul's own.
   bool _useVideoPicture = true;
+
+  /// «صورة من عندك» (doc 38): the clip's own picture as saved (a path on the server), one picked and not sent yet,
+  /// and whether the admin took the saved one away. Sent after the clip itself is saved.
+  String? _ownPicture;
+  PickedPicture? _newPicture;
+  bool _dropOwnPicture = false;
 
   /// Short, medium or long: the clip's current one, or the admin's pick. Computed by the server otherwise.
   ClipLength? _length;
@@ -112,6 +119,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
           _to.text = clip.clip.endSec == null ? '' : clock(clip.clip.endSec!);
           _published = clip.published;
           _useVideoPicture = clip.clip.useVideoPicture;
+          _ownPicture = clip.clip.ownPicture;
           _length = clip.clip.length;
           _babIds
             ..clear()
@@ -146,6 +154,41 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     }
   }
 
+  Future<void> _pickPicture() async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final picked = await PicturePicker.pick();
+      if (picked == null || !mounted) return;
+      setState(() {
+        _newPicture = picked;
+        _dropOwnPicture = false;
+      });
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('تعذّر فتح الصور: ${errorMessage(e)}')));
+    }
+  }
+
+  void _removePicture() => setState(() {
+        _newPicture = null;
+        _dropOwnPicture = _ownPicture != null;
+      });
+
+  /// After the clip is saved: sends the picked picture, or takes the old one away. The clip stays saved when this
+  /// fails; the message then says so.
+  Future<Object?> _savePicture(int clipId) async {
+    try {
+      final admin = AppScope.of(context).admin;
+      if (_newPicture != null) {
+        await admin.setClipPicture(clipId, _newPicture!.bytes, _newPicture!.contentType);
+      } else if (_dropOwnPicture) {
+        await admin.removeClipPicture(clipId);
+      }
+      return null;
+    } catch (e) {
+      return e;
+    }
+  }
+
   Future<void> _save() async {
     setState(() => _serverErrors = {});
     final valid = _form.currentState?.validate() ?? false;
@@ -165,8 +208,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     final end = parseClock(_to.text);
     setState(() => _busy = true);
     try {
+      final AdminClip saved;
       if (_isNew) {
-        await admin.createClip(
+        saved = await admin.createClip(
           url: _url.text.trim().isEmpty ? null : _url.text.trim(),
           audioUrl: _audioUrl.text.trim().isEmpty ? null : _audioUrl.text.trim(),
           sourceId: _sourceId,
@@ -180,7 +224,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
           babIds: _babIds.toList(),
         );
       } else {
-        await admin.updateClip(widget.clipId!,
+        saved = await admin.updateClip(widget.clipId!,
             // As the admin left them: '' removes a link (the server keeps at least one).
             url: _url.text.trim(),
             audioUrl: _audioUrl.text.trim(),
@@ -193,7 +237,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
             useVideoPicture: _useVideoPicture,
             babIds: _babIds.toList());
       }
-      messenger.showSnackBar(SnackBar(content: Text(_isNew ? 'أُضيف المقطع' : 'حُفظ المقطع')));
+      final pictureError = await _savePicture(saved.clip.id);
+      messenger.showSnackBar(SnackBar(
+          content: Text(pictureError == null
+              ? (_isNew ? 'أُضيف المقطع' : 'حُفظ المقطع')
+              : '${_isNew ? 'أُضيف المقطع' : 'حُفظ المقطع'}، لكن لم تُحفظ الصورة: ${errorMessage(pictureError)}')));
       navigator.pop();
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -386,6 +434,14 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                               picture: picture,
                               use: _useVideoPicture,
                               onChanged: (v) => setState(() => _useVideoPicture = v),
+                            ),
+                            Divider(height: 1, thickness: 1, color: colors.line),
+                            const SizedBox(height: 12),
+                            OwnPictureField(
+                              saved: _dropOwnPicture ? null : _ownPicture,
+                              picked: _newPicture?.bytes,
+                              onPick: _busy ? null : _pickPicture,
+                              onRemove: _busy ? null : _removePicture,
                             ),
                           ]),
                         ),

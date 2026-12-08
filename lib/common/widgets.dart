@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app/app_scope.dart';
 import '../app/length_bands.dart';
 import '../app/theme.dart';
+import '../core/config.dart';
 import '../models/models.dart';
 import 'messages.dart';
 
@@ -200,6 +202,17 @@ class _TilePainter extends CustomPainter {
   bool shouldRepaint(_TilePainter old) => old.colors != colors;
 }
 
+/// A picture's address to load. The server gives pictures it keeps itself as paths (doc 38):
+/// `/api/v1/clips/12/picture?v=…` (a clip's own) and `/api/v1/videos/3/picture?v=…` (a TikTok, Instagram or Facebook
+/// link's); the API's address goes in front. A full address (YouTube's, SoundCloud's) is used as it is.
+String pictureAddress(BuildContext context, String url) {
+  if (!url.startsWith('/')) return url;
+  final scope = AppScope.maybeOf(context);
+  if (scope != null) return scope.api.serverUrl(url).toString();
+  final base = AppConfig.apiBaseUrl.toString();
+  return '${base.endsWith('/') ? base.substring(0, base.length - 1) : base}$url';
+}
+
 /// The clip's picture (from its link), or Subul's own picture.
 class VideoThumb extends StatelessWidget {
   const VideoThumb(
@@ -238,7 +251,8 @@ class VideoThumb extends StatelessWidget {
           // Subul's picture is always underneath: it shows while the link's picture loads, and if it never does.
           placeholder,
           if (url != null)
-            Image.network(url!, fit: BoxFit.cover, errorBuilder: (context, error, stack) => const SizedBox.shrink()),
+            Image.network(pictureAddress(context, url!),
+                fit: BoxFit.cover, errorBuilder: (context, error, stack) => const SizedBox.shrink()),
           if (label != null)
             PositionedDirectional(
               bottom: 6,
@@ -745,9 +759,76 @@ class PictureChoice extends StatelessWidget {
                     alignment: Alignment.center,
                     child: Icon(Icons.hide_image_outlined, color: colors.muted),
                   )
-                : Image.network(picture!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SubulPicture()),
+                : Image.network(pictureAddress(context, picture!),
+                    fit: BoxFit.cover, errorBuilder: (_, _, _) => const SubulPicture()),
           ),
         ),
+      ]),
+      const SizedBox(height: 14),
+    ]);
+  }
+}
+
+/// «صورة من عندك» (doc 38): the picture an admin gives one clip, for a link whose site gives none (TikTok,
+/// Instagram, Facebook, when the server could not fetch it) or whose picture does not suit the clip. Users see it before
+/// any other. [saved] is the clip's picture now (a path on the server), [picked] one chosen and not sent yet.
+class OwnPictureField extends StatelessWidget {
+  const OwnPictureField({super.key, this.saved, this.picked, required this.onPick, required this.onRemove});
+
+  final String? saved;
+  final Uint8List? picked;
+  final VoidCallback? onPick;
+  final VoidCallback? onRemove;
+
+  static const title = 'صورة من عندك';
+  static const pickLabel = 'اختر صورة';
+  static const changeLabel = 'غيّر الصورة';
+  static const removeLabel = 'احذف الصورة';
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final has = picked != null || saved != null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(title, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, color: colors.ink)),
+      const SizedBox(height: 2),
+      Text(
+          has
+              ? 'يراها المستخدمون بدل صورة الفيديو وصورة سُبُل.'
+              : 'لمقطع لم تصل صورته (تيك توك وإنستغرام وفيسبوك أحيانًا) أو لا تناسبه صورته: لقطة شاشة من الفيديو مثلًا.',
+          style: TextStyle(color: colors.muted, height: 1.5)),
+      if (has) ...[
+        const SizedBox(height: 10),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: picked != null
+                    ? Image.memory(picked!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SubulPicture())
+                    : Image.network(pictureAddress(context, saved!),
+                        fit: BoxFit.cover, errorBuilder: (_, _, _) => const SubulPicture()),
+              ),
+            ),
+          ),
+        ),
+      ],
+      const SizedBox(height: 10),
+      ButtonRow(children: [
+        OutlinedButton.icon(
+          onPressed: onPick,
+          icon: const Icon(Icons.add_photo_alternate_outlined),
+          label: Text(has ? changeLabel : pickLabel),
+        ),
+        if (has)
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: colors.error, minimumSize: const Size(0, 48)),
+            onPressed: onRemove,
+            icon: const Icon(Icons.delete_outline),
+            label: const Text(removeLabel),
+          ),
       ]),
       const SizedBox(height: 14),
     ]);

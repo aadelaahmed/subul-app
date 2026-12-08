@@ -41,6 +41,33 @@ class ApiClient {
 
   Future<void> delete(String path) => _send('DELETE', path);
 
+  /// Sends a file as the request body (a picture: its type in [contentType], e.g. image/jpeg) and decodes the JSON
+  /// answer.
+  Future<dynamic> putBytes(String path, List<int> bytes, String contentType) =>
+      _send('PUT', path, bytes: bytes, contentType: contentType);
+
+  /// A path the server gave (`/api/v1/clips/12/picture?v=…`, query included) as a full address on this server.
+  /// A full address (https://…) is returned as it is.
+  Uri resolve(String serverPath) {
+    final given = Uri.parse(serverPath);
+    if (given.hasScheme) return given;
+    return Uri.parse('$_base${serverPath.startsWith('/') ? '' : '/'}$serverPath');
+  }
+
+  /// The raw bytes at a path on this server (a picture). Throws [ApiException] like the JSON calls.
+  Future<List<int>> getBytes(String serverPath) async {
+    final http.Response response;
+    try {
+      response = await _http.get(resolve(serverPath)).timeout(timeout);
+    } on TimeoutException {
+      throw const ApiException.network('The server took too long to answer.');
+    } on http.ClientException catch (e) {
+      throw ApiException.network(e.message);
+    }
+    if (response.statusCode >= 200 && response.statusCode < 300) return response.bodyBytes;
+    throw ApiException.fromResponse(response.statusCode, _tryDecode(utf8.decode(response.bodyBytes, allowMalformed: true)));
+  }
+
   /// Builds the full URL. Null query values are left out.
   Uri uri(String path, [Map<String, Object?>? query]) {
     final params = <String, String>{
@@ -53,14 +80,18 @@ class ApiClient {
     );
   }
 
-  Future<dynamic> _send(String method, String path, {Map<String, Object?>? query, Object? body}) async {
+  Future<dynamic> _send(String method, String path,
+      {Map<String, Object?>? query, Object? body, List<int>? bytes, String? contentType}) async {
     final request = http.Request(method, uri(path, query));
     request.headers['Accept'] = 'application/json, application/problem+json';
     final token = _token();
     if (token != null) {
       request.headers['Authorization'] = 'Bearer $token';
     }
-    if (body != null) {
+    if (bytes != null) {
+      request.headers['Content-Type'] = contentType ?? 'application/octet-stream';
+      request.bodyBytes = bytes;
+    } else if (body != null) {
       request.headers['Content-Type'] = 'application/json; charset=utf-8';
       request.body = jsonEncode(body);
     }
