@@ -6,6 +6,7 @@ import '../../common/format.dart';
 import '../../common/link_icon.dart';
 import '../../common/widgets.dart';
 import '../../models/models.dart';
+import '../suggest/suggest_screen.dart';
 import '../account/sign_in_view.dart';
 import 'open_suggested_clip.dart';
 
@@ -96,6 +97,13 @@ class _MySuggestionsListState extends State<_MySuggestionsList> {
     }
   }
 
+  /// Changes a suggestion still waiting for review (doc 39), then shows the list as it is now.
+  Future<void> _edit(MySubmission item) async {
+    final saved = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => SuggestScreen(editing: item)));
+    if (saved == true && mounted) _refresh();
+  }
+
   Future<void> _loadMore() async {
     if (_loading || _done || !mounted) return;
     setState(() {
@@ -141,6 +149,7 @@ class _MySuggestionsListState extends State<_MySuggestionsList> {
               item: item,
               onOpen: item.opensClip ? () => _open(item) : null,
               opening: _opening == item.id,
+              onEdit: item.canEdit(DateTime.now()) ? () => _edit(item) : null,
             );
           }
           if (_error != null) return ErrorView(error: _error!, onRetry: _loadMore);
@@ -158,9 +167,15 @@ class _MySuggestionsListState extends State<_MySuggestionsList> {
 }
 
 class SuggestionCard extends StatelessWidget {
-  const SuggestionCard({super.key, required this.item, this.onOpen, this.opening = false});
+  const SuggestionCard({super.key, required this.item, this.onOpen, this.opening = false, this.onEdit});
 
   final MySubmission item;
+
+  /// «عدّل الاقتراح», while it waits for review (doc 39); null: no button.
+  final VoidCallback? onEdit;
+
+  static const editLabel = 'عدّل الاقتراح';
+  static const clipGoneNote = 'قُبل، ثم حذف المشرف المقطع: لم يعد متاحًا.';
 
   /// Opens the clip an accepted suggestion became (NEXT-TASKS N9); null: the card is not tappable.
   final VoidCallback? onOpen;
@@ -180,7 +195,9 @@ class SuggestionCard extends StatelessWidget {
     };
     final (note, noteColor) = switch (item.status) {
       SubmissionStatus.pending => ('تنتهي المهلة ${daysLeftLabel(item.expiresAt)}', c.pendingFg),
-      SubmissionStatus.accepted => (onOpen == null ? 'أُضيف إلى الباب' : 'أُضيف إلى الباب. اضغط لتشاهده.', c.acceptedFg),
+      SubmissionStatus.accepted => item.clipGone
+          ? (clipGoneNote, c.muted)
+          : (onOpen == null ? 'أُضيف إلى الباب' : 'أُضيف إلى الباب. اضغط لتشاهده.', c.acceptedFg),
       SubmissionStatus.rejected =>
         (item.reviewNote == null ? 'لم يُقبل هذه المرة' : 'ملاحظة المشرف: ${item.reviewNote}', c.rejectedFg),
       SubmissionStatus.expired => ('لم يُراجع خلال أسبوع، يمكنك إرساله مرة أخرى', c.muted),
@@ -232,6 +249,22 @@ class SuggestionCard extends StatelessWidget {
                 else
                   Icon(Icons.chevron_right, color: noteColor), // mirrors in RTL: points forward, to the left
               ]),
+          ],
+          if (item.editedAt != null && item.status == SubmissionStatus.pending) ...[
+            const SizedBox(height: 4),
+            Text('عدّلته بعد إرساله', style: TextStyle(fontSize: 13, color: c.muted)),
+          ],
+          if (onEdit != null) ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
+                onPressed: onEdit,
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text(editLabel),
+              ),
+            ),
           ],
         ]),
       );

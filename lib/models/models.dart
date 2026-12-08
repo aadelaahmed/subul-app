@@ -508,6 +508,8 @@ class MySubmission {
     required this.expiresAt,
     this.reviewNote,
     this.clipId,
+    this.version = 1,
+    this.editedAt,
   });
 
   final int id;
@@ -517,7 +519,9 @@ class MySubmission {
 
   /// The links it has, the video one first.
   List<String> get links => [?url, ?audioUrl];
-  final int babId;
+
+  /// Null once that bab was deleted; [babName] stays (doc 39).
+  final int? babId;
   final String babName;
   final int? startSec;
   final int? endSec;
@@ -539,12 +543,22 @@ class MySubmission {
   /// An accepted suggestion opens the clip it became, from «اقتراحاتي» (NEXT-TASKS N9).
   bool get opensClip => status == SubmissionStatus.accepted && clipId != null;
 
+  /// Accepted, but its clip was deleted since (doc 39).
+  bool get clipGone => status == SubmissionStatus.accepted && clipId == null;
+
+  /// How many times the user sent it or changed it (1: never changed), and the last change.
+  final int version;
+  final DateTime? editedAt;
+
+  /// The user can still change it: it waits for review and its week has not run out (doc 39).
+  bool canEdit(DateTime now) => status == SubmissionStatus.pending && expiresAt.isAfter(now);
+
   factory MySubmission.fromJson(Map<String, dynamic> j) => MySubmission(
         id: _int(j['id'])!,
         url: j['url'] as String?,
         audioUrl: j['audioUrl'] as String?,
-        babId: _int(j['babId'])!,
-        babName: j['babName'] as String,
+        babId: _int(j['babId']),
+        babName: j['babName'] as String? ?? '',
         startSec: _int(j['startSec']),
         endSec: _int(j['endSec']),
         length: ClipLength.parse(j['length']),
@@ -554,6 +568,8 @@ class MySubmission {
         expiresAt: _date(j['expiresAt'])!,
         reviewNote: j['reviewNote'] as String?,
         clipId: _int(j['clipId']),
+        version: _int(j['version']) ?? 1,
+        editedAt: _date(j['editedAt']),
       );
 }
 
@@ -751,6 +767,8 @@ class Submission {
     this.reviewedAt,
     this.reviewNote,
     this.clipId,
+    this.version = 1,
+    this.editedAt,
   });
 
   final int id;
@@ -766,7 +784,9 @@ class Submission {
 
   /// The same for the audio link; null when there is none.
   final String? audioKey;
-  final int babId;
+
+  /// Null once that bab was deleted; [babName] stays (doc 39).
+  final int? babId;
   final String babName;
   final int? startSec;
   final int? endSec;
@@ -783,6 +803,10 @@ class Submission {
   final String? reviewNote;
   final int? clipId;
 
+  /// The user's edits (1: as sent). The admin's decision names it, so a newer one is refused (doc 39).
+  final int version;
+  final DateTime? editedAt;
+
   factory Submission.fromJson(Map<String, dynamic> j) => Submission(
         id: _int(j['id'])!,
         userId: _int(j['userId'])!,
@@ -791,8 +815,8 @@ class Submission {
         audioUrl: j['audioUrl'] as String?,
         videoKey: j['videoKey'] as String?,
         audioKey: j['audioKey'] as String?,
-        babId: _int(j['babId'])!,
-        babName: j['babName'] as String,
+        babId: _int(j['babId']),
+        babName: j['babName'] as String? ?? '',
         startSec: _int(j['startSec']),
         endSec: _int(j['endSec']),
         length: ClipLength.parse(j['length']),
@@ -804,7 +828,55 @@ class Submission {
         reviewedAt: _date(j['reviewedAt']),
         reviewNote: j['reviewNote'] as String?,
         clipId: _int(j['clipId']),
+        version: _int(j['version']) ?? 1,
+        editedAt: _date(j['editedAt']),
       );
+}
+
+/// One suggestion in the review list (doc 39): the link's picture (null: Subul's own) and how many suggestions in the
+/// list share its link.
+class ReviewRow {
+  const ReviewRow({required this.submission, this.picture, this.sameLinkCount = 1});
+
+  final Submission submission;
+  final String? picture;
+  final int sameLinkCount;
+
+  factory ReviewRow.fromJson(Map<String, dynamic> j) => ReviewRow(
+        submission: Submission.fromJson(j['submission'] as Map<String, dynamic>),
+        picture: j['picture'] as String?,
+        sameLinkCount: _int(j['sameLinkCount']) ?? 1,
+      );
+}
+
+/// One suggestion opened for review: as in the list, with the clips we already have from its links.
+class ReviewItem {
+  const ReviewItem({required this.submission, this.picture, this.sameLinkCount = 1, this.existingClips = const []});
+
+  final Submission submission;
+  final String? picture;
+  final int sameLinkCount;
+  final List<ExistingClip> existingClips;
+
+  factory ReviewItem.fromJson(Map<String, dynamic> j) => ReviewItem(
+        submission: Submission.fromJson(j['submission'] as Map<String, dynamic>),
+        picture: j['picture'] as String?,
+        sameLinkCount: _int(j['sameLinkCount']) ?? 1,
+        existingClips: (j['existingClips'] as List? ?? const [])
+            .map((e) => ExistingClip.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+/// What deleting abwab does, or would do (a dry run): how many abwab, and how many clips go with them.
+class DeleteResult {
+  const DeleteResult({required this.babs, required this.clips});
+
+  final int babs;
+  final int clips;
+
+  factory DeleteResult.fromJson(Map<String, dynamic> j) =>
+      DeleteResult(babs: _int(j['babs']) ?? 0, clips: _int(j['clips']) ?? 0);
 }
 
 /// A clip that already exists for the video being reviewed.

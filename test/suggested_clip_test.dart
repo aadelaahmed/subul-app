@@ -103,13 +103,21 @@ void main() {
       _suggestion(4, 'accepted'), // an old server's answer without the clip: not tappable either
     ]);
     await _open(tester, backend);
-    expect(find.byType(InkWell).evaluate().where((e) => (e.widget as InkWell).onTap != null && e.findAncestorWidgetOfExactType<SuggestionCard>() != null), isEmpty);
+    // No card is tappable as a whole (the pending one has its own «عدّل الاقتراح» button, doc 39).
+    expect(
+        find.byType(InkWell).evaluate().where((e) =>
+            (e.widget as InkWell).onTap != null &&
+            e.findAncestorWidgetOfExactType<SuggestionCard>() != null &&
+            e.findAncestorWidgetOfExactType<OutlinedButton>() == null),
+        isEmpty);
+    expect(find.text(SuggestionCard.editLabel), findsOneWidget);
     for (final reason in ['سبب 1', 'سبب 2', 'سبب 3', 'سبب 4']) {
       await reveal(tester, find.text(reason));
       await tester.tap(find.text(reason));
       await tester.pumpAndSettle();
     }
-    expect(find.text('أُضيف إلى الباب'), findsOneWidget, reason: 'no clip: the plain line, no invitation to tap');
+    // Accepted without a clip: its clip was deleted since (doc 39), said in words, nothing to tap.
+    expect(find.text(SuggestionCard.clipGoneNote), findsOneWidget);
     expect(find.byType(ClipScreen), findsNothing);
     expect(backend.count('GET /api/v1/babs'), 0);
   });

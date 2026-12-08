@@ -5,6 +5,7 @@ import 'package:subul/features/admin/admin_bab_screen.dart';
 import 'package:subul/features/admin/clip_editor_screen.dart';
 import 'package:subul/features/admin/dashboard_screen.dart';
 import 'package:subul/features/admin/import/import_screen.dart';
+import 'package:subul/features/admin/review_item_screen.dart';
 import 'package:subul/features/admin/review_screen.dart';
 import 'package:subul/features/admin/sources_screen.dart';
 import 'package:subul/features/bab/bab_screen.dart';
@@ -83,6 +84,22 @@ final _reviewQueue = [
     'items': [_submission(7), _submission(8)],
   },
 ];
+
+/// The review list (doc 39): one row each, newest first, with the picture and how many share the link.
+final _reviewRows = [
+  {'submission': _submission(8), 'picture': null, 'sameLinkCount': 2},
+  {'submission': _submission(7), 'picture': null, 'sameLinkCount': 2},
+];
+
+/// One suggestion opened for review.
+final _reviewItem = {
+  'submission': _submission(7),
+  'picture': null,
+  'sameLinkCount': 2,
+  'existingClips': [
+    {'videoKey': 'youtube:dQw4w9WgXcQ', 'clipId': 10, 'title': _longTitle},
+  ],
+};
 
 const _importPaste = 'الباب\tالرابط\tالعنوان\tالمصدر\n'
     '$_longBab\thttps://youtu.be/dQw4w9WgXcQ?t=75\t$_longTitle\t$_longSource\n'
@@ -341,27 +358,26 @@ final _cases = <_Case>[
     build: () => const ReviewScreen(),
     signedIn: true,
     admin: true,
-    routes: {'GET /api/v1/admin/submissions': _reviewQueue},
-    actions: ['قيد المراجعة', 'انتهت', 'افتح الفيديو', 'قبول', 'رفض'],
+    routes: {'GET /api/v1/admin/submissions/list': _reviewRows},
+    actions: ['قيد المراجعة', 'انتهت'],
   ),
   _Case(
-    'accept dialog',
-    build: () => const ReviewScreen(),
+    'review form',
+    build: () => const ReviewItemScreen(submissionId: 7),
     signedIn: true,
     admin: true,
-    routes: {'GET /api/v1/admin/submissions': _reviewQueue},
-    open: (tester) => _tapAction(tester, 'قبول', first: true),
-    actions: ['أضِفه إلى: $_longTitle', 'افتح الرابط', 'قبول', 'إلغاء'],
-    fields: {'عنوان المقطع': _longTitle},
+    routes: {'GET /api/v1/admin/submissions/7': _reviewItem, 'GET /api/v1/admin/babs': _adminBabs},
+    actions: ['أضِفه إلى: $_longTitle', 'افتح الرابط', 'جلب بيانات الرابط', 'قبول', 'رفض'],
+    fields: {'عنوان المقطع': _longTitle, 'من': '41:05'},
   ),
   _Case(
     'reject dialog',
-    build: () => const ReviewScreen(),
+    build: () => const ReviewItemScreen(submissionId: 7),
     signedIn: true,
     admin: true,
-    routes: {'GET /api/v1/admin/submissions': _reviewQueue},
+    routes: {'GET /api/v1/admin/submissions/7': _reviewItem, 'GET /api/v1/admin/babs': _adminBabs},
     open: (tester) => _tapAction(tester, 'رفض', first: true),
-    actions: ['رفض', 'إلغاء'],
+    actions: ['إلغاء'],
     fields: {'ملاحظة للمستخدم (اختيارية)': 'المقطع مكرر مع مقطع موجود في الباب نفسه، شكرًا لاقتراحك. $_longText'},
   ),
   _Case(

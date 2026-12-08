@@ -10,7 +10,7 @@ import 'package:subul/core/api_client.dart';
 import 'package:subul/common/widgets.dart';
 import 'package:subul/features/admin/admin_bab_screen.dart';
 import 'package:subul/features/admin/clip_editor_screen.dart';
-import 'package:subul/features/admin/review_screen.dart';
+import 'package:subul/features/admin/review_item_screen.dart';
 import 'package:subul/features/bab/bab_screen.dart';
 import 'package:subul/features/clip/clip_screen.dart';
 import 'package:subul/features/suggest/suggest_screen.dart';
@@ -303,7 +303,11 @@ void main() {
       await reveal(tester, find.text('أضف المقطع'));
       await tester.tap(find.text('أضف المقطع'));
       await tester.pumpAndSettle();
-      expect(jsonDecode(backend.requests.singleWhere((r) => r.method == 'POST').body)['length'], isNull);
+      // (The link's details are read by themselves after it is pasted: that is another POST, doc 39.)
+      expect(
+          jsonDecode(backend.requests.singleWhere((r) => r.method == 'POST' && r.url.path == '/api/v1/admin/clips').body)
+              ['length'],
+          isNull);
     });
 
     testWidgets('a length the server can\'t compute is asked for under the choice', (tester) async {
@@ -342,89 +346,63 @@ void main() {
       expect(find.text('من 5 إلى 30 دقيقة'), findsOneWidget);
     });
 
-    testWidgets('review shows the computed length; accepting sends it only when the admin changes it', (tester) async {
-      final backend = FakeBackend()
-        ..on('GET /api/v1/admin/submissions', [
-          {
-            'videoKey': 'youtube:dQw4w9WgXcQ', 'count': 1, 'earliestExpiresAt': '2026-12-09T18:00:00Z',
-            'existingClips': [],
-            'items': [
-              {
-                'id': 7, 'userId': 2, 'userName': 'سارة', 'url': 'https://youtu.be/dQw4w9WgXcQ',
-                'videoKey': 'youtube:dQw4w9WgXcQ', 'babId': 1, 'babName': 'باب الرجاء', 'startSec': null,
-                'endSec': 1200, 'length': 'medium', 'reason': 'أعاد لي الأمل', 'status': 'pending',
-                'createdAt': '2026-12-02T18:00:00Z', 'expiresAt': '2026-12-09T18:00:00Z',
-              }
-            ],
-          }
-        ])
-        ..on('POST /api/v1/admin/submissions/7/accept', {
-          'id': 7, 'userId': 2, 'userName': 'سارة', 'url': 'u', 'videoKey': 'k', 'babId': 1, 'babName': 'b',
-          'reason': 'r', 'status': 'accepted', 'createdAt': '2026-12-02T18:00:00Z',
-          'expiresAt': '2026-12-09T18:00:00Z', 'clipId': 11,
-        });
-      await tester.pumpWidget(wrap(const ReviewScreen(), backend: backend, session: await signedInSession(admin: true)));
+    // The review page (doc 39): opened from the list, the decision is taken there.
+    Future<FakeBackend> openReviewPage(WidgetTester tester, Map<String, dynamic> submission) async {
+      final backend = FakeBackend();
+      onReview(backend, [submission]);
+      backend.on('POST /api/v1/admin/submissions/7/accept', {...submissionJson(7, status: 'accepted'), 'clipId': 11});
+      await tester.pumpWidget(wrap(_opener(const ReviewItemScreen(submissionId: 7)),
+          backend: backend, session: await signedInSession(admin: true)));
+      await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
+      return backend;
+    }
+
+    Map acceptBody(FakeBackend backend) =>
+        jsonDecode(backend.requests.singleWhere((r) => r.method == 'POST' && r.url.path.endsWith('/accept')).body) as Map;
+
+    testWidgets('review shows the computed length; accepting sends it only when the admin changes it', (tester) async {
+      final backend = await openReviewPage(tester, submissionJson(7, endSec: 1200, length: 'medium'));
       expect(find.widgetWithText(LengthTag, 'متوسط'), findsOneWidget);
 
-      await tester.tap(find.widgetWithText(FilledButton, 'قبول'));
-      await tester.pumpAndSettle();
-      expect(find.text('حُسب من الأوقات: مقطع متوسط. غيّره إن أردت.'), findsOneWidget);
+      await reveal(tester, find.text('حُسب من الأوقات: مقطع متوسط. غيّره إن أردت.'));
+      await reveal(tester, find.widgetWithText(TextField, 'عنوان المقطع'));
       await tester.enterText(find.widgetWithText(TextField, 'عنوان المقطع'), 'الأمل');
-      // Settle first: typing schedules a caret scroll that would undo ensureVisible (the dialog is taller now).
+      // Settle first: typing schedules a caret scroll that would undo ensureVisible.
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('فيديو طويل'));
-      await tester.pumpAndSettle();
+      await reveal(tester, find.text('فيديو طويل'));
       await tester.tap(find.text('فيديو طويل'));
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'قبول').last);
+      await reveal(tester, find.widgetWithText(FilledButton, 'قبول'));
+      await tester.tap(find.widgetWithText(FilledButton, 'قبول'));
       await tester.pumpAndSettle();
 
-      final body = jsonDecode(backend.requests.singleWhere((r) => r.method == 'POST').body);
+      final body = acceptBody(backend);
       expect(body['length'], 'long');
       expect(body['endSec'], 1200);
     });
 
     testWidgets('an unknown length: the admin sets the end time and the length follows', (tester) async {
-      final backend = FakeBackend()
-        ..on('GET /api/v1/admin/submissions', [
-          {
-            'videoKey': 'youtube:dQw4w9WgXcQ', 'count': 1, 'earliestExpiresAt': '2026-12-09T18:00:00Z',
-            'existingClips': [],
-            'items': [
-              {
-                'id': 7, 'userId': 2, 'userName': 'سارة', 'url': 'https://youtu.be/dQw4w9WgXcQ',
-                'videoKey': 'youtube:dQw4w9WgXcQ', 'babId': 1, 'babName': 'باب الرجاء', 'startSec': 60,
-                'endSec': null, 'length': null, 'reason': 'أعاد لي الأمل', 'status': 'pending',
-                'createdAt': '2026-12-02T18:00:00Z', 'expiresAt': '2026-12-09T18:00:00Z',
-              }
-            ],
-          }
-        ])
-        ..on('POST /api/v1/admin/submissions/7/accept', {
-          'id': 7, 'userId': 2, 'userName': 'سارة', 'url': 'u', 'videoKey': 'k', 'babId': 1, 'babName': 'b',
-          'reason': 'r', 'status': 'accepted', 'createdAt': '2026-12-02T18:00:00Z',
-          'expiresAt': '2026-12-09T18:00:00Z', 'clipId': 11,
-        });
-      await tester.pumpWidget(wrap(const ReviewScreen(), backend: backend, session: await signedInSession(admin: true)));
-      await tester.pumpAndSettle();
-      expect(find.text('المدة غير معروفة'), findsOneWidget);
+      final backend = await openReviewPage(tester, submissionJson(7, startSec: 60));
+      expect(find.byType(LengthTag), findsNothing, reason: 'the user sent no end time: no length yet');
 
+      await reveal(tester, find.widgetWithText(TextField, 'عنوان المقطع'));
+      await tester.enterText(find.widgetWithText(TextField, 'عنوان المقطع'), 'الأمل');
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('افتح الرابط'));
+      await reveal(tester, find.text('لم نعرف المدة: أضف وقت النهاية بعد مشاهدة الرابط، أو اختر النوع.'));
+      await reveal(tester, find.widgetWithText(FilledButton, 'قبول'));
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'قبول')).onPressed, isNull);
+
+      await reveal(tester, find.widgetWithText(TextField, 'إلى (اختياري)'));
+      await tester.enterText(find.widgetWithText(TextField, 'إلى (اختياري)'), '4:00'); // three minutes from 1:00
+      await tester.pumpAndSettle();
+      await reveal(tester, find.text('حُسب من الأوقات: مقطع قصير. غيّره إن أردت.'));
+      await reveal(tester, find.widgetWithText(FilledButton, 'قبول'));
       await tester.tap(find.widgetWithText(FilledButton, 'قبول'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'عنوان المقطع'), 'الأمل');
-      await tester.pump();
-      expect(find.text('افتح الرابط'), findsOneWidget);
-      expect(find.text('لم نعرف المدة: أضف وقت النهاية بعد مشاهدة الرابط، أو اختر النوع.'), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'قبول').last).onPressed, isNull);
 
-      await tester.enterText(find.widgetWithText(TextField, 'إلى'), '4:00'); // three minutes from 1:00
-      await tester.pump();
-      expect(find.text('حُسب من الأوقات: مقطع قصير. غيّره إن أردت.'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'قبول').last);
-      await tester.pumpAndSettle();
-
-      final body = jsonDecode(backend.requests.singleWhere((r) => r.method == 'POST').body);
+      final body = acceptBody(backend);
       expect(body['endSec'], 240);
       expect(body['startSec'], 60);
       expect(body['length'], isNull); // computed by the server from the times

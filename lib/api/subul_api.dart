@@ -100,6 +100,25 @@ class SubulApi {
         'endSec': endSec,
       }) as Map<String, dynamic>);
 
+  /// Changes my suggestion while it waits for review (doc 39): everything, as when sending it. 409 once reviewed.
+  Future<MySubmission> editSuggestion(
+    int id, {
+    String? url,
+    String? audioUrl,
+    required int babId,
+    String? reason,
+    int? startSec,
+    int? endSec,
+  }) async =>
+      MySubmission.fromJson(await _client.put('/api/v1/me/submissions/$id', {
+        'url': url,
+        'audioUrl': audioUrl,
+        'babId': babId,
+        'reason': reason,
+        'startSec': startSec,
+        'endSec': endSec,
+      }) as Map<String, dynamic>);
+
   /// My suggestions, newest first.
   Future<Paged<MySubmission>> mySuggestions({String? cursor, int? limit}) async => Paged.fromJson(
         await _client.get('/api/v1/me/submissions', query: {'cursor': cursor, 'limit': limit})

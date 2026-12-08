@@ -131,7 +131,10 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'رابط الفيديو'), 'https://youtu.be/dQw4w9WgXcQ?t=90');
     await tester.tap(find.text('جلب'));
     await tester.pumpAndSettle();
-    expect(find.text('حلقة عن التوبة'), findsOneWidget);
+    // The link's title fills the empty title field (doc 39), and shows on the link's card.
+    expect(find.text('حلقة عن التوبة'), findsNWidgets(2));
+    expect(tester.widget<TextFormField>(find.widgetWithText(TextFormField, 'عنوان المقطع')).controller!.text,
+        'حلقة عن التوبة');
     expect(find.text('1:30'), findsOneWidget); // start taken from the link
 
     await tester.enterText(find.widgetWithText(TextFormField, 'عنوان المقطع'), 'معنى التوبة');

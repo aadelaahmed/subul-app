@@ -58,6 +58,10 @@ class AdminApi {
   /// 409 if suggestions point to it: unpublish instead.
   Future<void> deleteBab(int id) => _client.delete('$_base/babs/$id');
 
+  /// Deletes abwab, each with the clips only in it (doc 39). [dryRun]: deletes nothing, says what would go.
+  Future<DeleteResult> deleteBabs(List<int> ids, {bool dryRun = false}) async => DeleteResult.fromJson(
+      await _client.post('$_base/babs/delete', {'ids': ids, 'dryRun': dryRun}) as Map<String, dynamic>);
+
   /// Every clip in the bab, published or not, in order.
   Future<List<RankedClip>> babClips(int id) async => (await _client.get('$_base/babs/$id/clips') as List)
       .map((e) => RankedClip.fromJson(e as Map<String, dynamic>))
@@ -185,6 +189,10 @@ class AdminApi {
   /// 409 if it came from an accepted suggestion: unpublish instead.
   Future<void> deleteClip(int id) => _client.delete('$_base/clips/$id');
 
+  /// Deletes several clips at once (all or none). Returns how many.
+  Future<int> deleteClips(List<int> ids) async =>
+      ((await _client.post('$_base/clips/delete', {'ids': ids}) as Map<String, dynamic>)['clips'] as num?)?.toInt() ?? 0;
+
   // ---------------------------------------------------------------- Suggestions review
 
   /// How many suggestions wait for review (the badge on حسابي).
@@ -196,6 +204,16 @@ class AdminApi {
       (await _client.get('$_base/submissions', query: {'status': status}) as List)
           .map((e) => ReviewGroup.fromJson(e as Map<String, dynamic>))
           .toList();
+
+  /// Suggestions in one status, newest first, one row each, with their pictures (doc 39).
+  Future<List<ReviewRow>> reviewList({String status = 'pending'}) async =>
+      (await _client.get('$_base/submissions/list', query: {'status': status}) as List)
+          .map((e) => ReviewRow.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+  /// One suggestion opened for review.
+  Future<ReviewItem> reviewItem(int id) async =>
+      ReviewItem.fromJson(await _client.get('$_base/submissions/$id') as Map<String, dynamic>);
 
   /// Accept as a new clip (defaults come from the suggestion), or onto [existingClipId] of the same video.
   /// [length]: the admin's pick; null computes it from the final times (required when it can't be).
@@ -215,6 +233,7 @@ class AdminApi {
     int? sourceId,
     bool? useVideoPicture,
     String? note,
+    int? version,
   }) async =>
       Submission.fromJson(await _client.post('$_base/submissions/$submissionId/accept', {
         'existingClipId': existingClipId,
@@ -229,9 +248,13 @@ class AdminApi {
         'sourceId': sourceId,
         'useVideoPicture': useVideoPicture,
         'note': note,
+        'version': version,
       }) as Map<String, dynamic>);
 
-  Future<Submission> reject(int submissionId, {String? note}) async => Submission.fromJson(
-        await _client.post('$_base/submissions/$submissionId/reject', {'note': note}) as Map<String, dynamic>,
+  /// [version]: the suggestion's version the decision is taken on; a newer one (the user changed it) is a 409 with
+  /// `errors.version` (doc 39).
+  Future<Submission> reject(int submissionId, {String? note, int? version}) async => Submission.fromJson(
+        await _client.post('$_base/submissions/$submissionId/reject', {'note': note, 'version': version})
+            as Map<String, dynamic>,
       );
 }

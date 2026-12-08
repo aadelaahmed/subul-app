@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subul/common/messages.dart';
+import 'package:subul/common/widgets.dart';
 import 'package:subul/core/api_exception.dart';
 import 'package:subul/features/admin/admin_bab_screen.dart';
 import 'package:subul/features/admin/dashboard_screen.dart';
@@ -108,60 +111,91 @@ void main() {
       return backend;
     }
 
-    Future<void> deleteIt(WidgetTester tester) async {
+    Future<void> deleteIt(WidgetTester tester, {String button = 'حذف'}) async {
       await tester.tap(find.text('حذف هذا الباب'));
       await tester.pumpAndSettle();
       expect(find.text('حذف باب التوبة؟'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'حذف'));
+      await tester.tap(button == 'حذف' ? find.widgetWithText(FilledButton, 'حذف') : find.text(button));
       await tester.pumpAndSettle();
     }
 
-    testWidgets('an empty bab can be deleted after confirming, and the screen closes', (tester) async {
+    List<Map> deleteBodies(FakeBackend backend) => [
+          for (final r in backend.requests)
+            if ('${r.method} ${r.url.path}' == 'POST /api/v1/admin/babs/delete') jsonDecode(r.body) as Map,
+        ];
+
+    // Doc 39: a dry run says what goes with the bab, then the confirmed delete.
+    testWidgets('an empty bab: the dry run finds no clips, confirming deletes it and the screen closes', (tester) async {
       final backend = await open(tester);
-      backend.on('DELETE /api/v1/admin/babs/1', null, status: 204);
+      backend.on('POST /api/v1/admin/babs/delete', {'babs': 1, 'clips': 0});
       await deleteIt(tester);
-      expect(backend.count('DELETE /api/v1/admin/babs/1'), 1);
+      expect(deleteBodies(backend), [
+        {'ids': [1], 'dryRun': true},
+        {'ids': [1], 'dryRun': false},
+      ]);
       expect(find.text('open'), findsOneWidget); // back on the previous screen
       expect(find.text('حُذف باب التوبة'), findsOneWidget);
     });
 
-    testWidgets('cancelling the confirmation deletes nothing', (tester) async {
-      final backend = await open(tester);
+    testWidgets('the confirm says how many clips go with the bab; cancelling deletes nothing', (tester) async {
+      final backend = await open(tester, clips: [
+        {'clip': clipJson(5), 'sortKey': 1, 'published': true},
+        {'clip': clipJson(6), 'sortKey': 2, 'published': true},
+      ]);
+      backend.on('POST /api/v1/admin/babs/delete', {'babs': 1, 'clips': 2});
       await tester.tap(find.text('حذف هذا الباب'));
       await tester.pumpAndSettle();
+      expect(find.textContaining('يُحذف معه 2 مقاطع ليست في أبواب أخرى.'), findsOneWidget);
+      expect(find.textContaining('الاقتراحات التي أُرسلت له تبقى باسمه'), findsOneWidget);
       await tester.tap(find.text('إلغاء'));
       await tester.pumpAndSettle();
-      expect(backend.count('DELETE /api/v1/admin/babs/1'), 0);
+      expect(deleteBodies(backend), [
+        {'ids': [1], 'dryRun': true},
+      ], reason: 'only the dry run');
       expect(find.text('حذف هذا الباب'), findsOneWidget);
     });
 
-    testWidgets('a bab that suggestions point to: told to hide it instead, in Arabic', (tester) async {
+    testWidgets('a failed dry run deletes nothing and says why, in Arabic', (tester) async {
       final backend = await open(tester);
-      backend.fail('DELETE /api/v1/admin/babs/1', 409,
-          detail: 'This change conflicts with existing data (duplicate value, or the row is still in use).');
-      await deleteIt(tester);
-      expect(find.text('لا يمكن حذف هذا الباب لأن اقتراحات تشير إليه. أخفِه بدل حذفه.'), findsOneWidget);
+      backend.fail('POST /api/v1/admin/babs/delete', 404, detail: 'Bab 1 was not found.');
+      await tester.tap(find.text('حذف هذا الباب'));
+      await tester.pumpAndSettle();
+      expect(find.text('حذف باب التوبة؟'), findsNothing);
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(deleteBodies(backend), hasLength(1));
       expect(find.text('open'), findsNothing); // still on the bab
     });
 
-    testWidgets('clips added meanwhile: the server refuses and the list reloads', (tester) async {
-      final backend = await open(tester);
-      backend.fail('DELETE /api/v1/admin/babs/1', 409,
-          detail: '1 clip(s) are only in this bab and would disappear from the app. Add them to another bab first.');
+    testWidgets('ticked clips are deleted together after one confirm, and the list reloads', (tester) async {
+      final backend = await open(tester, clips: [
+        {'clip': clipJson(5), 'sortKey': 1, 'published': true},
+        {'clip': clipJson(6), 'sortKey': 2, 'published': true},
+        {'clip': clipJson(7), 'sortKey': 3, 'published': true},
+      ]);
+      backend.on('POST /api/v1/admin/clips/delete', {'clips': 2});
+      await reveal(tester, find.text('${SelectionBar.startLabel} (المقاطع)'));
+      await tester.tap(find.text('${SelectionBar.startLabel} (المقاطع)'));
+      await tester.pumpAndSettle();
+      for (final title in ['مقطع 5', 'مقطع 7']) {
+        await reveal(tester, find.text(title));
+        await tester.tap(find.text(title));
+        await tester.pump();
+      }
       backend.on('GET /api/v1/admin/babs/1/clips', [
-        {'clip': clipJson(5), 'sortKey': 1, 'published': true}
+        {'clip': clipJson(6), 'sortKey': 2, 'published': true}
       ]);
-      await deleteIt(tester);
-      expect(find.text(conflictMessage('1 clip(s) are only in this bab')), findsOneWidget);
-      expect(find.text('مقطع 5'), findsOneWidget);
-      expect(find.text('حذف هذا الباب'), findsNothing);
-    });
+      await reveal(tester, find.text(SelectionBar.deleteLabel));
+      await tester.tap(find.text(SelectionBar.deleteLabel));
+      await tester.pumpAndSettle();
+      expect(find.text('حذف 2 مقاطع؟'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'حذف'));
+      await tester.pumpAndSettle();
 
-    testWidgets('a bab with clips offers no delete', (tester) async {
-      await open(tester, clips: [
-        {'clip': clipJson(5), 'sortKey': 1, 'published': true}
-      ]);
-      expect(find.text('حذف هذا الباب'), findsNothing);
+      final sent = backend.requests.singleWhere((r) => r.url.path == '/api/v1/admin/clips/delete');
+      expect((jsonDecode(sent.body) as Map)['ids'], unorderedEquals([5, 7]));
+      expect(find.text('حُذف 2 مقاطع'), findsOneWidget);
+      expect(find.text('مقطع 5'), findsNothing);
+      expect(find.text('مقطع 6'), findsOneWidget);
     });
 
     testWidgets('editing: a slug in use keeps the dialog open; a good save renames the screen', (tester) async {

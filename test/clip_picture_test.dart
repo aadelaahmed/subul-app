@@ -12,7 +12,7 @@ import 'package:subul/models/models.dart';
 import 'helpers.dart';
 
 /// «استخدم صورة الفيديو»: a clip shows its link's picture unless the admin switches it off; then Subul's own.
-/// The switch is in the editor (with both pictures), the accept dialog and the sheet import.
+/// The switch is in the editor (with both pictures), the review page and the sheet import.
 void main() {
   const picture = 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg';
 
@@ -101,22 +101,13 @@ void main() {
 
   testWidgets('accepting a suggestion as a new clip can switch the picture off', (tester) async {
     useViewport(tester, const Size(412, 1400));
-    final item = {
-      'id': 7, 'userId': 2, 'userName': 'سارة', 'url': 'https://youtu.be/dQw4w9WgXcQ', 'audioUrl': null,
-      'videoKey': 'youtube:dQw4w9WgXcQ', 'audioKey': null, 'babId': 1, 'babName': 'باب الرجاء', 'startSec': 60,
-      'endSec': 600, 'length': 'medium', 'reason': null, 'status': 'pending', 'createdAt': '2026-12-02T18:00:00Z',
-      'expiresAt': '2026-12-09T18:00:00Z',
-    };
-    final backend = FakeBackend()
-      ..on('GET /api/v1/admin/submissions', [
-        {'videoKey': 'youtube:dQw4w9WgXcQ', 'count': 1, 'earliestExpiresAt': '2026-12-09T18:00:00Z',
-          'existingClips': [], 'items': [item]}
-      ])
-      ..on('POST /api/v1/admin/submissions/7/accept', {...item, 'status': 'accepted', 'clipId': 11});
+    final item = submissionJson(7, startSec: 60, endSec: 600, length: 'medium');
+    final backend = FakeBackend()..on('POST /api/v1/admin/submissions/7/accept', {...item, 'status': 'accepted', 'clipId': 11});
+    onReview(backend, [item]);
     await tester.pumpWidget(wrap(const ReviewScreen(), backend: backend, session: await signedInSession(admin: true)));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'قبول'));
-    await tester.pumpAndSettle();
+    await openReview(tester, 'أعاد لي الأمل');
+    await reveal(tester, find.widgetWithText(TextField, 'عنوان المقطع'));
     await tester.enterText(find.widgetWithText(TextField, 'عنوان المقطع'), 'الأمل');
     final toggle = find.widgetWithText(SwitchListTile, PictureChoice.label);
     await tester.ensureVisible(toggle);
@@ -124,10 +115,11 @@ void main() {
     expect(tester.widget<SwitchListTile>(toggle).value, isTrue, reason: 'on by default');
     await tester.tap(toggle);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, 'قبول').last);
+    await reveal(tester, find.widgetWithText(FilledButton, 'قبول'));
+    await tester.tap(find.widgetWithText(FilledButton, 'قبول'));
     await tester.pumpAndSettle();
 
-    final body = jsonDecode(backend.requests.singleWhere((r) => r.method == 'POST').body) as Map;
+    final body = jsonDecode(backend.requests.singleWhere((r) => r.method == 'POST' && r.url.path.endsWith('/accept')).body) as Map;
     expect(body['useVideoPicture'], false);
   });
 

@@ -30,16 +30,16 @@ Map<String, dynamic> _mySuggestion() => {
       'clipId': null,
     };
 
-Map<String, dynamic> _reviewGroup() => {
-      'videoKey': 'youtube:dQw4w9WgXcQ', 'count': 1, 'earliestExpiresAt': '2026-12-09T18:00:00Z', 'existingClips': [],
-      'items': [
-        {
-          'id': 7, 'userId': 2, 'userName': null, 'url': 'https://youtu.be/dQw4w9WgXcQ',
-          'videoKey': 'youtube:dQw4w9WgXcQ', 'babId': 1, 'babName': 'باب الرجاء', 'startSec': null, 'endSec': null,
-          'reason': 'أعاد لي الأمل', 'status': 'pending', 'createdAt': '2026-12-02T18:00:00Z',
-          'expiresAt': '2026-12-09T18:00:00Z',
-        }
-      ],
+/// One row of the review list (doc 39), from a user with no name.
+Map<String, dynamic> _reviewRow() => {
+      'submission': {
+        'id': 7, 'userId': 2, 'userName': null, 'url': 'https://youtu.be/dQw4w9WgXcQ',
+        'videoKey': 'youtube:dQw4w9WgXcQ', 'babId': 1, 'babName': 'باب الرجاء', 'startSec': null, 'endSec': null,
+        'reason': 'أعاد لي الأمل', 'status': 'pending', 'createdAt': '2026-12-02T18:00:00Z',
+        'expiresAt': '2026-12-09T18:00:00Z', 'version': 1,
+      },
+      'picture': null,
+      'sameLinkCount': 1,
     };
 
 /// One screen and the data that puts it in each state.
@@ -105,8 +105,8 @@ final _cases = <_ScreenCase>[
   _ScreenCase(
     name: 'admin review queue',
     build: () => const ReviewScreen(),
-    route: 'GET /api/v1/admin/submissions',
-    populated: [_reviewGroup()],
+    route: 'GET /api/v1/admin/submissions/list',
+    populated: [_reviewRow()],
     populatedText: 'أعاد لي الأمل',
     empty: const [],
     emptyText: 'لا توجد اقتراحات هنا.',
@@ -216,7 +216,7 @@ void main() {
   }
 
   testWidgets('review queue shows a suggestion from a user without a name', (tester) async {
-    final b = FakeBackend()..on('GET /api/v1/admin/submissions', [_reviewGroup()]);
+    final b = FakeBackend()..on('GET /api/v1/admin/submissions/list', [_reviewRow()]);
     await tester.pumpWidget(wrap(const ReviewScreen(), backend: b, session: await signedInSession(admin: true)));
     await tester.pumpAndSettle();
     expect(find.textContaining(unnamedUser), findsOneWidget);

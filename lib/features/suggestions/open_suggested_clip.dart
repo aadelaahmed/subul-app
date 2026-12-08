@@ -22,7 +22,9 @@ Future<void> openSuggestedClip(BuildContext context, MySubmission item) async {
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
   try {
-    final found = await findClipInBab(api, item.babId, clipId);
+    // Its bab may have been deleted since (doc 39): then the clip opens on its own.
+    final babId = item.babId;
+    final found = babId == null ? null : await findClipInBab(api, babId, clipId);
     if (found != null) {
       navigator.push(MaterialPageRoute<void>(
         builder: (_) => ClipScreen(
@@ -46,7 +48,7 @@ Future<void> openSuggestedClip(BuildContext context, MySubmission item) async {
     final clip = await api.clip(clipId);
     navigator.push(MaterialPageRoute<void>(
       builder: (_) => ClipScreen(
-        bab: Bab(id: item.babId, slug: '', name: item.babName, clipCount: 1),
+        bab: Bab(id: babId ?? 0, slug: '', name: item.babName, clipCount: 1),
         clips: [clip],
         index: 0,
         total: 1,

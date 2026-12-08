@@ -125,23 +125,13 @@ void main() {
   });
 
   testWidgets('review: rejecting an already reviewed suggestion says why in a snackbar', (tester) async {
-    final backend = FakeBackend()
-      ..on('GET /api/v1/admin/submissions', [
-        {
-          'videoKey': 'youtube:dQw4w9WgXcQ', 'count': 1, 'earliestExpiresAt': '2026-12-09T18:00:00Z',
-          'existingClips': [],
-          'items': [
-            {
-              'id': 7, 'userId': 2, 'userName': 'سارة', 'url': 'https://youtu.be/dQw4w9WgXcQ',
-              'videoKey': 'youtube:dQw4w9WgXcQ', 'babId': 1, 'babName': 'باب الرجاء', 'reason': 'أعاد لي الأمل',
-              'status': 'pending', 'createdAt': '2026-12-02T18:00:00Z', 'expiresAt': '2026-12-09T18:00:00Z',
-            }
-          ],
-        }
-      ])
-      ..fail('POST /api/v1/admin/submissions/7/reject', 409, detail: 'This suggestion is already rejected');
+    final backend = FakeBackend();
+    onReview(backend, [submissionJson(7)]);
+    backend.fail('POST /api/v1/admin/submissions/7/reject', 409, detail: 'This suggestion is already rejected');
     await tester.pumpWidget(wrap(const ReviewScreen(), backend: backend, session: await signedInSession(admin: true)));
     await tester.pumpAndSettle();
+    await openReview(tester, 'أعاد لي الأمل');
+    await reveal(tester, find.widgetWithText(OutlinedButton, 'رفض'));
     await tester.tap(find.widgetWithText(OutlinedButton, 'رفض'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'رفض').last);

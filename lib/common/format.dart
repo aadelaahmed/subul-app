@@ -44,6 +44,18 @@ String daysLeftLabel(DateTime when, {DateTime? now}) {
   return 'بعد $days يومًا';
 }
 
+/// When something was sent: «اليوم», «أمس», «قبل 3 أيام», or the date (8/12/2026) after a week.
+String sentLabel(DateTime when, {DateTime? now}) {
+  final today = now ?? DateTime.now();
+  final local = when.toLocal();
+  final days = DateTime(today.year, today.month, today.day).difference(DateTime(local.year, local.month, local.day)).inDays;
+  if (days <= 0) return 'اليوم';
+  if (days == 1) return 'أمس';
+  if (days == 2) return 'قبل يومين';
+  if (days <= 7) return 'قبل $days أيام';
+  return '${local.day}/${local.month}/${local.year}';
+}
+
 String _westernDigits(String s) {
   const arabicIndic = '٠١٢٣٤٥٦٧٨٩';
   final buffer = StringBuffer();

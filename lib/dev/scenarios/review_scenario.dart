@@ -3,7 +3,8 @@ import '../../models/models.dart';
 import 'scenario.dart';
 
 /// The admin's review queue: suggestions grouped by video, accept as new, accept onto an existing
-/// clip, reject with a note, and what the people who suggested see afterwards.
+/// clip, reject with a note, and what the people who suggested see afterwards. Then (doc 39) the review list,
+/// an edit while the admin has the suggestion open, and deleting the clip and the bab.
 class ReviewScenario extends Scenario {
   const ReviewScenario();
 
@@ -11,7 +12,7 @@ class ReviewScenario extends Scenario {
   String get id => 'review';
 
   @override
-  String get title => 'Admin reviews suggestions: grouping, accept, attach, reject, what users see';
+  String get title => 'Admin reviews suggestions: grouping, accept, attach, reject, edits, deletes, what users see';
 
   static const reason = 'This part explains the topic very clearly.';
 
@@ -103,12 +104,50 @@ class ReviewScenario extends Scenario {
     r.check('The accepted clip is public, starting at 30 s', clip?.startSec == 30, 'start ${clip?.startSec}');
     r.check('The bab has 2 clips (no duplicate for Omar\'s link)', page?.items.length == 2);
 
+    // Doc 39 (N14): the list newest first, the user editing while the admin has it open, then deleting.
+    r.use(aisha);
+    final s5 = await r.step('Aisha suggests one more (to edit)', () =>
+        r.api.suggest(url: 'https://youtu.be/${r.videoId()}', babId: bab.id, reason: reason, startSec: 60));
+    if (s5 == null) return;
+    r.use(admin);
+    final list = await r.step('Admin: the review list', () => r.admin.reviewList(), (l) => '${l.length} waiting');
+    r.check('One row per suggestion, newest first', list?.firstOrNull?.submission.id == s5.id,
+        'first: ${list?.firstOrNull?.submission.id}');
+    final opened = await r.step('Admin opens it', () => r.admin.reviewItem(s5.id), (i) => 'version ${i.submission.version}');
+    r.use(aisha);
+    final edited = await r.step('Aisha edits it while the admin has it open', () => r.api.editSuggestion(s5.id,
+        url: s5.url, babId: bab.id, reason: 'A clearer reason ${r.tag}', startSec: 60, endSec: 240),
+        (s) => 'version ${s.version}');
+    r.check('The edit counts up the version and keeps the week', edited?.version == 2 &&
+        edited?.expiresAt == s5.expiresAt, 'version ${edited?.version}');
+    r.use(admin);
+    await r.expectError('Deciding on the version the admin opened is refused', 409,
+        () => r.admin.reject(s5.id, note: 'Old', version: opened?.submission.version ?? 1));
+    final reopened = await r.step('Admin reloads it: the change is there', () => r.admin.reviewItem(s5.id),
+        (i) => 'version ${i.submission.version}, ends ${i.submission.endSec}');
+    r.check('The reloaded suggestion has the edit', reopened?.submission.endSec == 240);
+    await r.step('Admin rejects the new version', () => r.admin.reject(s5.id, note: 'Thanks ${r.tag}', version: 2),
+        (s) => s.status.name);
+    r.use(aisha);
+    await r.expectError('Aisha cannot edit it once reviewed', 409, () =>
+        r.api.editSuggestion(s5.id, url: s5.url, babId: bab.id, reason: 'Too late'));
+
     r.use(admin);
     if (accepted?.clipId != null) {
-      await r.expectError('A clip from accepted suggestions cannot be deleted', 409,
-          () => r.admin.deleteClip(accepted!.clipId!));
+      final gone = await r.step('Delete the clip an accepted suggestion became', () =>
+          r.admin.deleteClips([accepted!.clipId!]), (n) => '$n deleted');
+      r.check('One clip deleted', gone == 1);
     }
-    await r.step('Clean up: hide the bab', () =>
-        r.admin.updateBab(bab.id, slug: bab.slug, name: bab.name, sortOrder: 0, published: false));
+    final going = await r.step('Delete the bab: dry run', () => r.admin.deleteBabs([bab.id], dryRun: true),
+        (d) => '${d.babs} bab, ${d.clips} clips would go');
+    r.check('The dry run counts the clips only in this bab', going?.babs == 1 && going?.clips == 1,
+        'babs ${going?.babs}, clips ${going?.clips}');
+    await r.step('Delete the bab', () => r.admin.deleteBabs([bab.id]), (d) => '${d.babs} bab, ${d.clips} clips');
+    r.use(aisha);
+    final afterDelete = await r.step('Aisha: my suggestions after the deletes', () => r.api.mySuggestions());
+    final b1 = afterDelete?.items.where((s) => s.id == s1.id).firstOrNull;
+    r.check('Her accepted suggestion stays, says its clip is gone, and keeps the bab\'s name',
+        b1 != null && b1.clipGone && b1.babId == null && b1.babName == bab.name,
+        'clip ${b1?.clipId}, bab ${b1?.babId} ${b1?.babName}');
   }
 }
