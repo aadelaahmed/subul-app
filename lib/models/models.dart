@@ -529,6 +529,9 @@ class MySubmission {
   /// Set once accepted: the clip it became, or was added to.
   final int? clipId;
 
+  /// An accepted suggestion opens the clip it became, from «اقتراحاتي» (NEXT-TASKS N9).
+  bool get opensClip => status == SubmissionStatus.accepted && clipId != null;
+
   factory MySubmission.fromJson(Map<String, dynamic> j) => MySubmission(
         id: _int(j['id'])!,
         url: j['url'] as String?,

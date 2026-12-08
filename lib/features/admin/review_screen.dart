@@ -207,9 +207,15 @@ class _GroupCard extends StatelessWidget {
                       foreground: context.colors.pendingFg),
                 Text('${s.userName} · ${s.babName}', style: TextStyle(fontSize: 14, color: context.colors.muted)),
               ]),
+              // As in the admin's clip rows: "34:00 – 41:00" left to right, or "من 34:00" with no end. (Not "→":
+              // the Siraj fonts have no arrows, so it drew a box where the phone had no fallback font.)
               Text(
-                s.startSec == null ? 'من البداية' : '${clock(s.startSec!)} →${s.endSec == null ? '' : ' ${clock(s.endSec!)}'}',
-                textDirection: TextDirection.ltr,
+                switch ((s.startSec, s.endSec)) {
+                  (null, _) => 'من البداية',
+                  (final from?, null) => 'من ${clock(from)}',
+                  (final from?, final to?) => '${clock(from)} – ${clock(to)}',
+                },
+                textDirection: s.startSec != null && s.endSec != null ? TextDirection.ltr : null,
                 style: TextStyle(fontSize: 14, color: context.colors.muted),
               ),
             ]),

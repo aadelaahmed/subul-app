@@ -7,6 +7,7 @@ import '../../common/link_icon.dart';
 import '../../common/widgets.dart';
 import '../../models/models.dart';
 import '../account/sign_in_view.dart';
+import 'open_suggested_clip.dart';
 
 /// "اقتراحاتي": the signed-in user's suggestions, newest first, with what happened to each.
 class MySuggestionsScreen extends StatelessWidget {
@@ -47,6 +48,9 @@ class _MySuggestionsListState extends State<_MySuggestionsList> {
   bool _done = false;
   Object? _error;
 
+  /// The suggestion whose clip is being looked up (a tap on an accepted one), so a second tap waits.
+  int? _opening;
+
   @override
   void initState() {
     super.initState();
@@ -80,6 +84,16 @@ class _MySuggestionsListState extends State<_MySuggestionsList> {
       _done = false;
     });
     await _loadMore();
+  }
+
+  Future<void> _open(MySubmission item) async {
+    if (_opening != null) return;
+    setState(() => _opening = item.id);
+    try {
+      await openSuggestedClip(context, item);
+    } finally {
+      if (mounted) setState(() => _opening = null);
+    }
   }
 
   Future<void> _loadMore() async {
@@ -121,7 +135,14 @@ class _MySuggestionsListState extends State<_MySuggestionsList> {
             );
           }
           final index = i - 1;
-          if (index < _items.length) return SuggestionCard(item: _items[index]);
+          if (index < _items.length) {
+            final item = _items[index];
+            return SuggestionCard(
+              item: item,
+              onOpen: item.opensClip ? () => _open(item) : null,
+              opening: _opening == item.id,
+            );
+          }
           if (_error != null) return ErrorView(error: _error!, onRetry: _loadMore);
           if (_done) {
             return _items.isEmpty
@@ -137,9 +158,15 @@ class _MySuggestionsListState extends State<_MySuggestionsList> {
 }
 
 class SuggestionCard extends StatelessWidget {
-  const SuggestionCard({super.key, required this.item});
+  const SuggestionCard({super.key, required this.item, this.onOpen, this.opening = false});
 
   final MySubmission item;
+
+  /// Opens the clip an accepted suggestion became (NEXT-TASKS N9); null: the card is not tappable.
+  final VoidCallback? onOpen;
+
+  /// The clip is being looked up: a small spinner in place of the arrow.
+  final bool opening;
 
   @override
   Widget build(BuildContext context) {
@@ -153,14 +180,14 @@ class SuggestionCard extends StatelessWidget {
     };
     final (note, noteColor) = switch (item.status) {
       SubmissionStatus.pending => ('تنتهي المهلة ${daysLeftLabel(item.expiresAt)}', c.pendingFg),
-      SubmissionStatus.accepted => ('أُضيف إلى الباب', c.acceptedFg),
+      SubmissionStatus.accepted => (onOpen == null ? 'أُضيف إلى الباب' : 'أُضيف إلى الباب. اضغط لتشاهده.', c.acceptedFg),
       SubmissionStatus.rejected =>
         (item.reviewNote == null ? 'لم يُقبل هذه المرة' : 'ملاحظة المشرف: ${item.reviewNote}', c.rejectedFg),
       SubmissionStatus.expired => ('لم يُراجع خلال أسبوع، يمكنك إرساله مرة أخرى', c.muted),
       SubmissionStatus.unknown => ('', c.muted),
     };
-    return Card(
-      child: Padding(
+    final noteStyle = TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.6, color: noteColor);
+    final body = Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           // The status goes under a long bab name instead of squeezing it (large text overflowed).
@@ -192,9 +219,28 @@ class SuggestionCard extends StatelessWidget {
           ],
           if (note.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(note, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.6, color: noteColor)),
+            if (onOpen == null)
+              Text(note, style: noteStyle)
+            else
+              // An accepted suggestion opens its clip: the line says so, with the arrow (or a spinner while it loads).
+              Row(children: [
+                Expanded(child: Text(note, style: noteStyle)),
+                const SizedBox(width: 8),
+                if (opening)
+                  SizedBox.square(
+                      dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.4, color: noteColor))
+                else
+                  Icon(Icons.chevron_right, color: noteColor), // mirrors in RTL: points forward, to the left
+              ]),
           ],
         ]),
+      );
+    if (onOpen == null) return Card(child: body);
+    return Card(
+      child: InkWell(
+        onTap: opening ? null : onOpen,
+        customBorder: Theme.of(context).cardTheme.shape,
+        child: body,
       ),
     );
   }

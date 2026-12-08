@@ -1,3 +1,4 @@
+import '../../features/suggestions/suggested_clip.dart';
 import '../../models/models.dart';
 import 'scenario.dart';
 
@@ -82,6 +83,12 @@ class ReviewScenario extends Scenario {
     r.check('Aisha sees "accepted" with the clip and the thank-you note',
         a1?.status.name == 'accepted' && a1?.clipId == accepted?.clipId && a1?.reviewNote == 'Thank you');
     r.check('Aisha\'s other one is accepted onto the existing clip', a3?.clipId == existing.clip.id);
+    // «اقتراحاتي» opens an accepted suggestion's clip inside its bab (NEXT-TASKS N9), with the app's own finder.
+    final inBab = await r.step('Aisha taps her accepted suggestion: its clip, found in its bab',
+        () => findClipInBab(r.api, a1?.babId ?? bab.id, a1?.clipId ?? -1),
+        (f) => f == null ? 'not found' : 'clip ${f.clips[f.index].id}, ${f.index + 1} of ${f.clips.length} in ${f.bab.name}');
+    r.check('It opens inside the bab it was suggested for, at that clip',
+        inBab?.bab.id == bab.id && inBab?.clips[inBab.index].id == accepted?.clipId);
 
     r.use(omar);
     final omarList = await r.step('Omar: my suggestions', () => r.api.mySuggestions());

@@ -385,4 +385,19 @@ void main() {
     expect(linkLabel(LinkKind.video), 'رابط الفيديو');
     expect(linkLabel(LinkKind.audio), 'الرابط السمعي');
   });
+
+  testWidgets('link hints read left to right in the RTL app (doc 33 screenshots)', (tester) async {
+    final video = TextEditingController(), audio = TextEditingController();
+    addTearDown(video.dispose);
+    addTearDown(audio.dispose);
+    await tester.pumpWidget(wrap(
+        Scaffold(body: Column(children: [
+          LinkField(controller: video, kind: LinkKind.video),
+          LinkField(controller: audio, kind: LinkKind.audio),
+        ])),
+        backend: FakeBackend()));
+    for (final hint in ['https://youtu.be/…', 'https://soundcloud.com/…']) {
+      expect(tester.widget<Text>(find.text(hint)).textDirection, TextDirection.ltr, reason: hint);
+    }
+  });
 }

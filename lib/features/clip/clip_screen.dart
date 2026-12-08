@@ -24,6 +24,7 @@ class ClipScreen extends StatefulWidget {
     this.loadMore,
     this.hidden,
     this.onVisibilityChanged,
+    this.crumb,
   });
 
   final Bab bab;
@@ -43,6 +44,10 @@ class ClipScreen extends StatefulWidget {
 
   /// Told after an admin showed or hid a clip from this screen.
   final void Function(int clipId, bool published)? onVisibilityChanged;
+
+  /// What the top says instead of «bab · 2 من 8», for a clip opened outside its bab (an accepted suggestion whose clip
+  /// is no longer in the bab it was suggested for).
+  final String? crumb;
 
   @override
   State<ClipScreen> createState() => _ClipScreenState();
@@ -186,7 +191,7 @@ class _ClipScreenState extends State<ClipScreen> {
     final isAdmin = AppScope.of(context).session.isAdmin;
     final isHidden = _hidden.contains(clip.id);
     final colors = context.colors;
-    final crumb = '${bab.name} · ${index + 1} من ${_total > clips.length ? _total : clips.length}';
+    final crumb = widget.crumb ?? '${bab.name} · ${index + 1} من ${_total > clips.length ? _total : clips.length}';
     final sourceName = clip.source?.name ?? clip.video.channelTitle;
     final episode = [
       ?clip.video.title,

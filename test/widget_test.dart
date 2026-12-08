@@ -350,7 +350,7 @@ void main() {
     await tester.pumpWidget(wrap(const ReviewScreen(), backend: backend, session: await signedInSession(admin: true)));
     await tester.pumpAndSettle();
     expect(find.text('أعاد لي الأمل'), findsOneWidget);
-    expect(find.text('40:30 →'), findsOneWidget);
+    expect(find.text('من 40:30'), findsOneWidget);
 
     await tester.tap(find.widgetWithText(FilledButton, 'قبول'));
     await tester.pumpAndSettle();

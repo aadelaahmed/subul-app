@@ -46,6 +46,8 @@ class LinkField extends StatelessWidget {
         decoration: InputDecoration(
           labelText: linkLabel(kind),
           hintText: kind == LinkKind.video ? 'https://youtu.be/…' : 'https://soundcloud.com/…',
+          // A link reads left to right, its hint too (in the RTL default, "https://youtu.be/…" came out reversed).
+          hintTextDirection: TextDirection.ltr,
           helperText: helper == null || helper!.trim().isEmpty ? null : helper!.trim(),
           helperStyle: highlightHelper ? TextStyle(color: context.colors.primary, fontWeight: FontWeight.w600) : null,
           prefixIcon: ExcludeSemantics(child: LinkIcon(kind: kind, accent: true)),

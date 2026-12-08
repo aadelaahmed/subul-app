@@ -4,7 +4,7 @@
 //   tool\design_capture\capture.bat   (or: flutter test tool/design_capture --dart-define=DEV_LOGIN=false)
 //
 // PNGs go to SUBUL_CAPTURE_DIR (default: design-capture/ in the app folder), named
-// <nn>-<screen>-<phone|web>.png.
+// <nn>-<screen>-<phone|web>[-dark].png. capture.bat takes both themes.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -12,6 +12,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:subul/app/home_shell.dart';
 import 'package:subul/core/session.dart';
@@ -118,7 +119,7 @@ Map<String, dynamic> _submission(int id, String user, String reason,
     {
       'id': id, 'userId': id + 20, 'userName': user,
       'url': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=2040s', 'videoKey': 'youtube:dQw4w9WgXcQ',
-      'babId': babId, 'babName': _abwab[babId - 1].$3, 'startSec': 2040, 'endSec': 2460, 'reason': reason,
+      'babId': babId, 'babName': _abwab[babId - 1].$3, 'startSec': 2040, 'endSec': 2460, 'length': 'short', 'reason': reason,
       'status': status, 'createdAt': _iso(const Duration(days: -2)), 'expiresAt': _iso(const Duration(days: 5)),
       'reviewNote': note, 'clipId': clipId,
     };
@@ -163,7 +164,7 @@ const _importPaste = 'الباب\tالرابط\tالعنوان\tالمصدر\n'
 
 class _Shot {
   const _Shot(this.name, this.build, {this.routes = const {}, this.session, this.reminders = false, this.refused = false, this.badges = false,
-      this.then});
+      this.setup, this.then});
 
   final String name;
   final Widget Function() build;
@@ -174,18 +175,29 @@ class _Shot {
 
   /// The phone refused notifications at first start, so home shows the reminder card.
   final bool refused;
+
+  /// Anything the routes cannot say, e.g. a request that fails as if offline.
+  final void Function(FakeBackend backend)? setup;
   final Future<void> Function(WidgetTester tester)? then;
 }
 
 Future<Session> _user() => signedInSession();
 Future<Session> _admin() => signedInSession(admin: true);
 
+/// Taps [f], scrolling to it only when it is off screen: ensureVisible would scroll even a visible button to the top,
+/// and the picture would keep that scroll (home after «ليس الآن» showed the end of the list).
 Future<void> _tap(WidgetTester tester, Finder f) async {
-  await tester.ensureVisible(f.first);
-  await tester.pumpAndSettle();
+  if (f.first.hitTestable().evaluate().isEmpty) {
+    await tester.ensureVisible(f.first);
+    await tester.pumpAndSettle();
+  }
   await tester.tap(f.first);
   await tester.pumpAndSettle();
 }
+
+/// Taps a button by its text, or by its tooltip when only its icon shows (narrow screens).
+Future<void> _tapLabel(WidgetTester tester, String label) =>
+    _tap(tester, find.text(label).evaluate().isNotEmpty ? find.text(label) : find.byTooltip(label));
 
 final _shots = <_Shot>[
   _Shot('01-home-first-visit', () => const HomeShell(), reminders: true, refused: true,
@@ -250,7 +262,40 @@ final _shots = <_Shot>[
     await t.pumpAndSettle();
     await _tap(t, find.text('معاينة'));
   }),
+  // Dialogs and forms not reached above (doc 33 follow-up)
+  _Shot('20-admin-new-bab-dialog', () => const AdminDashboardScreen(), session: _admin, routes: {
+    'GET /api/v1/admin/babs': _adminBabs,
+    'GET /api/v1/admin/submissions': _queue,
+    'GET /api/v1/admin/babs/1/clips': _adminBabClips,
+  }, then: (t) => _tap(t, find.text('باب جديد'))),
+  _Shot('21-admin-new-clip', () => const ClipEditorScreen(babId: 1), session: _admin,
+      routes: {'GET /api/v1/admin/babs': _adminBabs, 'GET /api/v1/sources': _sources}),
+  _Shot('22-admin-delete-clip-dialog', () => const ClipEditorScreen(clipId: 11), session: _admin, routes: {
+    'GET /api/v1/admin/babs': _adminBabs,
+    'GET /api/v1/sources': _sources,
+    'GET /api/v1/admin/clips/11': {'clip': _clips.first, 'published': true, 'babIds': [1, 4]},
+  }, then: (t) => _tap(t, find.byTooltip('حذف المقطع'))),
+  _Shot('23-admin-reject-dialog', () => const ReviewScreen(), session: _admin,
+      routes: {'GET /api/v1/admin/submissions': _queue}, then: (t) => _tap(t, find.text('رفض'))),
+  _Shot('24-admin-new-source-dialog', () => const SourcesScreen(), session: _admin,
+      routes: {'GET /api/v1/sources': _sources}, then: (t) => _tapLabel(t, 'مصدر جديد')),
+  _Shot('25-admin-import', () => const ImportScreen(), session: _admin,
+      routes: {'GET /api/v1/admin/babs': _adminBabs, 'GET /api/v1/sources': _sources}),
+  // Empty and error states
+  _Shot('26-home-empty', () => const HomeShell(), routes: {'GET /api/v1/babs': const []}),
+  _Shot('27-home-offline', () => const HomeShell(),
+      setup: (b) => b.routes['GET /api/v1/babs'] = (_) => throw http.ClientException('Connection refused')),
+  _Shot('28-bab-empty', () => BabScreen(bab: Bab.fromJson(_newBab)), routes: {
+    'GET /api/v1/babs/ikhlas/clips': {'bab': _newBab, 'items': const [], 'nextCursor': null},
+  }),
+  _Shot('29-my-suggestions-empty', () => const HomeShell(), session: _user, routes: {
+    'GET /api/v1/babs': _babsJson,
+    'GET /api/v1/me/submissions': {'items': const [], 'nextCursor': null},
+  }, then: (t) => _tap(t, find.text('اقتراحاتي'))),
 ];
+
+/// A bab with no clips yet, for the empty bab page.
+final _newBab = babJson(9, 'ikhlas', 'الإخلاص', description: 'للي عايز يعمل الخير لله وحده');
 
 // ---------- Fonts and capture ----------
 
@@ -290,6 +335,7 @@ void main() {
         useViewport(tester, screen, devicePixelRatio: ratio);
         final backend = FakeBackend();
         shot.routes.forEach(backend.on);
+        shot.setup?.call(backend);
         final session = shot.session == null ? null : await shot.session!();
         await tester.pumpWidget(RepaintBoundary(
           key: _frame,

@@ -58,7 +58,7 @@ class Pill extends StatelessWidget {
   final Color background;
   final Color foreground;
 
-  /// Times like "41:05 → 48:15" read left to right.
+  /// Times like "41:05 – 48:15" read left to right.
   final bool ltr;
 
   @override
