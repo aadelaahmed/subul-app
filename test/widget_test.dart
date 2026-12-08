@@ -75,12 +75,12 @@ void main() {
     expect(await store.read(Appearance.storeKey), 'light');
   });
 
-  testWidgets('the account button on the home header opens the account tab', (tester) async {
+  testWidgets('the حسابي tab opens the account tab', (tester) async {
     final backend = FakeBackend()..on('GET /api/v1/babs', [babJson(1, 'tawba', 'باب التوبة')]);
     await tester.pumpWidget(wrap(const HomeShell(), backend: backend));
     await tester.pumpAndSettle();
     expect(find.text('سجّل الدخول لتقترح مقاطع'), findsNothing);
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.person_outline));
+    await tester.tap(find.text('حسابي'));
     await tester.pumpAndSettle();
     expect(find.text('سجّل الدخول لتقترح مقاطع'), findsOneWidget);
   });

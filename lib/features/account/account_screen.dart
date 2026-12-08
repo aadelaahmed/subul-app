@@ -4,6 +4,7 @@ import '../../app/app_scope.dart';
 import '../../app/appearance.dart';
 import '../../app/theme.dart';
 import '../../common/messages.dart';
+import '../../common/widgets.dart';
 import '../../core/api_exception.dart';
 import '../../core/config.dart';
 import '../../dev/backend_check_screen.dart';
@@ -61,77 +62,65 @@ class AccountScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final session = AppScope.of(context).session;
-    final appearance = AppScope.of(context).appearance;
+    final scope = AppScope.of(context);
+    final session = scope.session;
+    final appearance = scope.appearance;
     final colors = context.colors;
-    return SafeArea(
+    return LitBody(
       child: ListenableBuilder(
         listenable: session,
         builder: (context, _) {
           if (!session.isSignedIn) return const SignInView(showAppearance: true);
           final user = session.user;
-          return ListView(padding: const EdgeInsets.fromLTRB(16, 24, 16, 24), children: [
-            Text(user?.displayName ?? 'حسابي', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-            if (user?.email != null) ...[
-              const SizedBox(height: 4),
-              Text(user!.email!, textDirection: TextDirection.ltr, style: TextStyle(color: colors.muted)),
-            ],
-            const SizedBox(height: 20),
+          final rows = <Widget>[
             if (session.isAdmin) ...[
-              Card(
-                child: ListTile(
-                  leading: Icon(Icons.dashboard_outlined, color: colors.primary),
-                  title: const Text('لوحة التحكم'),
-                  subtitle: const Text('للمشرف: الأبواب ومقاطعها، أضف ورتّب وانشر'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AdminDashboardScreen())),
-                ),
+              GroupRow(
+                icon: Icons.grid_view_rounded,
+                title: 'لوحة التحكم',
+                subtitle: 'للمشرف: الأبواب ومقاطعها، أضف ورتّب وانشر',
+                onTap: () =>
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AdminDashboardScreen())),
               ),
-              const SizedBox(height: 10),
-              Card(child: _ReviewTile(pending: AppScope.of(context).pendingReviews)),
+              _ReviewRow(pending: scope.pendingReviews),
             ],
-            if (AppScope.of(context).reminders?.supported ?? false) ...[
-              const SizedBox(height: 10),
-              Card(
-                child: ListTile(
-                  leading: Icon(Icons.notifications_none, color: colors.primary),
-                  title: const Text('التذكيرات'),
-                  subtitle: const Text('مقطع اليوم ودعوة الاقتراح: شغّلها أو غيّر وقتها'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () =>
-                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
-                ),
+            if (scope.reminders?.supported ?? false)
+              GroupRow(
+                icon: Icons.notifications_none,
+                title: 'التذكيرات',
+                subtitle: 'مقطع اليوم ودعوة الاقتراح: شغّلها أو غيّر وقتها',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
               ),
-            ],
-            if (appearance != null) ...[
-              const SizedBox(height: 10),
-              AppearanceSection(appearance: appearance),
-            ],
-            if (AppConfig.devLogin) ...[
-              const SizedBox(height: 10),
-              Card(
-                child: ListTile(
-                  leading: Icon(Icons.health_and_safety_outlined, color: colors.muted),
-                  title: const Text('فحص الخادم'),
-                  subtitle: const Text('للتطوير: يجرّب التطبيق كاملًا مع الخادم'),
-                  onTap: () =>
-                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BackendCheckScreen())),
-                ),
+            if (appearance != null) AppearanceSection(appearance: appearance, card: false),
+            if (AppConfig.devLogin)
+              GroupRow(
+                icon: Icons.health_and_safety_outlined,
+                title: 'فحص الخادم',
+                subtitle: 'للتطوير: يجرّب التطبيق كاملًا مع الخادم',
+                onTap: () =>
+                    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BackendCheckScreen())),
               ),
-            ],
-            const SizedBox(height: 24),
-            OutlinedButton(
+          ];
+          return ListView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 28), children: [
+            const PageHeader(title: 'حسابي', back: false, padding: EdgeInsets.only(bottom: 8)),
+            _Profile(name: user?.displayName, email: user?.email),
+            const SizedBox(height: 14),
+            if (rows.isNotEmpty) GroupCard(children: rows),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
               onPressed: () async {
-                final google = AppScope.of(context).google;
+                final google = scope.google;
                 await session.signOut();
                 await google.signOut(); // so the next sign-in shows the account picker again
               },
-              child: const Text('تسجيل الخروج'),
+              icon: const Icon(Icons.logout),
+              label: const Text('تسجيل الخروج'),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
             TextButton(
-              style: TextButton.styleFrom(foregroundColor: colors.rejectedFg),
+              style: TextButton.styleFrom(
+                  foregroundColor: colors.error, // the text red: readable on both grounds
+                  minimumSize: const Size.fromHeight(48),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, fontFamily: kUiFont)),
               onPressed: () => _deleteAccount(context),
               child: const Text('حذف الحساب'),
             ),
@@ -142,28 +131,71 @@ class AccountScreen extends StatelessWidget {
   }
 }
 
+/// The signed-in person: the first letter of their name in a lit circle, the name, and the email.
+class _Profile extends StatelessWidget {
+  const _Profile({required this.name, required this.email});
+
+  final String? name;
+  final String? email;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final shown = (name == null || name!.trim().isEmpty) ? null : name!.trim();
+    return Row(children: [
+      ExcludeSemantics(
+        child: Container(
+          width: 72,
+          height: 72,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: colors.accent,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(color: colors.accent.withValues(alpha: 0.18), spreadRadius: 6),
+              BoxShadow(color: colors.accent.withValues(alpha: 0.35), blurRadius: 30),
+            ],
+          ),
+          child: Text(shown == null ? 'س' : String.fromCharCode(shown.runes.first),
+              textScaler: TextScaler.noScaling,
+              style: TextStyle(
+                  fontFamily: kDisplayFont, fontSize: 28, fontWeight: FontWeight.w800, color: colors.onAccent)),
+        ),
+      ),
+      const SizedBox(width: 16),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(shown ?? 'حسابي',
+              style: TextStyle(
+                  fontFamily: kDisplayFont, fontSize: 22, fontWeight: FontWeight.w800, height: 1.4, color: colors.ink)),
+          if (email != null)
+            Text(email!, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 14, color: colors.muted)),
+        ]),
+      ),
+    ]);
+  }
+}
+
 /// "مراجعة الاقتراحات" with the number waiting, refreshed when the admin comes back from reviewing.
-class _ReviewTile extends StatelessWidget {
-  const _ReviewTile({required this.pending});
+class _ReviewRow extends StatelessWidget {
+  const _ReviewRow({required this.pending});
 
   final PendingReviews? pending;
 
   @override
   Widget build(BuildContext context) {
     final p = pending;
-    if (p == null) return _tile(context, 0);
-    return ListenableBuilder(listenable: p, builder: (context, _) => _tile(context, p.count));
+    if (p == null) return _row(context, 0);
+    return ListenableBuilder(listenable: p, builder: (context, _) => _row(context, p.count));
   }
 
-  Widget _tile(BuildContext context, int count) => ListTile(
-        leading: Icon(Icons.fact_check_outlined, color: context.colors.primary),
-        title: const Text('مراجعة الاقتراحات'),
-        subtitle: Text(count == 0
+  Widget _row(BuildContext context, int count) => GroupRow(
+        icon: Icons.fact_check_outlined,
+        title: 'مراجعة الاقتراحات',
+        subtitle: count == 0
             ? 'للمشرف: اقبل أو ارفض ما أرسله المستخدمون'
-            : '${count == 1 ? 'اقتراح واحد ينتظر' : '$count اقتراحات تنتظر'} المراجعة'),
-        trailing: count == 0
-            ? const Icon(Icons.chevron_right)
-            : Badge.count(count: count, child: const Icon(Icons.chevron_right)),
+            : '${count == 1 ? 'اقتراح واحد ينتظر' : '$count اقتراحات تنتظر'} المراجعة',
+        badge: count,
         onTap: () async {
           await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ReviewScreen()));
           await pending?.refresh();

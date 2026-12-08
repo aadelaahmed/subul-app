@@ -9,7 +9,9 @@ import '../../models/models.dart';
 import '../clip/clip_screen.dart';
 import '../suggest/suggest_screen.dart';
 
-/// One bab: its description and its clips in the admin's order, loaded page by page. When the bab has
+/// One bab (design 9 «السراج» in colour, with the layout of design 6 «الرفوف», screen 3; Adel, 8 Dec): a header block
+/// with the bab's name, who it is for and «شغّل أول مقطع», then its clips in the admin's order, loaded page by page, each
+/// row with its picture at the side. When the bab has
 /// clips of more than one length, chips on top list only one kind.
 class BabScreen extends StatefulWidget {
   const BabScreen({super.key, required this.bab});
@@ -111,74 +113,33 @@ class _BabScreenState extends State<BabScreen> {
     if (!_done) await _loadMore();
   }
 
-  // Sizes only (the header is measured with them); the colors come from the theme where they're drawn.
-  static const _descriptionStyle = TextStyle(fontSize: 14, height: 1.6);
-  static const _countStyle = TextStyle(fontSize: 12.5);
 
   String get _countLine => '${clipsLabel(_bab.clipCount)} · بترتيب المشرف';
-
-  /// Tall enough for the description (up to 3 lines) and the count line as they really lay out at
-  /// this width and font size; a fixed 200 overflowed with a long description or large text.
-  double _headerHeight(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width - 40;
-    final base = Theme.of(context).textTheme.bodyMedium ?? const TextStyle(); // what the app bar's Material uses
-    double measure(String text, TextStyle style, {int? maxLines}) {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: base.merge(style)),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        maxLines: maxLines,
-        ellipsis: maxLines == null ? null : '…',
-      )..layout(maxWidth: width);
-      final height = painter.height;
-      painter.dispose();
-      return height;
-    }
-
-    final description = _bab.description == null ? 0.0 : measure(_bab.description!, _descriptionStyle, maxLines: 3) + 6;
-    return 96 + description + measure(_countLine, _countStyle) + 16 + 4;
-  }
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Scaffold(
       body: CustomScrollView(controller: _scroll, slivers: [
-        SliverAppBar(
-          pinned: true,
-          expandedHeight: _headerHeight(context),
-          backgroundColor: colors.hero,
-          foregroundColor: colors.heroText,
-          title: Text(_bab.name, style: const TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w700)),
-          flexibleSpace: FlexibleSpaceBar(
-            collapseMode: CollapseMode.pin,
-            background: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 96, 20, 16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
-                if (_bab.description != null) ...[
-                  Text(_bab.description!,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: _descriptionStyle.copyWith(color: Color.lerp(colors.heroText, colors.heroMuted, 0.5))),
-                  const SizedBox(height: 6),
-                ],
-                Text(_countLine, style: _countStyle.copyWith(color: colors.heroMuted)),
-              ]),
-            ),
+        SliverToBoxAdapter(
+          child: _BabHero(
+            bab: _bab,
+            countLine: _countLine,
+            onPlayFirst: _clips.isEmpty ? null : () => _openClip(0),
           ),
         ),
         if (_bab.hasSeveralLengths || _length != null)
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
               child: LengthFilter(bab: _bab, value: _length, onChanged: _filter),
             ),
           ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           sliver: SliverList.separated(
             itemCount: _clips.length + 1,
-            separatorBuilder: (context, index) => const SizedBox(height: 10),
+            separatorBuilder: (context, index) => const SizedBox(height: 14),
             itemBuilder: (context, i) {
               if (i < _clips.length) {
                 return ClipCard(clip: _clips[i], hidden: _hidden.contains(_clips[i].id), onTap: () => _openClip(i));
@@ -201,16 +162,97 @@ class _BabScreenState extends State<BabScreen> {
           ),
         ),
       ]),
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: colors.ink),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => SuggestScreen(initialBabId: _bab.id),
-          )),
-          icon: const Icon(Icons.add),
-          label: const Text('اقترح مقطعًا لهذا الباب'),
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(color: colors.ground, border: Border(top: BorderSide(color: colors.line))),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 10),
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => SuggestScreen(initialBabId: _bab.id),
+              )),
+              icon: const Icon(Icons.add),
+              label: const Text('اقترح مقطعًا لهذا الباب'),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The bab page's header block (design 6 «الرفوف», screen 3, in Siraj's navy and amber): back, «باب», the name, who
+/// it is for, and a lit «شغّل أول مقطع» beside the count. Rounded at the bottom, with the lamp's glow.
+class _BabHero extends StatelessWidget {
+  const _BabHero({required this.bab, required this.countLine, required this.onPlayFirst});
+
+  final Bab bab;
+  final String countLine;
+
+  /// Null until the first clip has arrived.
+  final VoidCallback? onPlayFirst;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.hero,
+          gradient: RadialGradient(
+            center: const Alignment(0, -1.2),
+            radius: 1.1,
+            colors: [colors.accent.withValues(alpha: 0.28), colors.hero],
+          ),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 22),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: IconButton(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  style: IconButton.styleFrom(
+                    backgroundColor: const Color(0xB80B1220),
+                    foregroundColor: colors.heroText,
+                    minimumSize: const Size(48, 48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(Icons.chevron_left), // mirrors in RTL: points back, to the right
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text('باب', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: colors.accent)),
+              Text(bab.name,
+                  style: TextStyle(
+                      fontFamily: kDisplayFont, fontSize: 30, fontWeight: FontWeight.w800, height: 1.4, color: colors.heroText)),
+              if ((bab.description ?? '').isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(bab.description!, style: TextStyle(fontSize: 16, height: 1.6, color: colors.heroMuted)),
+              ],
+              const SizedBox(height: 16),
+              Wrap(spacing: 14, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 52),
+                    shape: const StadiumBorder(),
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
+                    disabledBackgroundColor: colors.accent.withValues(alpha: 0.45),
+                    disabledForegroundColor: colors.onAccent,
+                  ),
+                  onPressed: onPlayFirst,
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('شغّل أول مقطع'),
+                ),
+                Text(countLine, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.heroText)),
+              ]),
+            ]),
+          ),
         ),
       ),
     );
@@ -218,7 +260,7 @@ class _BabScreenState extends State<BabScreen> {
 }
 
 /// الكل · قصيرة · متوسطة · طويلة, each with its count; a length with no clips here has no chip.
-/// Wraps to a second line when the row is too narrow.
+/// Wraps to a second line when the row is too narrow. The chosen one is lit amber.
 class LengthFilter extends StatelessWidget {
   const LengthFilter({super.key, required this.bab, required this.value, required this.onChanged});
 
@@ -229,19 +271,28 @@ class LengthFilter extends StatelessWidget {
   static String label(ClipLength? length) => length?.plural ?? 'الكل';
 
   @override
-  Widget build(BuildContext context) => Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final length in <ClipLength?>[null, ...ClipLength.values.where((l) => bab.countOf(l) > 0 || l == value)])
-          ChoiceChip(
-            avatar: length == null ? null : Icon(lengthIcon(length), size: 16),
-            label: Text('${label(length)} (${bab.countOf(length)})'),
-            selected: value == length,
-            showCheckmark: false,
-            onSelected: (_) => onChanged(length),
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Wrap(spacing: 8, runSpacing: 8, children: [
+      for (final length in <ClipLength?>[null, ...ClipLength.values.where((l) => bab.countOf(l) > 0 || l == value)])
+        ChoiceChip(
+          label: Text('${label(length)} ${bab.countOf(length)}'),
+          labelStyle: TextStyle(
+            fontSize: 14,
+            fontWeight: value == length ? FontWeight.w800 : FontWeight.w500,
+            color: value == length ? colors.onAccent : colors.ink,
           ),
-      ]);
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          selected: value == length,
+          showCheckmark: false,
+          onSelected: (_) => onChanged(length),
+        ),
+    ]);
+  }
 }
 
-/// A clip in a list: thumbnail with its length, title, its length tag, watch / listen icons, source and start time.
+/// A clip in a bab's list (design 6's row, in Siraj's colours): its picture at the side with its length and the
+/// chosen part marked on the episode, then the title, source and start, its length tag and watch / listen icons.
 class ClipCard extends StatelessWidget {
   const ClipCard({super.key, required this.clip, required this.onTap, this.hidden = false});
 
@@ -253,32 +304,51 @@ class ClipCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final length = clip.lengthSec;
     final meta = [
       if (hidden) 'مخفي عن المستخدمين',
       if (clip.source != null) clip.source!.name,
       'يبدأ عند ${clock(clip.startSec)}',
     ].join(' · ');
-    final card = Card(
+    final row = Material(
+      color: Colors.transparent,
       child: InkWell(
+        borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Row(children: [
-            VideoThumb(url: clip.video.thumbnailUrl, width: 112, height: 64, label: length == null ? null : clock(length)),
-            const SizedBox(width: 12),
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            LayoutBuilder(builder: (context, _) {
+              final width = (MediaQuery.sizeOf(context).width * 0.34).clamp(96.0, 150.0);
+              return SizedBox(
+                width: width,
+                height: width * 9 / 16 + 4,
+                child: Stack(children: [
+                  VideoThumb(
+                      url: clip.picture,
+                      width: width,
+                      height: width * 9 / 16 + 4,
+                      radius: 18,
+                      label: length == null ? null : clock(length)),
+                  PartBar(clip: clip, rounded: true),
+                ]),
+              );
+            }),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(clip.title,
-                    maxLines: 2,
+                    maxLines: 3,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.45)),
-                const SizedBox(height: 4),
-                Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                    style: const TextStyle(fontFamily: kDisplayFont, fontSize: 16, fontWeight: FontWeight.w700, height: 1.5)),
+                const SizedBox(height: 2),
+                Text(meta, style: TextStyle(fontSize: 13, color: colors.muted, height: 1.5)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   LengthTag(length: clip.length),
                   // Where it can be watched or listened to: people looking for audio see it at a glance.
                   if (clip.links.isNotEmpty) LinkMarks(links: clip.links),
-                  Text(meta, style: TextStyle(fontSize: 12, color: context.colors.muted)),
                 ]),
               ]),
             ),
@@ -286,6 +356,46 @@ class ClipCard extends StatelessWidget {
         ),
       ),
     );
-    return hidden ? Opacity(opacity: 0.6, child: card) : card;
+    return hidden ? Opacity(opacity: 0.6, child: row) : row;
+  }
+}
+
+/// Where the chosen part sits in the whole episode: a thin bar along the bottom of a picture with the part lit in
+/// amber (Siraj). Nothing when the episode's length is unknown.
+class PartBar extends StatelessWidget {
+  const PartBar({super.key, required this.clip, this.rounded = false, this.height = 5});
+
+  final Clip clip;
+  final bool rounded;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = clip.video.durationSec;
+    if (total == null || total <= 0) return const SizedBox.shrink();
+    final start = (clip.startSec / total).clamp(0.0, 1.0);
+    final end = ((clip.endSec ?? total) / total).clamp(start, 1.0);
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: height,
+      child: ClipRRect(
+        borderRadius: rounded ? const BorderRadius.vertical(bottom: Radius.circular(18)) : BorderRadius.zero,
+        child: LayoutBuilder(builder: (context, size) {
+          return Stack(children: [
+            Positioned.fill(child: ColoredBox(color: Colors.white.withValues(alpha: 0.38))),
+            // The episode runs right to left, like the Arabic it is spoken in.
+            PositionedDirectional(
+              start: size.maxWidth * start,
+              width: (size.maxWidth * (end - start)).clamp(3.0, size.maxWidth),
+              top: 0,
+              bottom: 0,
+              child: const ColoredBox(color: Color(0xFFF5B841)),
+            ),
+          ]);
+        }),
+      ),
+    );
   }
 }

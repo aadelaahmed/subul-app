@@ -182,7 +182,7 @@ final _cases = <_Case>[
         'nextCursor': null,
       },
     },
-    actions: ['اقترح مقطعًا لهذا الباب', 'قصيرة (1)'],
+    actions: ['اقترح مقطعًا لهذا الباب', 'قصيرة 1'],
   ),
   _Case(
     'clip detail (a site that opens at the start)',
@@ -246,7 +246,7 @@ final _cases = <_Case>[
       'GET /api/v1/reminders': remindersJson(),
       'GET /api/v1/babs': [babJson(1, 'tawba', _longBab, clips: 3, description: _longText)],
     },
-    actions: ['التذكيرات', 'حسابي', 'نعم، ذكّرني', 'ليس الآن', _longBab],
+    actions: ['التذكيرات', 'نعم، ذكّرني', 'ليس الآن', _longBab],
   ),
   _Case(
     'reminders screen (both on)',
@@ -263,7 +263,7 @@ final _cases = <_Case>[
     signedIn: true,
     admin: true,
     routes: {'GET /api/v1/admin/babs': _adminBabs, 'GET /api/v1/admin/submissions': _reviewQueue},
-    actions: ['استيراد مقاطع', 'المصادر', 'تحديث', 'باب جديد', 'اقتراحات تنتظر', _longBab],
+    actions: ['استيراد', 'المصادر', 'تحديث', 'باب جديد', 'اقتراحات تنتظر المراجعة', _longBab],
   ),
   _Case(
     'admin dashboard: a bab opened (side panel when wide, own screen on phones)',

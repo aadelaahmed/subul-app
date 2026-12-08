@@ -104,6 +104,7 @@ void main() {
     }
 
     testWidgets('each card names its kind; chips list only one kind', (tester) async {
+      useViewport(tester, const Size(800, 2400)); // the bab's header is tall: every card must be built
       final bab = babJson(1, 'tawba', 'باب التوبة', clips: 4, short: 1, medium: 1);
       final backend = backendFor(bab);
       await tester.pumpWidget(wrap(BabScreen(bab: Bab.fromJson(bab)), backend: backend));
@@ -113,26 +114,26 @@ void main() {
       expect(find.widgetWithText(LengthTag, 'قصير'), findsOneWidget);
       expect(find.widgetWithText(LengthTag, 'متوسط'), findsOneWidget);
       expect(find.widgetWithText(LengthTag, 'طويل'), findsNWidgets(2));
-      expect(find.text('الكل (4)'), findsOneWidget);
+      expect(find.text('الكل 4'), findsOneWidget);
 
-      await tester.tap(find.text('متوسطة (1)'));
+      await tester.tap(find.text('متوسطة 1'));
       await tester.pumpAndSettle();
       expect(backend.requests.last.url.queryParameters['length'], 'medium');
       expect(find.text('مقطع 4'), findsOneWidget);
       expect(find.text('مقطع 1'), findsNothing);
 
-      await tester.tap(find.text('قصيرة (1)'));
+      await tester.tap(find.text('قصيرة 1'));
       await tester.pumpAndSettle();
       expect(backend.requests.last.url.queryParameters['length'], 'short');
       expect(find.text('مقطع 2'), findsOneWidget);
       expect(find.text('مقطع 1'), findsNothing);
 
-      await tester.tap(find.text('طويلة (2)'));
+      await tester.tap(find.text('طويلة 2'));
       await tester.pumpAndSettle();
       expect(find.text('مقطع 1'), findsOneWidget);
       expect(find.text('مقطع 2'), findsNothing);
 
-      await tester.tap(find.text('الكل (4)'));
+      await tester.tap(find.text('الكل 4'));
       await tester.pumpAndSettle();
       expect(backend.requests.last.url.queryParameters.containsKey('length'), isFalse);
       expect(find.text('مقطع 2'), findsOneWidget);
@@ -142,7 +143,7 @@ void main() {
       final two = babJson(1, 'tawba', 'باب التوبة', clips: 3, short: 1);
       await tester.pumpWidget(wrap(BabScreen(bab: Bab.fromJson(two)), backend: backendFor(two)));
       await tester.pumpAndSettle();
-      expect(find.text('قصيرة (1)'), findsOneWidget);
+      expect(find.text('قصيرة 1'), findsOneWidget);
       expect(find.textContaining('متوسطة'), findsNothing);
     });
 
@@ -160,9 +161,9 @@ void main() {
       await tester.pumpAndSettle();
 
       backend.hold = Completer<void>();
-      await tester.tap(find.text('طويلة (2)'));
+      await tester.tap(find.text('طويلة 2'));
       await tester.pump();
-      await tester.tap(find.text('قصيرة (1)')); // before the long page arrives
+      await tester.tap(find.text('قصيرة 1')); // before the long page arrives
       await tester.pump();
       backend.hold!.complete();
       backend.hold = null;

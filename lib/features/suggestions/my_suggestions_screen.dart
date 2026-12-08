@@ -19,7 +19,7 @@ class MySuggestionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = AppScope.of(context).session;
-    return SafeArea(
+    return LitBody(
       child: ListenableBuilder(
         listenable: session,
         builder: (context, _) => session.isSignedIn
@@ -108,19 +108,16 @@ class _MySuggestionsListState extends State<_MySuggestionsList> {
     return RefreshIndicator(
       onRefresh: _refresh,
       child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
         itemCount: _items.length + 2,
         separatorBuilder: (context, index) => const SizedBox(height: 10),
         itemBuilder: (context, i) {
           if (i == 0) {
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(4, 24, 4, 4),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('اقتراحاتي', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Text('كل اقتراح ينتظر المراجعة أسبوعًا. إذا قُبل يظهر في الباب للجميع.',
-                    style: TextStyle(fontSize: 13.5, color: context.colors.muted, height: 1.6)),
-              ]),
+            return const PageHeader(
+              title: 'اقتراحاتي',
+              subtitle: 'كل اقتراح ينتظر المراجعة أسبوعًا. إذا قُبل يظهر في الباب للجميع.',
+              back: false,
+              padding: EdgeInsets.fromLTRB(0, 18, 0, 6),
             );
           }
           final index = i - 1;
@@ -155,7 +152,7 @@ class SuggestionCard extends StatelessWidget {
       SubmissionStatus.unknown => ('—', c.expiredBg, c.expiredFg),
     };
     final (note, noteColor) = switch (item.status) {
-      SubmissionStatus.pending => ('تنتهي المهلة ${daysLeftLabel(item.expiresAt)}', c.muted),
+      SubmissionStatus.pending => ('تنتهي المهلة ${daysLeftLabel(item.expiresAt)}', c.pendingFg),
       SubmissionStatus.accepted => ('أُضيف إلى الباب', c.acceptedFg),
       SubmissionStatus.rejected =>
         (item.reviewNote == null ? 'لم يُقبل هذه المرة' : 'ملاحظة المشرف: ${item.reviewNote}', c.rejectedFg),
@@ -164,7 +161,7 @@ class SuggestionCard extends StatelessWidget {
     };
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           // The status goes under a long bab name instead of squeezing it (large text overflowed).
           Wrap(
@@ -174,27 +171,28 @@ class SuggestionCard extends StatelessWidget {
             runSpacing: 6,
             children: [
               Text(item.babName,
-                  style: const TextStyle(fontFamily: kDisplayFont, fontSize: 18, fontWeight: FontWeight.w700)),
+                  style: TextStyle(
+                      fontFamily: kDisplayFont, fontSize: 19, fontWeight: FontWeight.w800, height: 1.5, color: c.ink)),
               Pill(text: label, background: bg, foreground: fg),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           Row(children: [
             if (item.length != null) ...[LengthTag(length: item.length!), const SizedBox(width: 8)],
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 for (final (url, kind) in [(item.url, LinkKind.video), (item.audioUrl, LinkKind.audio)])
-                  if (url != null) LinkLine(url: url, kind: kind, style: TextStyle(fontSize: 12.5, color: c.muted)),
+                  if (url != null) LinkLine(url: url, kind: kind, style: TextStyle(fontSize: 13.5, color: c.muted)),
               ]),
             ),
           ]),
           if (item.reason != null) ...[
-            const SizedBox(height: 6),
-            Text(item.reason!, style: TextStyle(fontSize: 14, height: 1.65, color: c.body)),
+            const SizedBox(height: 10),
+            Text(item.reason!, style: TextStyle(fontSize: 16, height: 1.7, color: c.body)),
           ],
           if (note.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(note, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: noteColor)),
+            const SizedBox(height: 10),
+            Text(note, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, height: 1.6, color: noteColor)),
           ],
         ]),
       ),

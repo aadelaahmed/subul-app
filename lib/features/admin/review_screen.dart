@@ -55,6 +55,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         startSec: asNew ? decision.startSec : null,
         endSec: asNew ? decision.endSec : null,
         length: asNew ? decision.length : null,
+        useVideoPicture: asNew ? decision.useVideoPicture : null,
         existingClipId: decision.existingClipId), 'قُبل الاقتراح');
   }
 
@@ -77,55 +78,68 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('مراجعة الاقتراحات', style: TextStyle(fontWeight: FontWeight.w700))),
-      body: Column(children: [
-        // Grows with the font size (a fixed height clipped the chips at large text).
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(children: [
-            for (final e in statuses.entries)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: 8),
-                // No wider than the screen: at the largest text a label wraps instead of running off it.
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 32),
-                  child: ChoiceChip(
-                    label: Text(e.value, maxLines: 2, softWrap: true),
-                    selected: _status == e.key,
-                    onSelected: (_) => _load(e.key),
-                  ),
+    // The title and the status chips scroll with the suggestions: with a dialog's keyboard up on a small phone at
+    // large text, a fixed header left the list no room.
+    final top = [
+      const PageHeader(title: 'مراجعة الاقتراحات', back: true, padding: EdgeInsets.fromLTRB(0, 12, 0, 4)),
+      // Grows with the font size (a fixed height clipped the chips at large text).
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(children: [
+          for (final e in statuses.entries)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 8),
+              // No wider than the screen: at the largest text a label wraps instead of running off it.
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 40),
+                child: ChoiceChip(
+                  label: Text(e.value, maxLines: 2, softWrap: true),
+                  selected: _status == e.key,
+                  onSelected: (_) => _load(e.key),
                 ),
               ),
-          ]),
+            ),
+        ]),
+      ),
+      const SizedBox(height: 4),
+    ];
+    const padding = EdgeInsets.fromLTRB(20, 0, 20, 24);
+    return Scaffold(
+      body: LitBody(
+        child: FutureBuilder<List<ReviewGroup>>(
+          future: _queue,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return ListView(padding: padding, children: [...top, const LoadingView()]);
+            }
+            if (snap.hasError) {
+              return ListView(padding: padding, children: [...top, ErrorView(error: snap.error!, onRetry: _load)]);
+            }
+            final groups = snap.data!;
+            return RefreshIndicator(
+              onRefresh: () async => _load(),
+              child: ListView.builder(
+                padding: padding,
+                itemCount: top.length + (groups.isEmpty ? 1 : groups.length),
+                itemBuilder: (context, i) {
+                  if (i < top.length) return top[i];
+                  if (groups.isEmpty) return const EmptyView(message: 'لا توجد اقتراحات هنا.', icon: Icons.task_alt);
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _GroupCard(
+                      group: groups[i - top.length],
+                      reviewable: _status == 'pending',
+                      onAccept: _accept,
+                      onReject: _reject,
+                    ),
+                  );
+                },
+              ),
+            );
+          },
         ),
-        Expanded(
-          child: FutureBuilder<List<ReviewGroup>>(
-            future: _queue,
-            builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done) return const LoadingView();
-              if (snap.hasError) return ErrorView(error: snap.error!, onRetry: _load);
-              final groups = snap.data!;
-              if (groups.isEmpty) return const EmptyView(message: 'لا توجد اقتراحات هنا.', icon: Icons.task_alt);
-              return RefreshIndicator(
-                onRefresh: () async => _load(),
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                  itemCount: groups.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 12),
-                  itemBuilder: (context, i) => _GroupCard(
-                    group: groups[i],
-                    reviewable: _status == 'pending',
-                    onAccept: _accept,
-                    onReject: _reject,
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ]),
+      ),
     );
   }
 }
@@ -162,15 +176,15 @@ class _GroupCard extends StatelessWidget {
     final expires = group.earliestExpiresAt;
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ..._links(first, const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          ..._links(first, TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: context.colors.ink)),
           Text(
             [
               group.count == 1 ? 'اقتراح واحد' : '${group.count} اقتراحات',
               if (reviewable && expires != null) 'أقربها ينتهي ${daysLeftLabel(expires)}',
             ].join(' · '),
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.colors.warning),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: context.colors.warning),
           ),
           for (final c in group.existingClips) ...[
             const SizedBox(height: 8),
@@ -180,7 +194,7 @@ class _GroupCard extends StatelessWidget {
                 foreground: context.colors.acceptedFg),
           ],
           for (final s in group.items) ...[
-            const Divider(height: 22),
+            Divider(height: 26, thickness: 1, color: context.colors.line),
             // Who and where, then the times; the times move to their own line when the names are long.
             Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 2, children: [
               Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -191,34 +205,34 @@ class _GroupCard extends StatelessWidget {
                       text: 'المدة غير معروفة',
                       background: context.colors.pendingBg,
                       foreground: context.colors.pendingFg),
-                Text('${s.userName} · ${s.babName}', style: TextStyle(fontSize: 12, color: context.colors.muted)),
+                Text('${s.userName} · ${s.babName}', style: TextStyle(fontSize: 14, color: context.colors.muted)),
               ]),
               Text(
                 s.startSec == null ? 'من البداية' : '${clock(s.startSec!)} →${s.endSec == null ? '' : ' ${clock(s.endSec!)}'}',
                 textDirection: TextDirection.ltr,
-                style: TextStyle(fontSize: 12, color: context.colors.muted),
+                style: TextStyle(fontSize: 14, color: context.colors.muted),
               ),
             ]),
             // Same video, but this person sent other links (e.g. an audio link too): show them.
-            if (!_sameLinks(s, first)) ..._links(s, TextStyle(fontSize: 12, color: context.colors.muted)),
+            if (!_sameLinks(s, first)) ..._links(s, TextStyle(fontSize: 13.5, color: context.colors.muted)),
             if (s.reason != null) ...[
-              const SizedBox(height: 4),
-              Text(s.reason!, style: const TextStyle(fontSize: 14, height: 1.6)),
+              const SizedBox(height: 6),
+              Text(s.reason!, style: TextStyle(fontSize: 16, height: 1.7, color: context.colors.body)),
             ],
             if (s.reviewNote != null) ...[
               const SizedBox(height: 4),
-              Text('ملاحظة: ${s.reviewNote}', style: TextStyle(fontSize: 12, color: context.colors.muted)),
+              Text('ملاحظة: ${s.reviewNote}', style: TextStyle(fontSize: 14, color: context.colors.muted)),
             ],
             if (reviewable) ...[
-              const SizedBox(height: 10),
-              ButtonRow(flex: const [2, 1], minWidth: 200, children: [
+              const SizedBox(height: 12),
+              ButtonRow(flex: const [2, 1], minWidth: 200, spacing: 12, children: [
                 FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                   onPressed: () => onAccept(s, group.existingClips),
                   child: const Text('قبول'),
                 ),
                 OutlinedButton(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                   onPressed: () => onReject(s),
                   child: const Text('رفض'),
                 ),
@@ -232,7 +246,16 @@ class _GroupCard extends StatelessWidget {
 }
 
 class _Acceptance {
-  const _Acceptance({this.url, this.audioUrl, this.title, this.startSec, this.endSec, this.length, this.existingClipId});
+  const _Acceptance({
+    this.url,
+    this.audioUrl,
+    this.title,
+    this.startSec,
+    this.endSec,
+    this.length,
+    this.useVideoPicture = true,
+    this.existingClipId,
+  });
 
   /// The links as the admin left them: '' drops one, a new one replaces or adds it.
   final String? url;
@@ -245,6 +268,9 @@ class _Acceptance {
 
   /// The admin's own pick; null: computed by the server from the times.
   final ClipLength? length;
+
+  /// «استخدم صورة الفيديو» for the new clip.
+  final bool useVideoPicture;
   final int? existingClipId;
 }
 
@@ -265,6 +291,7 @@ class _AcceptDialogState extends State<_AcceptDialog> {
   late final _from = TextEditingController(text: _clockOrEmpty(widget.submission.startSec));
   late final _to = TextEditingController(text: _clockOrEmpty(widget.submission.endSec));
   int? _existingClipId;
+  bool _useVideoPicture = true;
 
   /// Why the links can't be accepted as they are, or null.
   String? get _linksError {
@@ -398,6 +425,16 @@ class _AcceptDialogState extends State<_AcceptDialog> {
                     ? 'حُسب من الأوقات: ${computed.choice}. غيّره إن أردت.'
                     : 'لم نعرف المدة: أضف وقت النهاية بعد مشاهدة الرابط، أو اختر النوع.',
           ),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(PictureChoice.label, style: TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text(
+                _useVideoPicture ? 'صورة الرابط إن وُجدت، وإلا صورة سُبُل.' : 'يرى المستخدمون صورة سُبُل.',
+                style: TextStyle(color: context.colors.muted)),
+            value: _useVideoPicture,
+            onChanged: (v) => setState(() => _useVideoPicture = v),
+          ),
         ],
       ]),
       actions: [
@@ -415,6 +452,7 @@ class _AcceptDialogState extends State<_AcceptDialog> {
                     startSec: parseClock(_from.text),
                     endSec: parseClock(_to.text),
                     length: _picked,
+                    useVideoPicture: _useVideoPicture,
                     existingClipId: _existingClipId,
                   )),
           child: const Text('قبول'),

@@ -27,6 +27,9 @@ class _ImportScreenState extends State<ImportScreen> {
   ImportSheet? _sheet;
   bool _publish = true;
 
+  /// «استخدم صورة الفيديو» for every imported clip.
+  bool _useVideoPicture = true;
+
   /// Optional: the length for rows whose length the server can't compute (no end time, and a site that
   /// gives no length). Every other row's length is computed from its times.
   ClipLength? _length;
@@ -124,6 +127,7 @@ class _ImportScreenState extends State<ImportScreen> {
               length: length,
               sourceId: sourceKey == null ? null : sourceIds[sourceKey],
               published: _publish,
+              useVideoPicture: _useVideoPicture,
               babIds: [row.babId!],
             );
         try {
@@ -155,15 +159,19 @@ class _ImportScreenState extends State<ImportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('استيراد مقاطع', style: TextStyle(fontWeight: FontWeight.w700))),
-      body: switch (_stage) {
-        _Stage.paste => _pasteView(),
-        _ => _rowsView(),
-      },
+      body: LitBody(
+        child: switch (_stage) {
+          _Stage.paste => _pasteView(),
+          _ => _rowsView(),
+        },
+      ),
     );
   }
 
-  Widget _pasteView() => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+  static const _title = PageHeader(title: 'استيراد مقاطع', back: true, padding: EdgeInsets.fromLTRB(0, 12, 0, 8));
+
+  Widget _pasteView() => ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 32), children: [
+        _title,
         const Text('انسخ الصفوف من Google Sheets أو Excel والصقها هنا، ومعها صف أسماء الأعمدة.',
             style: TextStyle(fontSize: 15, height: 1.6)),
         const SizedBox(height: 6),
@@ -212,15 +220,16 @@ class _ImportScreenState extends State<ImportScreen> {
     final header = Padding(
       padding: const EdgeInsets.only(bottom: 4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _title,
         Text(
           switch (_stage) {
             _Stage.preview => '$ready جاهز للاستيراد${skipped > 0 ? ' · $skipped فيه مشكلة ولن يُستورد' : ''}',
             _Stage.importing => 'جارٍ الاستيراد… $added من $ready',
             _ => 'انتهى: أُضيف $added${failed > 0 ? ' · تعذّر $failed' : ''}${skipped > 0 ? ' · تُرك $skipped' : ''}',
           },
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
-        if (_stage == _Stage.preview)
+        if (_stage == _Stage.preview) ...[
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('انشر المقاطع مباشرة'),
@@ -228,6 +237,16 @@ class _ImportScreenState extends State<ImportScreen> {
             value: _publish,
             onChanged: (v) => setState(() => _publish = v),
           ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(PictureChoice.label),
+            subtitle: Text(_useVideoPicture
+                ? 'لكل المقاطع: صورة الرابط إن وُجدت، وإلا صورة سُبُل.'
+                : 'تظهر صورة سُبُل لكل المقاطع.'),
+            value: _useVideoPicture,
+            onChanged: (v) => setState(() => _useVideoPicture = v),
+          ),
+        ],
         if (_stage == _Stage.preview) ...[
           const SizedBox(height: 4),
           LengthChoice(
@@ -244,7 +263,7 @@ class _ImportScreenState extends State<ImportScreen> {
       if (_stage == _Stage.importing) const LinearProgressIndicator(),
       Expanded(
         child: ListView.separated(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           itemCount: sheet.rows.length + 1,
           separatorBuilder: (context, index) => const SizedBox(height: 6),
           itemBuilder: (context, i) => i == 0
@@ -256,7 +275,7 @@ class _ImportScreenState extends State<ImportScreen> {
       SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
           child: switch (_stage) {
             _Stage.preview => ButtonRow(flex: const [1, 0], children: [
                 FilledButton(

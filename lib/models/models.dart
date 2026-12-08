@@ -258,6 +258,7 @@ class Clip {
     required this.video,
     this.source,
     this.links = const [],
+    this.useVideoPicture = true,
   });
 
   final int id;
@@ -300,6 +301,13 @@ class Clip {
   ClipLink? get videoLink => ways.where((l) => !l.isAudio).firstOrNull;
   ClipLink? get audioLink => ways.where((l) => l.isAudio).firstOrNull;
 
+  /// Whether the clip shows its link's picture (the admin's «استخدم صورة الفيديو»). Off: Subul's own picture.
+  /// The public API already leaves the picture out when it is off; admin views keep it, to show it in the editor.
+  final bool useVideoPicture;
+
+  /// The picture to show for this clip; null means Subul's own picture.
+  String? get picture => useVideoPicture ? video.thumbnailUrl : null;
+
   /// Length in seconds, when the end is known.
   int? get lengthSec {
     final end = endSec ?? video.durationSec;
@@ -323,6 +331,8 @@ class Clip {
       video: video,
       source: j['source'] == null ? null : SourceInfo.fromJson(j['source'] as Map<String, dynamic>),
       links: (j['links'] as List? ?? const []).map((e) => ClipLink.fromJson(e as Map<String, dynamic>)).toList(),
+      // Servers before the picture switch don't send it: every clip showed its link's picture.
+      useVideoPicture: j['useVideoPicture'] as bool? ?? true,
     );
   }
 }

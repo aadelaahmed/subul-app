@@ -26,11 +26,18 @@ class _AdminBabScreenState extends State<AdminBabScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(_bab.name, style: const TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w700))),
-        body: AdminBabView(
-          bab: _bab,
-          onChanged: (b) => setState(() => _bab = b),
-          onDeleted: () => Navigator.of(context).pop(),
+        body: LitBody(
+          child: AdminBabView(
+            bab: _bab,
+            top: PageHeader(
+              title: _bab.name,
+              back: true,
+              padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
+              footer: LitLine('${clipsLabel(_bab.clipCount)} · ${_bab.published ? 'منشور' : 'مخفي'}'),
+            ),
+            onChanged: (b) => setState(() => _bab = b),
+            onDeleted: () => Navigator.of(context).pop(),
+          ),
         ),
       );
 }
@@ -38,9 +45,12 @@ class _AdminBabScreenState extends State<AdminBabScreen> {
 /// One bab for the admin: publish or hide it, edit it, add items, and drag its items into order.
 /// Used on its own screen (phones) and as the right-hand pane of the dashboard (wide screens).
 class AdminBabView extends StatefulWidget {
-  const AdminBabView({super.key, required this.bab, this.onChanged, this.onDeleted});
+  const AdminBabView({super.key, required this.bab, this.top, this.onChanged, this.onDeleted});
 
   final AdminBab bab;
+
+  /// Above the bab's settings, scrolling with them: the page title on its own screen.
+  final Widget? top;
 
   /// Told when the bab's fields or its items change, so a list beside it can refresh.
   final ValueChanged<AdminBab>? onChanged;
@@ -237,53 +247,57 @@ class _AdminBabViewState extends State<AdminBabView> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final clips = _clips;
     // The bab's settings scroll with its clips, so a large font or a short (landscape) screen
     // never squeezes the list to nothing.
     final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+      ?widget.top,
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Card(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SwitchListTile(
-              title: const Text('منشور'),
-              subtitle: Text(_bab.published ? 'يظهر للمستخدمين' : 'مخفي عن المستخدمين'),
-              value: _bab.published,
-              onChanged: _togglePublished,
-            ),
-            if (_bab.description != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text(_bab.description!, style: TextStyle(color: context.colors.muted, height: 1.6)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('منشور', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: colors.ink)),
+                subtitle: Text(_bab.published ? 'يظهر للمستخدمين' : 'مخفي عن المستخدمين',
+                    style: TextStyle(color: colors.muted)),
+                value: _bab.published,
+                onChanged: _togglePublished,
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: ButtonRow(flex: const [1, 0], minWidth: 300, children: [
+              if (_bab.description != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(_bab.description!, style: TextStyle(fontSize: 15, color: colors.muted, height: 1.6)),
+                ),
+              ButtonRow(flex: const [1, 0], minWidth: 300, spacing: 10, children: [
                 FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(44)),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                   onPressed: () => _openEditor(),
                   icon: const Icon(Icons.add),
                   label: const Text('أضف مقطعًا'),
                 ),
                 OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
                   onPressed: _edit,
                   icon: const Icon(Icons.edit_outlined, size: 18),
                   label: const Text('تعديل الباب'),
                 ),
               ]),
-            ),
-          ]),
+            ]),
+          ),
         ),
       ),
       if (clips != null && clips.length > 1)
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
+          padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
           child: Text('اسحب المقاطع لترتيبها كما تظهر للمستخدمين',
-              style: TextStyle(fontSize: 12.5, color: context.colors.muted)),
+              style: TextStyle(fontSize: 14, color: colors.muted)),
         ),
     ]);
-    const padding = EdgeInsets.fromLTRB(16, 0, 16, 24);
+    const padding = EdgeInsets.fromLTRB(20, 0, 20, 24);
     if (_error != null) return ListView(padding: padding, children: [header, ErrorView(error: _error!, onRetry: _loadClips)]);
     if (clips == null) return ListView(padding: padding, children: [header, const LoadingView()]);
     if (clips.isEmpty) {
@@ -293,7 +307,7 @@ class _AdminBabViewState extends State<AdminBabView> {
         if (widget.onDeleted != null)
           Center(
             child: TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: context.colors.rejectedFg),
+              style: TextButton.styleFrom(foregroundColor: colors.error),
               onPressed: _delete,
               icon: const Icon(Icons.delete_outline),
               label: const Text('حذف هذا الباب'),
@@ -310,42 +324,92 @@ class _AdminBabViewState extends State<AdminBabView> {
         final c = clips[i];
         return Padding(
           key: ValueKey(c.clip.id),
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Card(
-            child: ListTile(
-              leading: Text('${i + 1}',
-                  style: TextStyle(fontWeight: FontWeight.w700, color: context.colors.primary)),
-              title: Text(c.clip.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                LengthTag(
-                  length: c.clip.length,
-                  onChanged: _saving.contains(c.clip.id) ? null : (to) => _setLength(c, to),
-                ),
-                // Which links it has, so the admin sees the clips still missing their audio link.
-                if (c.clip.links.isNotEmpty) LinkMarks(links: c.clip.links),
-                Text(
-                  [
-                    if (c.clip.source != null) c.clip.source!.name,
-                    c.clip.endSec == null
-                        ? 'من ${clock(c.clip.startSec)}'
-                        : '${clock(c.clip.startSec)} – ${clock(c.clip.endSec!)}',
-                    if (!c.published) 'مخفي',
-                  ].join(' · '),
-                  style: const TextStyle(fontSize: 12),
-                ),
-              ]),
-              trailing: Tooltip(
-                message: c.published ? 'ظاهر للمستخدمين' : 'مخفي عن المستخدمين',
-                child: Switch(
-                  value: c.published,
-                  onChanged: _saving.contains(c.clip.id) ? null : (v) => _setClipPublished(c, v),
-                ),
-              ),
-              onTap: () => _openEditor(clipId: c.clip.id),
-            ),
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _AdminClipRow(
+            index: i,
+            item: c,
+            busy: _saving.contains(c.clip.id),
+            onOpen: () => _openEditor(clipId: c.clip.id),
+            onLength: (to) => _setLength(c, to),
+            onPublished: (v) => _setClipPublished(c, v),
           ),
         );
       },
+    );
+  }
+}
+
+/// One clip in the admin's bab: its place, picture, title, length (a menu), links, times and show/hide switch.
+class _AdminClipRow extends StatelessWidget {
+  const _AdminClipRow({
+    required this.index,
+    required this.item,
+    required this.busy,
+    required this.onOpen,
+    required this.onLength,
+    required this.onPublished,
+  });
+
+  final int index;
+  final RankedClip item;
+  final bool busy;
+  final VoidCallback onOpen;
+  final ValueChanged<ClipLength> onLength;
+  final ValueChanged<bool> onPublished;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final c = item.clip;
+    final narrow = MediaQuery.sizeOf(context).width / (MediaQuery.textScalerOf(context).scale(14) / 14) < 330;
+    final meta = [
+      if (c.source != null) c.source!.name,
+      c.endSec == null ? 'من ${clock(c.startSec)}' : '${clock(c.startSec)} – ${clock(c.endSec!)}',
+      if (!c.useVideoPicture) 'صورة سُبُل',
+      if (!item.published) 'مخفي',
+    ].join(' · ');
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(kCardRadius),
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(6, 12, 10, 12),
+          child: Row(children: [
+            ReorderableDragStartListener(
+              index: index,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                child: Icon(Icons.drag_handle, color: colors.muted),
+              ),
+            ),
+            Text('${index + 1}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: colors.primary)),
+            const SizedBox(width: 10),
+            if (!narrow) ...[
+              VideoThumb(url: c.picture, width: 96, height: 54, radius: 14),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(c.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontFamily: kDisplayFont, fontSize: 16, fontWeight: FontWeight.w700, height: 1.5, color: colors.ink)),
+                Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  LengthTag(length: c.length, onChanged: busy ? null : onLength),
+                  // Which links it has, so the admin sees the clips still missing their audio link.
+                  if (c.links.isNotEmpty) LinkMarks(links: c.links),
+                ]),
+                Text(meta, style: TextStyle(fontSize: 13, color: colors.muted, height: 1.5)),
+              ]),
+            ),
+            Tooltip(
+              message: item.published ? 'ظاهر للمستخدمين' : 'مخفي عن المستخدمين',
+              child: Switch(value: item.published, onChanged: busy ? null : onPublished),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }

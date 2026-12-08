@@ -22,12 +22,16 @@ class SuggestScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = AppScope.of(context).session;
     return Scaffold(
-      appBar: AppBar(title: const Text('اقترح مقطعًا', style: TextStyle(fontWeight: FontWeight.w700))),
-      body: ListenableBuilder(
-        listenable: session,
-        builder: (context, _) => session.isSignedIn
-            ? SuggestForm(initialBabId: initialBabId)
-            : const SignInView(reason: 'سجّل الدخول لترسل اقتراحك ونتابعه معك.'),
+      body: LitBody(
+        child: ListenableBuilder(
+          listenable: session,
+          builder: (context, _) => session.isSignedIn
+              ? SuggestForm(initialBabId: initialBabId)
+              : const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(padding: EdgeInsetsDirectional.fromSTEB(20, 12, 20, 0), child: SquareBackButton()),
+                  Expanded(child: SignInView(reason: 'سجّل الدخول لترسل اقتراحك ونتابعه معك.')),
+                ]),
+        ),
       ),
     );
   }
@@ -133,11 +137,14 @@ class _SuggestFormState extends State<SuggestForm> {
     final colors = context.colors;
     return Form(
       key: _form,
-      child: FormScroll(padding: const EdgeInsets.fromLTRB(16, 0, 16, 24), children: [
-        Text('شاركنا جزءًا نفعك: رابط فيديو، أو رابطًا سمعيًا، أو الاثنين. يراجعه المشرف وحده خلال أسبوع، '
-            'ولا يظهر اقتراحك لأحد غيره.',
-            style: TextStyle(fontSize: 13.5, height: 1.7, color: colors.muted)),
-        const SizedBox(height: 16),
+      child: FormScroll(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
+        const PageHeader(
+          title: 'شاركنا مقطعًا نفعك',
+          subtitle: 'رابط فيديو، أو رابطًا سمعيًا، أو الاثنين. يراجعه المشرف وحده خلال أسبوع، ولا يظهر اقتراحك لأحد غيره.',
+          back: true,
+          padding: EdgeInsets.fromLTRB(0, 12, 0, 12),
+        ),
+        const SizedBox(height: 8),
         LinkField(
           controller: _url,
           kind: LinkKind.video,
@@ -216,8 +223,7 @@ class _SuggestFormState extends State<SuggestForm> {
           ),
           validator: (_) => _serverError('reason'),
         ),
-        const SizedBox(height: 16),
-        const SizedBox(height: 18),
+        const SizedBox(height: 24),
         FilledButton(
           onPressed: _sending ? null : _submit,
           child: _sending
@@ -226,7 +232,7 @@ class _SuggestFormState extends State<SuggestForm> {
         ),
         const SizedBox(height: 10),
         Text('يمكنك إرسال 20 اقتراحًا في اليوم',
-            textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: colors.muted)),
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: colors.muted)),
       ]),
     );
   }

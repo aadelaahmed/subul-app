@@ -1,7 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The colors of the design (canvas "Subul — App Screens", Option A), in a light and a dark version.
+/// The colors of design 9 «السراج» (Siraj), chosen by Adel on 8 Dec 2026 (doc 33): night navy and amber lamplight,
+/// and an ivory day version. The values are the design's own (`design/tools/new-options/gen2.js`, `.d9`).
 ///
 /// Screens read them with `context.colors` so they follow the theme the user picked
 /// (Account › المظهر, or the sun/moon button on the home screen).
@@ -33,9 +34,12 @@ class SubulPalette extends ThemeExtension<SubulPalette> {
     required this.rejectedFg,
     required this.expiredBg,
     required this.expiredFg,
+    required this.accent,
+    required this.onAccent,
+    required this.halo,
   });
 
-  /// Accent for icons, links and highlighted text (buttons use the color scheme's primary).
+  /// Accent for icons, links and highlighted text: dark amber by day, the lamp's amber at night.
   final Color primary;
   final Color ink;
   final Color muted;
@@ -45,8 +49,14 @@ class SubulPalette extends ThemeExtension<SubulPalette> {
   final Color ground;
   final Color card;
   final Color line;
+
+  /// The border of fields and outlined buttons.
   final Color field;
+
+  /// The second surface: chips, icon tiles, the segmented choice.
   final Color chip;
+
+  /// Behind pictures: Subul's own picture is drawn on it.
   final Color thumb;
   final Color error;
 
@@ -56,7 +66,7 @@ class SubulPalette extends ThemeExtension<SubulPalette> {
   /// Text that warns without being an error (a suggestion that is about to expire).
   final Color warning;
 
-  /// The bab page header block and the text on it.
+  /// The bab page header block (navy in both modes, like the clip's picture) and the text on it.
   final Color hero, heroText, heroMuted;
   final Color navBar;
 
@@ -66,62 +76,74 @@ class SubulPalette extends ThemeExtension<SubulPalette> {
   final Color rejectedBg, rejectedFg;
   final Color expiredBg, expiredFg;
 
-  /// Today's design: warm ivory and deep teal.
+  /// The lamp: amber fills (main buttons, the chosen chip, the play button) and the text on them.
+  final Color accent, onAccent;
+
+  /// The soft amber light at the top of screens and around lit things.
+  final Color halo;
+
+  /// Day: ivory paper, navy ink, amber light.
   static const light = SubulPalette(
-    primary: Color(0xFF2E6B5E),
-    ink: Color(0xFF1F2A27),
-    muted: Color(0xFF5E6864),
-    body: Color(0xFF36423E),
-    ground: Color(0xFFF7F4EC),
+    primary: Color(0xFF8A5300),
+    ink: Color(0xFF162033),
+    muted: Color(0xFF566275),
+    body: Color(0xFF2C3648),
+    ground: Color(0xFFFBF7EF),
     card: Color(0xFFFFFFFF),
-    line: Color(0xFFE6E0D2),
-    field: Color(0xFFCFC7B5),
-    chip: Color(0xFFECE6D8),
-    thumb: Color(0xFFD9E4E0),
-    error: Color(0xFFB3261E),
-    danger: Color(0xFF8C2A22),
-    warning: Color(0xFF8C5A12),
-    hero: Color(0xFF2E6B5E),
-    heroText: Color(0xFFFFFFFF),
-    heroMuted: Color(0xFFCFE3DD),
-    navBar: Color(0xFFFFFDF8),
-    pendingBg: Color(0xFFF1E8D6),
-    pendingFg: Color(0xFF6B4E1E),
-    acceptedBg: Color(0xFFE4EEEA),
-    acceptedFg: Color(0xFF24574C),
+    line: Color(0xFFE7DDCB),
+    field: Color(0xFFD6CCB8),
+    chip: Color(0xFFF2EBDD),
+    thumb: Color(0xFF0B1220),
+    error: Color(0xFFA8322A),
+    danger: Color(0xFFA8322A),
+    warning: Color(0xFF8A5300),
+    hero: Color(0xFF131C2E),
+    heroText: Color(0xFFF4EFE6),
+    heroMuted: Color(0xFFA9B3C6),
+    navBar: Color(0xFFFFFFFF),
+    pendingBg: Color(0xFFFBE9C6),
+    pendingFg: Color(0xFF8A5300),
+    acceptedBg: Color(0xFFDFF0E4),
+    acceptedFg: Color(0xFF2B6B43),
     rejectedBg: Color(0xFFF6E3E1),
-    rejectedFg: Color(0xFF8C2A22),
-    expiredBg: Color(0xFFECEAE5),
-    expiredFg: Color(0xFF4F5653),
+    rejectedFg: Color(0xFFA8322A),
+    expiredBg: Color(0xFFECE6DA),
+    expiredFg: Color(0xFF566275),
+    accent: Color(0xFFF5B841),
+    onAccent: Color(0xFF1A1206),
+    halo: Color(0x4DF5B841),
   );
 
-  /// The same design at night: green-charcoal ground, and a lighter teal so accents stay readable.
+  /// Night: navy, ivory text, the same amber.
   static const dark = SubulPalette(
-    primary: Color(0xFF8FD0BD),
-    ink: Color(0xFFE6E2D8),
-    muted: Color(0xFFA7B1AC),
-    body: Color(0xFFD3D0C7),
-    ground: Color(0xFF121815),
-    card: Color(0xFF1A221F),
-    line: Color(0xFF2B3632),
-    field: Color(0xFF44524C),
-    chip: Color(0xFF222D29),
-    thumb: Color(0xFF22322D),
-    error: Color(0xFFF2A49B),
+    primary: Color(0xFFF5B841),
+    ink: Color(0xFFF4EFE6),
+    muted: Color(0xFFA9B3C6),
+    body: Color(0xFFDDD6CA),
+    ground: Color(0xFF0B1220),
+    card: Color(0xFF131C2E),
+    line: Color(0xFF26334D),
+    field: Color(0xFF33425F),
+    chip: Color(0xFF1C2740),
+    thumb: Color(0xFF070C16),
+    error: Color(0xFFF29B8F),
     danger: Color(0xFFC0473D),
-    warning: Color(0xFFE6C27A),
-    hero: Color(0xFF1D3F37),
-    heroText: Color(0xFFEAF2EF),
-    heroMuted: Color(0xFFB9D3CB),
-    navBar: Color(0xFF161D1A),
-    pendingBg: Color(0xFF3A3020),
-    pendingFg: Color(0xFFE6C27A),
-    acceptedBg: Color(0xFF1C3A33),
-    acceptedFg: Color(0xFF8FD0BD),
+    warning: Color(0xFFF5C26B),
+    hero: Color(0xFF1C2740),
+    heroText: Color(0xFFF4EFE6),
+    heroMuted: Color(0xFFA9B3C6),
+    navBar: Color(0xFF0E1626),
+    pendingBg: Color(0xFF3A2C12),
+    pendingFg: Color(0xFFF5C26B),
+    acceptedBg: Color(0xFF16301F),
+    acceptedFg: Color(0xFF8FD6A9),
     rejectedBg: Color(0xFF3E2326),
-    rejectedFg: Color(0xFFF2A49B),
-    expiredBg: Color(0xFF2A302D),
-    expiredFg: Color(0xFFA7B1AC),
+    rejectedFg: Color(0xFFF29B8F),
+    expiredBg: Color(0xFF1C2740),
+    expiredFg: Color(0xFFA9B3C6),
+    accent: Color(0xFFF5B841),
+    onAccent: Color(0xFF1A1206),
+    halo: Color(0x33F5B841),
   );
 
   @override
@@ -157,6 +179,9 @@ class SubulPalette extends ThemeExtension<SubulPalette> {
       rejectedFg: l(rejectedFg, other.rejectedFg),
       expiredBg: l(expiredBg, other.expiredBg),
       expiredFg: l(expiredFg, other.expiredFg),
+      accent: l(accent, other.accent),
+      onAccent: l(onAccent, other.onAccent),
+      halo: l(halo, other.halo),
     );
   }
 }
@@ -166,28 +191,40 @@ extension SubulColorsOf on BuildContext {
   SubulPalette get colors => Theme.of(this).extension<SubulPalette>() ?? SubulPalette.light;
 }
 
-/// Display face for names (abwab, the wordmark) and the interface face, bundled from assets/fonts
+/// Display face for titles and names (abwab, clips, the wordmark) and the interface face, bundled from assets/fonts
 /// (both SIL Open Font License 1.1).
-const kDisplayFont = 'Amiri';
-const kUiFont = 'IBMPlexSansArabic';
+const kDisplayFont = 'NotoKufiArabic';
+const kUiFont = 'Tajawal';
+
+/// The design's corner radii: cards, buttons and fields.
+const kCardRadius = 22.0;
+const kButtonRadius = 18.0;
+const kFieldRadius = 16.0;
 
 ThemeData buildTheme([Brightness brightness = Brightness.light]) {
   final dark = brightness == Brightness.dark;
   final c = dark ? SubulPalette.dark : SubulPalette.light;
   final scheme = ColorScheme.fromSeed(
-    seedColor: SubulPalette.light.primary,
+    seedColor: c.accent,
     brightness: brightness,
-    // Buttons: deep teal with white text by day; a lighter teal with dark text at night.
-    primary: dark ? const Color(0xFF7CC4B0) : c.primary,
-    onPrimary: dark ? const Color(0xFF0E1F1A) : Colors.white,
+    // Main buttons are the lamp: amber with near-black text, by day and at night.
+    primary: c.accent,
+    onPrimary: c.onAccent,
+    secondary: c.primary,
     surface: c.ground,
     onSurface: c.ink,
     onSurfaceVariant: c.muted,
+    surfaceContainerHighest: c.chip,
     error: c.error,
     outline: c.field,
     outlineVariant: c.line,
   );
   final base = ThemeData(colorScheme: scheme, useMaterial3: true, fontFamily: kUiFont);
+  final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(kButtonRadius));
+  final fieldBorder = OutlineInputBorder(
+    borderRadius: const BorderRadius.all(Radius.circular(kFieldRadius)),
+    borderSide: BorderSide(color: c.field, width: 1.5),
+  );
   return base.copyWith(
     extensions: [c],
     scaffoldBackgroundColor: c.ground,
@@ -197,6 +234,7 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
+      titleTextStyle: TextStyle(fontFamily: kDisplayFont, fontSize: 20, fontWeight: FontWeight.w800, color: c.ink),
       systemOverlayStyle: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
     ),
     // Cards clip their ink ripple. (Set here because the app's model class `Clip` hides Flutter's
@@ -207,46 +245,93 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(18)),
+        borderRadius: const BorderRadius.all(Radius.circular(kCardRadius)),
         side: BorderSide(color: c.line),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: c.card,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      fillColor: dark ? c.card : Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       // Arabic hints and errors are long, and at the largest font size on a small phone they need many
       // lines: wrap them instead of cutting them (the default is a single line).
       helperMaxLines: 10,
       errorMaxLines: 10,
-      border: OutlineInputBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(12)),
-        borderSide: BorderSide(color: c.field),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(12)),
-        borderSide: BorderSide(color: c.field),
-      ),
+      border: fieldBorder,
+      enabledBorder: fieldBorder,
+      focusedBorder: fieldBorder.copyWith(borderSide: BorderSide(color: c.primary, width: 2)),
+      // Siraj names every field above its box, in bold: the label always sits on the top edge, so the hint
+      // (an example of what to write) shows from the start.
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      labelStyle: TextStyle(color: c.ink, fontWeight: FontWeight.w700),
+      floatingLabelStyle: TextStyle(color: c.ink, fontWeight: FontWeight.w700),
+      hintStyle: TextStyle(color: c.muted),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(52),
-        shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, fontFamily: kUiFont),
+        minimumSize: const Size.fromHeight(56),
+        shape: buttonShape,
+        backgroundColor: c.accent,
+        foregroundColor: c.onAccent,
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, fontFamily: kUiFont),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(48),
-        shape: const StadiumBorder(),
+        minimumSize: const Size.fromHeight(52),
+        shape: buttonShape,
         foregroundColor: c.ink,
-        side: BorderSide(color: c.field),
-        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, fontFamily: kUiFont),
+        side: BorderSide(color: c.field, width: 1.5),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, fontFamily: kUiFont),
       ),
     ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: c.primary,
+        textStyle: const TextStyle(fontWeight: FontWeight.w700, fontFamily: kUiFont),
+      ),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: c.chip,
+      selectedColor: c.accent,
+      checkmarkColor: c.onAccent,
+      side: BorderSide.none,
+      shape: const StadiumBorder(),
+      labelStyle: TextStyle(color: c.ink, fontWeight: FontWeight.w500, fontFamily: kUiFont),
+      secondaryLabelStyle: TextStyle(color: c.onAccent, fontWeight: FontWeight.w800, fontFamily: kUiFont),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.onAccent : c.muted),
+      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.accent : c.chip),
+      trackOutlineColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.accent : c.field),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: c.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kCardRadius)),
+      titleTextStyle: TextStyle(fontFamily: kDisplayFont, fontSize: 19, fontWeight: FontWeight.w800, color: c.ink),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: dark ? c.chip : c.ink,
+      contentTextStyle: TextStyle(color: dark ? c.ink : c.ground, fontFamily: kUiFont, fontSize: 15),
+      actionTextColor: c.accent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    dividerTheme: DividerThemeData(color: c.line),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: c.primary),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: c.navBar,
-      indicatorColor: c.acceptedBg,
+      indicatorColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+            fontFamily: kUiFont,
+            fontSize: 13,
+            fontWeight: s.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w500,
+            color: s.contains(WidgetState.selected) ? c.primary : c.muted,
+          )),
+      iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(color: s.contains(WidgetState.selected) ? c.primary : c.muted)),
     ),
   );
 }

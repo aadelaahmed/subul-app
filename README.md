@@ -43,7 +43,8 @@ lib/
               backend_check_screen.dart   runs them in the app (debug builds)
 tool/         flutter-check.ps1, build-debug.ps1 (Android build check), build-release.ps1 (Play bundle),
               build-apk.ps1 (APK for testers), scenarios.dart (command-line runner)
-assets/fonts/                   Amiri, IBM Plex Sans Arabic (downloaded by flutter-check)
+assets/fonts/                   Noto Kufi Arabic (titles) and Tajawal (text), the Siraj design (doc 33); downloaded by
+                                flutter-check (tool/flutter-check.ps1, tool/get-fonts.sh)
 ```
 
 ## Setup and checks (Windows)

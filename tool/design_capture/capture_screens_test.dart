@@ -30,6 +30,9 @@ import 'package:subul/notifications/reminders_screen.dart';
 import '../../test/helpers.dart';
 
 final _out = Platform.environment['SUBUL_CAPTURE_DIR'] ?? 'design-capture';
+
+/// SUBUL_CAPTURE_THEME=dark draws every screen in the dark theme (file names end in -dark).
+final _dark = Platform.environment['SUBUL_CAPTURE_THEME'] == 'dark';
 final _frame = GlobalKey();
 
 const _sizes = <String, (Size, double)>{
@@ -70,6 +73,23 @@ Map<String, dynamic> _clip(int id, String title, String summary,
         'durationSec': 3900, 'thumbnailUrl': null,
       },
       'source': {'id': 1, 'name': source},
+      'length': (end ?? 3900) - start < 480 ? 'short' : 'medium',
+      'links': [
+        {
+          'kind': 'video', 'site': platform,
+          'url': platform == 'youtube' ? 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' : 'https://www.facebook.com/watch/?v=10155$id',
+          'openUrl': platform == 'youtube'
+              ? 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=${start}s'
+              : 'https://www.facebook.com/watch/?v=10155$id',
+          'opensAtStart': platform == 'youtube',
+        },
+        // The first clip can also be heard on SoundCloud (doc 31).
+        if (id == 11)
+          {
+            'kind': 'audio', 'site': 'soundcloud', 'url': 'https://soundcloud.com/waey/episode-11',
+            'openUrl': 'https://soundcloud.com/waey/episode-11#t=34:00', 'opensAtStart': true,
+          },
+      ],
     };
 
 final _clips = [
@@ -142,7 +162,7 @@ const _importPaste = 'الباب\tالرابط\tالعنوان\tالمصدر\n'
 // ---------- The screens ----------
 
 class _Shot {
-  const _Shot(this.name, this.build, {this.routes = const {}, this.session, this.reminders = false, this.badges = false,
+  const _Shot(this.name, this.build, {this.routes = const {}, this.session, this.reminders = false, this.refused = false, this.badges = false,
       this.then});
 
   final String name;
@@ -151,6 +171,9 @@ class _Shot {
   final Future<Session> Function()? session;
   final bool reminders;
   final bool badges;
+
+  /// The phone refused notifications at first start, so home shows the reminder card.
+  final bool refused;
   final Future<void> Function(WidgetTester tester)? then;
 }
 
@@ -165,9 +188,9 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 }
 
 final _shots = <_Shot>[
-  _Shot('01-home-first-visit', () => const HomeShell(), reminders: true,
+  _Shot('01-home-first-visit', () => const HomeShell(), reminders: true, refused: true,
       routes: {'GET /api/v1/babs': _babsJson, 'GET /api/v1/reminders': remindersJson()}),
-  _Shot('02-home', () => const HomeShell(), reminders: true,
+  _Shot('02-home', () => const HomeShell(), reminders: true, refused: true,
       routes: {'GET /api/v1/babs': _babsJson, 'GET /api/v1/reminders': remindersJson()},
       then: (t) => _tap(t, find.text('ليس الآن'))),
   _Shot('03-bab', () => BabScreen(bab: Bab.fromJson(_bab(0))), routes: {
@@ -184,7 +207,7 @@ final _shots = <_Shot>[
   }, then: (t) => _tap(t, find.text('اقتراحاتي'))),
   _Shot('08-sign-in', () => const HomeShell(), routes: {'GET /api/v1/babs': _babsJson},
       then: (t) => _tap(t, find.text('حسابي'))),
-  _Shot('09-account', () => const HomeShell(), session: _user, reminders: true,
+  _Shot('09-account', () => const HomeShell(), session: _user, reminders: true, refused: true,
       routes: {'GET /api/v1/babs': _babsJson, 'GET /api/v1/reminders': remindersJson()}, then: (t) async {
     await _tap(t, find.text('ليس الآن'));
     await _tap(t, find.text('حسابي'));
@@ -274,14 +297,15 @@ void main() {
               backend: backend,
               session: session,
               google: FakeGoogle(),
-              notifier: shot.reminders ? FakeNotifier() : null,
-              badges: shot.badges),
+              notifier: shot.reminders ? FakeNotifier(allow: !shot.refused) : null,
+              badges: shot.badges,
+              themeMode: _dark ? ThemeMode.dark : ThemeMode.light),
         ));
         await tester.pumpAndSettle();
         if (shot.then != null) await shot.then!(tester);
         await tester.pumpAndSettle();
         final error = tester.takeException();
-        await _save(tester, '${shot.name}-$size', ratio);
+        await _save(tester, '${shot.name}-$size${_dark ? '-dark' : ''}', ratio);
         expect(error, isNull, reason: 'the screen reported an error while it was drawn');
       });
     }

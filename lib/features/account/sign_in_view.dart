@@ -72,31 +72,36 @@ class _SignInViewState extends State<SignInView> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final appearance = AppScope.of(context).appearance;
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 28, 20, 28), children: [
       Center(
         child: Text('سُبُل',
-            style: TextStyle(fontFamily: kDisplayFont, fontSize: 56, fontWeight: FontWeight.w700, color: colors.primary)),
+            style: TextStyle(
+                fontFamily: kDisplayFont, fontSize: 60, fontWeight: FontWeight.w800, height: 1.3, color: colors.primary)),
       ),
       const SizedBox(height: 4),
       const Text('﴿وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا﴾',
           textAlign: TextAlign.center, style: TextStyle(fontFamily: kDisplayFont, fontSize: 19, height: 1.8)),
-      Text('العنكبوت: 69', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: colors.muted)),
-      const SizedBox(height: 22),
-      const Text('سجّل الدخول لتقترح مقاطع', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 6),
+      Text('العنكبوت: 69', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: colors.muted)),
+      const SizedBox(height: 36),
+      Text('سجّل الدخول لتقترح مقاطع',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              fontFamily: kDisplayFont, fontSize: 22, fontWeight: FontWeight.w800, height: 1.4, color: colors.ink)),
+      const SizedBox(height: 8),
       Text(widget.reason ?? 'التصفح لا يحتاج حسابًا. الحساب فقط لإرسال اقتراحاتك ومتابعتها.',
-          style: TextStyle(fontSize: 13.5, height: 1.7, color: colors.muted)),
-      const SizedBox(height: 18),
+          textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.6, color: colors.muted)),
+      const SizedBox(height: 22),
       OutlinedButton(onPressed: _busy ? null : _google, child: const Text('المتابعة بحساب Google')),
-      const SizedBox(height: 10),
+      const SizedBox(height: 12),
       FilledButton(
-        style: FilledButton.styleFrom(backgroundColor: colors.ink),
+        style: FilledButton.styleFrom(
+            backgroundColor: colors.ink, foregroundColor: colors.ground, shadowColor: Colors.transparent),
         onPressed: _busy ? null : () => _notReady('Apple'),
         child: const Text('المتابعة بحساب Apple'),
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 16),
       Text('نحفظ اسمك وبريدك فقط. لا نعرض اقتراحاتك لأحد غير المشرف.',
-          textAlign: TextAlign.center, style: TextStyle(fontSize: 11.5, color: colors.muted, height: 1.6)),
+          textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: colors.muted, height: 1.6)),
       if (widget.showAppearance && appearance != null) ...[
         const SizedBox(height: 24),
         AppearanceSection(appearance: appearance),

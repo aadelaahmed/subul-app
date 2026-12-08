@@ -99,6 +99,7 @@ class AdminApi {
 
   /// The video link is [url] (or [videoId], an existing video), the audio link [audioUrl]; at least one.
   /// Starts at 0 and is published unless told otherwise.
+  /// [useVideoPicture]: false shows Subul's own picture instead of the link's; null keeps the default (on).
   /// [length]: null lets the server compute it from the times and the video's length; give it to pick by
   /// hand. A 400 on `length` means it can't be computed (no end time, and the site gives no length).
   Future<AdminClip> createClip({
@@ -112,6 +113,7 @@ class AdminApi {
     String? summary,
     ClipLength? length,
     bool? published,
+    bool? useVideoPicture,
     required List<int> babIds,
   }) async =>
       AdminClip.fromJson(await _client.post('$_base/clips', {
@@ -125,6 +127,7 @@ class AdminApi {
         'summary': summary,
         'length': length?.name,
         'published': published,
+        'useVideoPicture': useVideoPicture,
         'babIds': babIds,
       }) as Map<String, dynamic>);
 
@@ -142,6 +145,7 @@ class AdminApi {
     String? summary,
     ClipLength? length,
     required bool published,
+    bool? useVideoPicture,
     required List<int> babIds,
   }) async =>
       AdminClip.fromJson(await _client.put('$_base/clips/$id', {
@@ -153,6 +157,7 @@ class AdminApi {
         'summary': summary,
         'length': length?.name,
         'published': published,
+        'useVideoPicture': useVideoPicture,
         'babIds': babIds,
       }) as Map<String, dynamic>);
 
@@ -195,6 +200,7 @@ class AdminApi {
     ClipLength? length,
     List<int>? babIds,
     int? sourceId,
+    bool? useVideoPicture,
     String? note,
   }) async =>
       Submission.fromJson(await _client.post('$_base/submissions/$submissionId/accept', {
@@ -208,6 +214,7 @@ class AdminApi {
         'length': length?.name,
         'babIds': babIds,
         'sourceId': sourceId,
+        'useVideoPicture': useVideoPicture,
         'note': note,
       }) as Map<String, dynamic>);
 

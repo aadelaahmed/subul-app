@@ -506,6 +506,9 @@ void main() {
         final next = find.text('المقطع التالي');
         await tester.scrollUntilVisible(next, 200,
             scrollable: find.descendant(of: find.byType(ClipScreen), matching: find.byType(Scrollable)).first);
+        // Built is not on screen: the list builds a little below the screen too (the Siraj clip page is taller).
+        await tester.ensureVisible(next);
+        await tester.pumpAndSettle();
         await tester.tap(next);
         await tester.pumpAndSettle();
       }

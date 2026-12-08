@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/session.dart';
+import '../common/widgets.dart';
 import 'theme.dart';
 
 /// The user's choice of look: the phone's setting (the default), always light, or always dark.
@@ -44,9 +45,9 @@ class Appearance extends ChangeNotifier {
   static ThemeMode parse(String? saved) =>
       ThemeMode.values.firstWhere((m) => m.name == saved, orElse: () => ThemeMode.system);
 
-  /// The labels, in the words Android's own settings use.
+  /// The labels, short enough to sit side by side on the account tab's switch.
   static String label(ThemeMode mode) => switch (mode) {
-        ThemeMode.system => 'الإعداد التلقائي للنظام',
+        ThemeMode.system => 'حسب الجهاز',
         ThemeMode.light => 'فاتح',
         ThemeMode.dark => 'داكن',
       };
@@ -71,48 +72,95 @@ class AppearanceButton extends StatelessWidget {
   }
 }
 
-/// "المظهر" in the account tab (signed in or not): the three choices, the phone's setting first.
+/// "المظهر" in the account tab (signed in or not): the three choices side by side, the phone's setting first.
+/// [card] false when it sits inside the account's [GroupCard].
 class AppearanceSection extends StatelessWidget {
-  const AppearanceSection({super.key, required this.appearance});
+  const AppearanceSection({super.key, required this.appearance, this.card = true});
 
   final Appearance appearance;
+  final bool card;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return ListenableBuilder(
+    final body = ListenableBuilder(
       listenable: appearance,
-      builder: (context, _) => Card(
-        child: Padding(
-          padding: const EdgeInsets.only(top: 12, bottom: 4),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(children: [
-                Icon(Icons.contrast, color: colors.primary),
-                const SizedBox(width: 16),
-                const Expanded(
-                  child: Text('المظهر', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                ),
-              ]),
+      builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const GroupRow(icon: Icons.contrast, title: 'المظهر', subtitle: 'فاتح أو داكن، أو حسب إعداد الجهاز'),
+        _ModeSwitch(
+          mode: appearance.mode,
+          onChanged: appearance.set,
+          track: colors.chip,
+        ),
+        const SizedBox(height: 14),
+      ]),
+    );
+    if (!card) return body;
+    return Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: body));
+  }
+}
+
+/// حسب الجهاز · فاتح · داكن on one track, the chosen one lit; one under the other when they would not fit.
+class _ModeSwitch extends StatelessWidget {
+  const _ModeSwitch({required this.mode, required this.onChanged, required this.track});
+
+  final ThemeMode mode;
+  final ValueChanged<ThemeMode> onChanged;
+  final Color track;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final stacked = (constraints.maxWidth - 16) / 3 < 84 * scale;
+        final options = [
+          for (final m in const [ThemeMode.system, ThemeMode.light, ThemeMode.dark])
+            _ModeOption(label: Appearance.label(m), selected: m == mode, onTap: () => onChanged(m)),
+        ];
+        return Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: track, borderRadius: BorderRadius.circular(16)),
+          child: stacked
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: options)
+              : Row(children: [for (final o in options) Expanded(child: o)]),
+        );
+      });
+}
+
+class _ModeOption extends StatelessWidget {
+  const _ModeOption({required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: Material(
+        color: selected ? colors.accent : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Text(label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                      color: selected ? colors.onAccent : colors.muted,
+                    )),
+              ),
             ),
-            RadioGroup<ThemeMode>(
-              groupValue: appearance.mode,
-              onChanged: (mode) {
-                if (mode != null) appearance.set(mode);
-              },
-              child: Column(children: [
-                for (final mode in const [ThemeMode.system, ThemeMode.light, ThemeMode.dark])
-                  RadioListTile<ThemeMode>(
-                    value: mode,
-                    title: Text(Appearance.label(mode)),
-                    subtitle: mode == ThemeMode.system
-                        ? Text('يتبع الوضع الفاتح أو الداكن في إعدادات هاتفك', style: TextStyle(color: colors.muted))
-                        : null,
-                  ),
-              ]),
-            ),
-          ]),
+          ),
         ),
       ),
     );

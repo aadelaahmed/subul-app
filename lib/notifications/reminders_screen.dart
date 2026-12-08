@@ -28,15 +28,20 @@ class _RemindersScreenState extends State<RemindersScreen> {
   @override
   Widget build(BuildContext context) {
     final reminders = AppScope.of(context).reminders;
+    const header = PageHeader(title: 'التذكيرات', back: true, padding: EdgeInsets.fromLTRB(0, 12, 0, 12));
     return Scaffold(
-      appBar: AppBar(title: const Text('التذكيرات', style: TextStyle(fontWeight: FontWeight.w700))),
-      body: reminders == null || !reminders.supported
-          ? const EmptyView(message: 'التذكيرات متاحة في تطبيق الهاتف.')
+      body: LitBody(
+        child: reminders == null || !reminders.supported
+          ? ListView(padding: const EdgeInsets.symmetric(horizontal: 20), children: const [
+              header,
+              EmptyView(message: 'التذكيرات متاحة في تطبيق الهاتف.'),
+            ])
           : ListenableBuilder(
               listenable: reminders,
               builder: (context, _) {
                 final config = reminders.config;
-                return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+                return ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
+                  header,
                   if (reminders.blocked) ...[
                     const _Blocked(),
                     const SizedBox(height: 12),
@@ -51,7 +56,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
                       onChanged: reminders.setDailyOn,
                       onTime: reminders.setDailyTime,
                     ),
-                  if (config.daily.enabled && config.suggest.enabled) const SizedBox(height: 12),
+                  if (config.daily.enabled && config.suggest.enabled) const SizedBox(height: 14),
                   if (config.suggest.enabled)
                     _ReminderCard(
                       title: 'اقتراح مقطع',
@@ -63,9 +68,15 @@ class _RemindersScreenState extends State<RemindersScreen> {
                       onTime: reminders.setSuggestTime,
                     ),
                   if (!config.anyEnabled) const EmptyView(message: 'لا توجد تذكيرات الآن.'),
+                  if (config.anyEnabled) ...[
+                    const SizedBox(height: 16),
+                    Text('تصلك التذكيرات على هذا الجهاز فقط. يمكنك إيقافها في أي وقت.',
+                        style: TextStyle(fontSize: 14.5, height: 1.6, color: context.colors.muted)),
+                  ],
                 ]);
               },
             ),
+      ),
     );
   }
 }
@@ -100,23 +111,65 @@ class _ReminderCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final when = '${weekdaysLabel(spec.days)} · ${timeOfDayLabel(time.$1, time.$2)}';
     return Card(
-      child: Column(children: [
-        SwitchListTile(
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-          subtitle: Text(subtitle, style: TextStyle(color: context.colors.muted, height: 1.5)),
-          value: on,
-          onChanged: onChanged,
-        ),
-        if (on)
-          ListTile(
-            leading: Icon(Icons.schedule, color: context.colors.primary),
-            title: Text(when),
-            trailing: const Icon(Icons.edit_outlined, size: 20),
-            onTap: () => _pickTime(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            minVerticalPadding: 14,
+            title: Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: colors.ink)),
+            subtitle: Text(subtitle, style: TextStyle(fontSize: 14.5, color: colors.muted, height: 1.55)),
+            value: on,
+            onChanged: onChanged,
           ),
-      ]),
+          if (on) ...[
+            Divider(height: 1, thickness: 1, color: colors.line),
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => _pickTime(context),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 60),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(children: [
+                    Icon(Icons.schedule, color: colors.ink),
+                    const SizedBox(width: 10),
+                    // The time, then «غيّر الوقت»; at large text the second goes under the first.
+                    Expanded(
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 4,
+                        children: [
+                          Text(when, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: colors.ink)),
+                          Row(mainAxisSize: MainAxisSize.min, children: [
+                            Icon(Icons.edit_outlined, size: 18, color: colors.primary),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text('غيّر الوقت',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w800,
+                                    color: colors.primary,
+                                    decoration: TextDecoration.underline,
+                                    decorationColor: colors.primary,
+                                  )),
+                            ),
+                          ]),
+                        ],
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ],
+        ]),
+      ),
     );
   }
 }
@@ -170,7 +223,7 @@ class ReminderPromptCard extends StatelessWidget {
         if (!reminders.shouldAsk) return const SizedBox.shrink();
         final again = reminders.askedAgain;
         return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
           child: Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -181,7 +234,7 @@ class ReminderPromptCard extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(again ? 'الإشعارات مقفلة لسُبُل' : 'نذكّرك بمقطع كل يوم؟',
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                        style: const TextStyle(fontFamily: kDisplayFont, fontSize: 17, fontWeight: FontWeight.w800, height: 1.5)),
                   ),
                 ]),
                 const SizedBox(height: 8),

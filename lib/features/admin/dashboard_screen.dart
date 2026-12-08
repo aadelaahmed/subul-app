@@ -109,157 +109,199 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final babs = _babs;
-    // Screen width in "unscaled" pixels: with a large font the labelled buttons no longer fit.
-    final roomy = MediaQuery.sizeOf(context).width / (MediaQuery.textScalerOf(context).scale(14) / 14);
+    const title = PageHeader(title: 'لوحة التحكم', inline: true, padding: EdgeInsets.fromLTRB(0, 12, 0, 8));
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('لوحة التحكم', style: TextStyle(fontWeight: FontWeight.w700)),
-        actions: [
-          IconButton(tooltip: 'استيراد مقاطع', icon: const Icon(Icons.upload_file), onPressed: _openImport),
-          if (roomy >= 600)
-            TextButton.icon(onPressed: _openSources, icon: const Icon(Icons.podcasts), label: const Text('المصادر'))
-          else
-            IconButton(tooltip: 'المصادر', icon: const Icon(Icons.podcasts), onPressed: _openSources),
-          IconButton(tooltip: 'تحديث', icon: const Icon(Icons.refresh), onPressed: _load),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 12),
-            child: roomy >= 340
-                ? FilledButton.icon(
-                    style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-                    onPressed: _createBab,
-                    icon: const Icon(Icons.add),
-                    label: const Text('باب جديد'),
-                  )
-                : IconButton.filled(tooltip: 'باب جديد', icon: const Icon(Icons.add), onPressed: _createBab),
-          ),
-        ],
-      ),
-      body: _error != null
-          ? ErrorView(error: _error!, onRetry: _load)
-          : babs == null
-              ? const LoadingView()
-              : LayoutBuilder(builder: (context, size) {
-                  // Side by side needs height too: with a keyboard up (a dialog open) or very large text on
-                  // a landscape screen, the one-list phone layout is used instead.
-                  final wide = size.maxWidth >= AdminDashboardScreen.wideFrom && size.maxHeight >= 420;
-                  final header = _Totals(
-                    babs: babs,
-                    pending: _pending,
-                    onReview: _openReview,
-                    // Inside the list, whose own padding already gives the sides.
-                    padding: wide ? const EdgeInsets.fromLTRB(16, 4, 16, 12) : const EdgeInsets.only(top: 4, bottom: 4),
-                  );
-                  final list = _BabList(
-                    babs: babs,
-                    selectedId: wide ? _selectedId : null,
-                    onTap: (b) => wide ? setState(() => _selectedId = b.id) : _openOnPhone(b),
-                    // On phones the totals scroll with the list: at large text they are tall enough to
-                    // leave the list no room.
-                    header: wide ? null : header,
-                  );
-                  if (!wide) return list;
-                  final selected = babs.where((b) => b.id == _selectedId).firstOrNull;
-                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    header,
-                    Expanded(
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                        SizedBox(width: 340, child: list),
-                        const VerticalDivider(width: 1),
-                        Expanded(
-                          child: selected == null
-                              // Scrolls when the pane is short (landscape, large text, a keyboard up for a dialog).
-                              ? const SingleChildScrollView(child: EmptyView(message: 'اختر بابًا لترى مقاطعه.'))
-                              : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                                    child: Text(selected.name,
-                                        style: const TextStyle(
-                                            fontFamily: kDisplayFont, fontSize: 26, fontWeight: FontWeight.w700)),
-                                  ),
-                                  Expanded(
-                                    child: AdminBabView(
-                                      key: ValueKey(selected.id),
-                                      bab: selected,
-                                      onChanged: _replace,
-                                      onDeleted: () {
-                                        _selectedId = null;
-                                        _load();
-                                      },
+      body: LitBody(
+        child: _error != null
+            ? ListView(padding: const EdgeInsets.symmetric(horizontal: 20), children: [
+                title,
+                ErrorView(error: _error!, onRetry: _load),
+              ])
+            : babs == null
+                ? ListView(padding: const EdgeInsets.symmetric(horizontal: 20), children: const [title, LoadingView()])
+                : LayoutBuilder(builder: (context, size) {
+                    // Side by side needs height too: with a keyboard up (a dialog open) or very large text on
+                    // a landscape screen, the one-list phone layout is used instead.
+                    final wide = size.maxWidth >= AdminDashboardScreen.wideFrom && size.maxHeight >= 420;
+                    final header = _Totals(
+                      babs: babs,
+                      pending: _pending,
+                      onReview: _openReview,
+                      onImport: _openImport,
+                      onSources: _openSources,
+                      onRefresh: _load,
+                      onCreate: _createBab,
+                      wide: wide,
+                    );
+                    final list = _BabList(
+                      babs: babs,
+                      selectedId: wide ? _selectedId : null,
+                      onTap: (b) => wide ? setState(() => _selectedId = b.id) : _openOnPhone(b),
+                      // The title and totals scroll with the abwab (beside the open bab on wide screens): at large
+                      // text they are tall enough to leave the list no room.
+                      header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [title, header]),
+                    );
+                    if (!wide) return list;
+                    final selected = babs.where((b) => b.id == _selectedId).firstOrNull;
+                    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          SizedBox(width: 380, child: list),
+                          VerticalDivider(width: 1, color: context.colors.line),
+                          Expanded(
+                            child: selected == null
+                                // Scrolls when the pane is short (landscape, large text, a keyboard up for a dialog).
+                                ? const SingleChildScrollView(child: EmptyView(message: 'اختر بابًا لترى مقاطعه.'))
+                                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                                      child: Text(selected.name,
+                                          style: const TextStyle(
+                                              fontFamily: kDisplayFont, fontSize: 24, fontWeight: FontWeight.w800)),
                                     ),
-                                  ),
-                                ]),
-                        ),
-                      ]),
-                    ),
-                  ]);
-                }),
+                                    Expanded(
+                                      child: AdminBabView(
+                                        key: ValueKey(selected.id),
+                                        bab: selected,
+                                        onChanged: _replace,
+                                        onDeleted: () {
+                                          _selectedId = null;
+                                          _load();
+                                        },
+                                      ),
+                                    ),
+                                  ]),
+                          ),
+                        ]);
+                  }),
+      ),
     );
   }
 }
 
-/// Three numbers the admin checks first.
+/// What the admin checks first: the suggestions waiting (lit when there are some), two totals, the tools,
+/// and the heading of the abwab with "باب جديد".
 class _Totals extends StatelessWidget {
-  const _Totals({required this.babs, required this.pending, required this.onReview, required this.padding});
+  const _Totals({
+    required this.babs,
+    required this.pending,
+    required this.onReview,
+    required this.onImport,
+    required this.onSources,
+    required this.onRefresh,
+    required this.onCreate,
+    required this.wide,
+  });
 
   final List<AdminBab> babs;
   final int? pending;
   final VoidCallback onReview;
-  final EdgeInsets padding;
+  final VoidCallback onImport;
+  final VoidCallback onSources;
+  final VoidCallback onRefresh;
+  final VoidCallback onCreate;
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final published = babs.where((b) => b.published).length;
     final clips = babs.fold<int>(0, (sum, b) => sum + b.clipCount);
-    return Padding(
-      padding: padding,
-      child: Row(children: [
+    final waiting = (pending ?? 0) > 0;
+    final wait = Material(
+      color: colors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: waiting ? colors.accent : colors.line, width: waiting ? 1.5 : 1),
+      ),
+      shadowColor: colors.accent.withValues(alpha: 0.3),
+      elevation: waiting ? 4 : 0,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onReview,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+          child: Row(children: [
+            Text(pending == null ? '—' : '$pending',
+                style: TextStyle(
+                    fontFamily: kDisplayFont, fontSize: 30, fontWeight: FontWeight.w800, height: 1.3, color: colors.primary)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text('اقتراحات تنتظر المراجعة',
+                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: colors.ink)),
+            ),
+            Icon(Icons.chevron_right, color: colors.muted),
+          ]),
+        ),
+      ),
+    );
+    ButtonStyle tool() => TextButton.styleFrom(
+          backgroundColor: colors.chip,
+          foregroundColor: colors.ink,
+          iconColor: colors.primary,
+          minimumSize: const Size.fromHeight(56),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: kUiFont),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      wait,
+      const SizedBox(height: 10),
+      Row(children: [
         Expanded(child: _Stat(value: '$published / ${babs.length}', label: 'أبواب منشورة')),
         const SizedBox(width: 10),
         Expanded(child: _Stat(value: '$clips', label: 'مقاطع منشورة')),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _Stat(
-            value: pending == null ? '—' : '$pending',
-            label: 'اقتراحات تنتظر',
-            highlight: (pending ?? 0) > 0,
-            onTap: onReview,
-          ),
-        ),
       ]),
-    );
+      const SizedBox(height: 10),
+      ButtonRow(minWidth: 300, children: [
+        TextButton.icon(style: tool(), onPressed: onImport, icon: const Icon(Icons.upload_outlined), label: const Text('استيراد')),
+        TextButton.icon(style: tool(), onPressed: onSources, icon: const Icon(Icons.mic_none), label: const Text('المصادر')),
+        TextButton.icon(style: tool(), onPressed: onRefresh, icon: const Icon(Icons.refresh), label: const Text('تحديث')),
+      ]),
+      const SizedBox(height: 14),
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 10,
+        runSpacing: 8,
+        children: [
+          Text('الأبواب', style: TextStyle(fontFamily: kDisplayFont, fontSize: 19, fontWeight: FontWeight.w800, color: colors.ink)),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 18)),
+            onPressed: onCreate,
+            icon: const Icon(Icons.add),
+            label: const Text('باب جديد'),
+          ),
+        ],
+      ),
+      SizedBox(height: wide ? 12 : 10),
+    ]);
   }
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label, this.highlight = false, this.onTap});
+  const _Stat({required this.value, required this.label});
 
   final String value;
   final String label;
-  final bool highlight;
-  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Card(
-        color: highlight ? context.colors.pendingBg : null,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(value,
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: highlight ? context.colors.pendingFg : context.colors.primary)),
-              const SizedBox(height: 2),
-              Text(label, style: TextStyle(fontSize: 12, color: context.colors.muted)),
-            ]),
-          ),
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: context.colors.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: context.colors.line),
         ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(value,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                  fontFamily: kDisplayFont, fontSize: 24, fontWeight: FontWeight.w800, height: 1.4, color: context.colors.ink)),
+          Text(label, style: TextStyle(fontSize: 13.5, color: context.colors.muted)),
+        ]),
       );
 }
 
+/// The abwab as one grouped card, a line between each: name, clips, published or hidden. Each bab is its own list
+/// item (one tall item made scrolling to a bab, and screen readers, land in the wrong place).
 class _BabList extends StatelessWidget {
   const _BabList({required this.babs, required this.selectedId, required this.onTap, this.header});
 
@@ -272,41 +314,101 @@ class _BabList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const empty = EmptyView(message: 'لا توجد أبواب بعد. أضف أول باب.');
-    if (babs.isEmpty) {
-      return header == null
-          ? empty
-          : ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [header!, empty]);
-    }
     final first = header == null ? 0 : 1;
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+    if (babs.isEmpty) {
+      return ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
+        ?header,
+        const EmptyView(message: 'لا توجد أبواب بعد. أضف أول باب.'),
+      ]);
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       itemCount: babs.length + first,
-      separatorBuilder: (context, index) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         if (index < first) return header!;
-        final bab = babs[index - first];
-        return Card(
-          color: bab.id == selectedId ? context.colors.acceptedBg : null,
-          child: ListTile(
-            title: Text(bab.name,
-                style: const TextStyle(fontFamily: kDisplayFont, fontSize: 19, fontWeight: FontWeight.w700)),
-            // The status sits under the name: as a trailing pill it squeezed long names at large text.
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
-                Pill(
-                  text: bab.published ? 'منشور' : 'مخفي',
-                  background: bab.published ? context.colors.acceptedBg : context.colors.expiredBg,
-                  foreground: bab.published ? context.colors.acceptedFg : context.colors.expiredFg,
-                ),
-                Text(clipsLabel(bab.clipCount), style: const TextStyle(fontSize: 12.5)),
-              ]),
-            ),
-            onTap: () => onTap(bab),
-          ),
+        final i = index - first;
+        final bab = babs[i];
+        return _BabRow(
+          bab: bab,
+          selected: bab.id == selectedId,
+          isFirst: i == 0,
+          isLast: i == babs.length - 1,
+          onTap: () => onTap(bab),
         );
       },
+    );
+  }
+}
+
+/// One bab: a slice of the grouped card. Its outline is a 1px line around it: on top only for the first, and
+/// below each one, which is the line between two abwab.
+class _BabRow extends StatelessWidget {
+  const _BabRow({
+    required this.bab,
+    required this.selected,
+    required this.isFirst,
+    required this.isLast,
+    required this.onTap,
+  });
+
+  final AdminBab bab;
+  final bool selected;
+  final bool isFirst;
+  final bool isLast;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    // At large text a trailing pill squeezed long names into a narrow column: it then goes under the name.
+    final pillUnder = MediaQuery.textScalerOf(context).scale(14) / 14 > 1.3;
+    final pill = Pill(
+      text: bab.published ? 'منشور' : 'مخفي',
+      background: bab.published ? colors.acceptedBg : colors.expiredBg,
+      foreground: bab.published ? colors.acceptedFg : colors.expiredFg,
+    );
+    BorderRadius radius(double r) => BorderRadius.vertical(
+          top: Radius.circular(isFirst ? r : 0),
+          bottom: Radius.circular(isLast ? r : 0),
+        );
+    return ClipRRect(
+      borderRadius: radius(20),
+      child: ColoredBox(
+        color: colors.line,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(1, isFirst ? 1 : 0, 1, 1),
+          child: ClipRRect(
+            borderRadius: radius(19),
+            child: Material(
+              color: selected ? colors.chip : colors.card,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+                  child: Row(children: [
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(bab.name,
+                            style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.45, color: colors.ink)),
+                        if (pillUnder)
+                          Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                            pill,
+                            Text(clipsLabel(bab.clipCount), style: TextStyle(fontSize: 13.5, color: colors.muted)),
+                          ])
+                        else
+                          Text(clipsLabel(bab.clipCount), style: TextStyle(fontSize: 13.5, color: colors.muted)),
+                      ]),
+                    ),
+                    if (!pillUnder) ...[const SizedBox(width: 8), pill],
+                    const SizedBox(width: 4),
+                    Icon(Icons.chevron_right, size: 20, color: colors.muted),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -64,8 +64,9 @@ Set-Location $App
 # The design's fonts (SIL Open Font License), downloaded once into assets/fonts.
 $fontDir = Join-Path $App 'assets\fonts'
 $fonts = @(
-    @{ Family = 'Amiri'; Weights = @{ 400 = 'Amiri-Regular.ttf'; 700 = 'Amiri-Bold.ttf' } },
-    @{ Family = 'IBM Plex Sans Arabic'; Weights = @{ 400 = 'IBMPlexSansArabic-Regular.ttf'; 500 = 'IBMPlexSansArabic-Medium.ttf'; 600 = 'IBMPlexSansArabic-SemiBold.ttf'; 700 = 'IBMPlexSansArabic-Bold.ttf' } }
+    # Design 9 Siraj (doc 33): Noto Kufi Arabic for titles and names, Tajawal for everything else.
+    @{ Family = 'Noto Kufi Arabic'; Weights = @{ 500 = 'NotoKufiArabic-Medium.ttf'; 600 = 'NotoKufiArabic-SemiBold.ttf'; 700 = 'NotoKufiArabic-Bold.ttf'; 800 = 'NotoKufiArabic-ExtraBold.ttf' } },
+    @{ Family = 'Tajawal'; Weights = @{ 400 = 'Tajawal-Regular.ttf'; 500 = 'Tajawal-Medium.ttf'; 700 = 'Tajawal-Bold.ttf'; 800 = 'Tajawal-ExtraBold.ttf' } }
 )
 New-Item -ItemType Directory -Force -Path $fontDir | Out-Null
 $curl = Join-Path $env:SystemRoot 'System32\curl.exe'

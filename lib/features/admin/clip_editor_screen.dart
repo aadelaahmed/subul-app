@@ -45,6 +45,9 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
   int? _sourceId;
   bool _published = true;
 
+  /// «استخدم صورة الفيديو»: on for new clips (the link's picture); off shows Subul's own.
+  bool _useVideoPicture = true;
+
   /// Short, medium or long: the clip's current one, or the admin's pick. Computed by the server otherwise.
   ClipLength? _length;
 
@@ -108,6 +111,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
           _from.text = clock(clip.clip.startSec);
           _to.text = clip.clip.endSec == null ? '' : clock(clip.clip.endSec!);
           _published = clip.published;
+          _useVideoPicture = clip.clip.useVideoPicture;
           _length = clip.clip.length;
           _babIds
             ..clear()
@@ -172,6 +176,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
           summary: summary.isEmpty ? null : summary,
           length: _lengthPicked ? _length : null,
           published: _published,
+          useVideoPicture: _useVideoPicture,
           babIds: _babIds.toList(),
         );
       } else {
@@ -185,6 +190,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
             summary: summary.isEmpty ? null : summary,
             length: _lengthPicked ? _length : null,
             published: _published,
+            useVideoPicture: _useVideoPicture,
             babIds: _babIds.toList());
       }
       messenger.showSnackBar(SnackBar(content: Text(_isNew ? 'أُضيف المقطع' : 'حُفظ المقطع')));
@@ -268,23 +274,38 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final babs = _babs;
     final videoTitle = _resolved?.video.title ?? _video?.title;
     final videoLength = _resolved?.video.durationSec ?? _video?.durationSec;
+    final hasLink = _resolved != null || _video != null;
+    final picture = _resolved?.video.thumbnailUrl ?? _video?.thumbnailUrl;
+    final header = PageHeader(
+      title: _isNew ? 'مقطع جديد' : 'تعديل المقطع',
+      back: true,
+      padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
+      actions: [
+        if (!_isNew)
+          IconButton(
+            tooltip: 'حذف المقطع',
+            style: squareIconButton(context).copyWith(foregroundColor: WidgetStatePropertyAll(colors.error)),
+            icon: const Icon(Icons.delete_outline),
+            onPressed: _delete,
+          ),
+      ],
+    );
+    const padding = EdgeInsets.fromLTRB(20, 0, 20, 32);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_isNew ? 'مقطع جديد' : 'تعديل المقطع', style: const TextStyle(fontWeight: FontWeight.w700)),
-        actions: [
-          if (!_isNew) IconButton(tooltip: 'حذف المقطع', icon: const Icon(Icons.delete_outline), onPressed: _delete),
-        ],
-      ),
-      body: _loadError != null
-          ? ErrorView(error: _loadError!, onRetry: _load)
+      body: LitBody(
+        child: _loadError != null
+          ? ListView(padding: padding, children: [header, ErrorView(error: _loadError!, onRetry: _load)])
           : babs == null
-              ? const LoadingView()
+              ? ListView(padding: padding, children: [header, const LoadingView()])
               : Form(
                   key: _form,
-                  child: FormScroll(padding: const EdgeInsets.fromLTRB(16, 0, 16, 32), children: [
+                  child: FormScroll(padding: padding, children: [
+                    header,
+                    const SizedBox(height: 8),
                     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Expanded(
                         child: LinkField(
@@ -336,13 +357,37 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                         ),
                       ],
                     ],
-                    if (videoTitle != null || videoLength != null) ...[
-                      const SizedBox(height: 12),
+                    if (hasLink) ...[
+                      const SizedBox(height: 14),
                       Card(
-                        child: ListTile(
-                          leading: Icon(Icons.smart_display_outlined, color: context.colors.primary),
-                          title: Text(videoTitle ?? 'فيديو بدون عنوان من يوتيوب'),
-                          subtitle: videoLength == null ? null : Text('المدة ${clock(videoLength)}'),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                            if (videoTitle != null || videoLength != null) ...[
+                              Padding(
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                child: Row(children: [
+                                  Icon(Icons.smart_display_outlined, color: colors.ink),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                      Text(videoTitle ?? 'فيديو بدون عنوان من يوتيوب',
+                                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: colors.ink)),
+                                      if (videoLength != null)
+                                        Text('المدة ${clock(videoLength)}', style: TextStyle(color: colors.muted)),
+                                    ]),
+                                  ),
+                                ]),
+                              ),
+                              Divider(height: 1, thickness: 1, color: colors.line),
+                              const SizedBox(height: 4),
+                            ],
+                            PictureChoice(
+                              picture: picture,
+                              use: _useVideoPicture,
+                              onChanged: (v) => setState(() => _useVideoPicture = v),
+                            ),
+                          ]),
                         ),
                       ),
                     ],
@@ -422,6 +467,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                     ),
                   ]),
                 ),
+      ),
     );
   }
 }

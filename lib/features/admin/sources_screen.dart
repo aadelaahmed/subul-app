@@ -86,61 +86,87 @@ class _SourcesScreenState extends State<SourcesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     // Screen width in "unscaled" pixels: with a large font the labelled button no longer fits.
     final roomy = MediaQuery.sizeOf(context).width / (MediaQuery.textScalerOf(context).scale(14) / 14);
+    final header = PageHeader(
+      title: 'المصادر',
+      back: true,
+      padding: const EdgeInsets.fromLTRB(0, 12, 0, 12),
+      actions: [
+        if (roomy >= 300)
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 18)),
+            onPressed: () => _edit(),
+            icon: const Icon(Icons.add),
+            label: const Text('مصدر جديد'),
+          )
+        else
+          IconButton.filled(tooltip: 'مصدر جديد', icon: const Icon(Icons.add), onPressed: () => _edit()),
+      ],
+    );
+    const padding = EdgeInsets.fromLTRB(20, 0, 20, 24);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('المصادر', style: TextStyle(fontWeight: FontWeight.w700)),
-        actions: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 12),
-            child: roomy >= 300
-                ? FilledButton.icon(
-                    style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-                    onPressed: () => _edit(),
-                    icon: const Icon(Icons.add),
-                    label: const Text('مصدر جديد'),
-                  )
-                : IconButton.filled(tooltip: 'مصدر جديد', icon: const Icon(Icons.add), onPressed: () => _edit()),
-          ),
-        ],
-      ),
-      body: FutureBuilder<List<Source>>(
-        future: _sources,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return const LoadingView();
-          if (snap.hasError) return ErrorView(error: snap.error!, onRetry: _reload);
-          final sources = snap.data!;
-          if (sources.isEmpty) {
-            return const EmptyView(
-                message: 'لا توجد مصادر بعد. أضف البرنامج أو القناة التي تأخذ منها المقاطع، مثل بودكاست وعي.');
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            itemCount: sources.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 10),
-            itemBuilder: (context, i) {
-              final s = sources[i];
-              return Card(
-                child: ListTile(
-                  contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 6, 4, 6),
-                  title: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: Text(
-                    [s.description, s.url].whereType<String>().where((t) => t.isNotEmpty).join('\n'),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
+      body: LitBody(
+        child: FutureBuilder<List<Source>>(
+          future: _sources,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return ListView(padding: padding, children: [header, const LoadingView()]);
+            }
+            if (snap.hasError) {
+              return ListView(padding: padding, children: [header, ErrorView(error: snap.error!, onRetry: _reload)]);
+            }
+            final sources = snap.data!;
+            if (sources.isEmpty) {
+              return ListView(padding: padding, children: [
+                header,
+                const EmptyView(
+                    message: 'لا توجد مصادر بعد. أضف البرنامج أو القناة التي تأخذ منها المقاطع، مثل بودكاست وعي.'),
+              ]);
+            }
+            return ListView.separated(
+              padding: padding,
+              itemCount: sources.length + 1,
+              separatorBuilder: (context, index) => SizedBox(height: index == 0 ? 0 : 12),
+              itemBuilder: (context, i) {
+                if (i == 0) return header;
+                final s = sources[i - 1];
+                final about = [s.description, s.url].whereType<String>().where((t) => t.isNotEmpty);
+                return Card(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(kCardRadius),
+                    onTap: () => _edit(s),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 14, 14),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(s.name,
+                                style: TextStyle(
+                                    fontFamily: kDisplayFont, fontSize: 18, fontWeight: FontWeight.w800, height: 1.5, color: colors.ink)),
+                            for (final t in about)
+                              Text(t,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 14, height: 1.6, color: colors.muted)),
+                          ]),
+                        ),
+                        const SizedBox(width: 10),
+                        IconButton(
+                          tooltip: 'حذف ${s.name}',
+                          style: squareIconButton(context),
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => _delete(s),
+                        ),
+                      ]),
+                    ),
                   ),
-                  onTap: () => _edit(s),
-                  trailing: IconButton(
-                    tooltip: 'حذف ${s.name}',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _delete(s),
-                  ),
-                ),
-              );
-            },
-          );
-        },
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

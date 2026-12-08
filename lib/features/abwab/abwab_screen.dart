@@ -9,11 +9,12 @@ import '../../models/models.dart';
 import '../../notifications/reminders_screen.dart';
 import '../bab/bab_screen.dart';
 
-/// Home: every published bab, in the admin's order. Tapping one opens its clips.
+/// Home (design 9 «السراج», screens 1–2): the lamp's light at the top, «نورٌ لكل حال», then every published bab in
+/// the admin's order, one card per row with a glowing amber edge. Tapping one opens its clips.
 class AbwabScreen extends StatefulWidget {
   const AbwabScreen({super.key, this.onAccount});
 
-  /// The account button in the header (the shell switches to the account tab).
+  /// Kept for callers; the account is the third tab (the design has no account button in the header).
   final VoidCallback? onAccount;
 
   @override
@@ -40,127 +41,88 @@ class _AbwabScreenState extends State<AbwabScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: RefreshIndicator(
-        onRefresh: _reload,
-        child: CustomScrollView(slivers: [
-          SliverToBoxAdapter(child: _Header(onAccount: widget.onAccount)),
-          const SliverToBoxAdapter(child: ReminderPromptCard()),
-          FutureBuilder<List<Bab>>(
-            future: _babs,
-            builder: (context, snap) {
-              if (snap.connectionState != ConnectionState.done) {
-                return const SliverToBoxAdapter(child: LoadingView());
-              }
-              if (snap.hasError) {
-                return SliverToBoxAdapter(child: ErrorView(error: snap.error!, onRetry: _reload));
-              }
-              final babs = snap.data!;
-              if (babs.isEmpty) {
-                return const SliverToBoxAdapter(child: EmptyView(message: 'لا توجد أبواب منشورة بعد.'));
-              }
-              return SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
-                sliver: _BabGrid(babs: babs),
-              );
-            },
-          ),
-        ]),
+    return Stack(children: [
+      const LampGlow(),
+      SafeArea(
+        child: RefreshIndicator(
+          onRefresh: _reload,
+          child: CustomScrollView(slivers: [
+            const SliverToBoxAdapter(child: _Header()),
+            const SliverToBoxAdapter(child: ReminderPromptCard()),
+            FutureBuilder<List<Bab>>(
+              future: _babs,
+              builder: (context, snap) {
+                if (snap.connectionState != ConnectionState.done) {
+                  return const SliverToBoxAdapter(child: LoadingView());
+                }
+                if (snap.hasError) {
+                  return SliverToBoxAdapter(child: ErrorView(error: snap.error!, onRetry: _reload));
+                }
+                final babs = snap.data!;
+                if (babs.isEmpty) {
+                  return const SliverToBoxAdapter(child: EmptyView(message: 'لا توجد أبواب منشورة بعد.'));
+                }
+                return SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                  sliver: SliverList.separated(
+                    itemCount: babs.length,
+                    separatorBuilder: (context, i) => const SizedBox(height: 12),
+                    itemBuilder: (context, i) => _BabCard(bab: babs[i]),
+                  ),
+                );
+              },
+            ),
+          ]),
+        ),
       ),
-    );
+    ]);
   }
 }
 
+/// The wordmark with the lamp, the two round buttons, and the greeting.
 class _Header extends StatelessWidget {
-  const _Header({this.onAccount});
-
-  final VoidCallback? onAccount;
+  const _Header();
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final round = IconButton.styleFrom(backgroundColor: colors.chip, foregroundColor: colors.ink);
     final appearance = AppScope.of(context).appearance;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 24, 22, 14),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
+          Icon(Icons.local_fire_department_outlined, size: 28, color: colors.primary),
+          const SizedBox(width: 6),
           Expanded(
             child: Text('سُبُل',
                 style: TextStyle(
-                    fontFamily: kDisplayFont, fontSize: 40, fontWeight: FontWeight.w700, color: colors.primary, height: 1.1)),
+                    fontFamily: kDisplayFont, fontSize: 26, fontWeight: FontWeight.w800, color: colors.ink, height: 1.3)),
           ),
-          if (AppScope.of(context).reminders?.supported ?? false) ...[
-            IconButton.filledTonal(
+          if (appearance != null) ...[
+            AppearanceButton(appearance: appearance, style: squareIconButton(context)),
+            const SizedBox(width: 8),
+          ],
+          if (AppScope.of(context).reminders?.supported ?? false)
+            IconButton(
               tooltip: 'التذكيرات',
-              style: round,
+              style: squareIconButton(context),
               onPressed: () =>
                   Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
               icon: const Icon(Icons.notifications_none),
             ),
-            const SizedBox(width: 8),
-          ],
-          if (appearance != null) ...[
-            AppearanceButton(appearance: appearance, style: round),
-            const SizedBox(width: 8),
-          ],
-          if (onAccount != null)
-            IconButton.filledTonal(
-              tooltip: 'حسابي',
-              style: round,
-              onPressed: onAccount,
-              icon: const Icon(Icons.person_outline),
-            ),
         ]),
-        const SizedBox(height: 6),
-        Text('ادخل الباب الذي تحتاجه الآن، وابدأ بمقطع قصير.',
-            style: TextStyle(fontSize: 15, color: colors.muted, height: 1.6)),
+        const SizedBox(height: 14),
+        const Text('نورٌ لكل حال',
+            style: TextStyle(fontFamily: kDisplayFont, fontSize: 28, fontWeight: FontWeight.w800, height: 1.4)),
+        const SizedBox(height: 4),
+        Text('اختر الباب الأقرب لحالك اليوم، وابدأ بمقطع قصير.',
+            style: TextStyle(fontSize: 16, color: colors.muted, height: 1.6)),
       ]),
     );
   }
 }
 
-/// The abwab as cards, two per row when they fit and one per row otherwise.
-///
-/// Cards take the height their text needs (no fixed tile height), so a long bab name or the phone's
-/// largest font size never overflows or gets cut: the two cards of a row share the taller height.
-class _BabGrid extends StatelessWidget {
-  const _BabGrid({required this.babs});
-
-  final List<Bab> babs;
-
-  static const _gap = 12.0;
-
-  /// The narrowest a card may be at normal text size; it grows with the user's font size.
-  static const _minCardWidth = 130.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(100) / 100;
-    return SliverLayoutBuilder(builder: (context, constraints) {
-      final twoFit = (constraints.crossAxisExtent - _gap) / 2 >= _minCardWidth * textScale;
-      final perRow = twoFit ? 2 : 1;
-      final rows = (babs.length / perRow).ceil();
-      return SliverList.builder(
-        itemCount: rows,
-        itemBuilder: (context, row) {
-          final first = row * perRow;
-          final Widget content = perRow == 1
-              ? _BabCard(bab: babs[first])
-              : IntrinsicHeight(
-                  child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Expanded(child: _BabCard(bab: babs[first])),
-                    const SizedBox(width: _gap),
-                    Expanded(child: first + 1 < babs.length ? _BabCard(bab: babs[first + 1]) : const SizedBox()),
-                  ]),
-                );
-          return Padding(padding: EdgeInsets.only(bottom: row == rows - 1 ? 0 : _gap), child: content);
-        },
-      );
-    });
-  }
-}
-
+/// One bab: its name, who it is for, and how many clips, with the lamp's glowing edge on the start side.
 class _BabCard extends StatelessWidget {
   const _BabCard({required this.bab});
 
@@ -168,37 +130,53 @@ class _BabCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return Card(
       child: InkWell(
         onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BabScreen(bab: bab))),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 116), // keeps short cards as tall as before
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween, // clip count at the bottom of a stretched card
-              children: [
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        child: Stack(children: [
+          PositionedDirectional(
+            start: 0,
+            top: 18,
+            bottom: 18,
+            child: Container(
+              width: 4,
+              decoration: BoxDecoration(
+                color: colors.accent,
+                borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(4)),
+                boxShadow: [BoxShadow(color: colors.accent, blurRadius: 14)],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 14, 16),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   // The full name, on as many lines as it needs: names are what people choose by.
                   Text(bab.name,
                       style: const TextStyle(
-                          fontFamily: kDisplayFont, fontSize: 21, fontWeight: FontWeight.w700, height: 1.3)),
+                          fontFamily: kDisplayFont, fontSize: 18, fontWeight: FontWeight.w700, height: 1.5)),
                   if ((bab.description ?? '').isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(bab.description!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12.5, color: context.colors.muted, height: 1.5)),
+                    const SizedBox(height: 2),
+                    Text(bab.description!, style: TextStyle(fontSize: 15, color: colors.muted, height: 1.55)),
                   ],
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    const GlowDot(),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(clipsLabel(bab.clipCount),
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.primary)),
+                    ),
+                  ]),
                 ]),
-                const SizedBox(height: 8),
-                Text(clipsLabel(bab.clipCount),
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.colors.primary)),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right, color: colors.muted), // mirrors in RTL: points to the start of reading
+            ]),
           ),
-        ),
+        ]),
       ),
     );
   }

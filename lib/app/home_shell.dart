@@ -11,6 +11,7 @@ import '../features/suggestions/my_suggestions_screen.dart';
 import '../models/models.dart';
 import '../notifications/reminders.dart';
 import 'app_scope.dart';
+import 'theme.dart';
 
 /// The three tabs of the design: الأبواب · اقتراحاتي · حسابي. Each tab keeps its place when you switch.
 ///
@@ -145,19 +146,82 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         listenable: pending ?? const _Never(),
         builder: (context, _) {
           final count = pending?.count ?? 0;
-          Widget badged(IconData icon) => count == 0 ? Icon(icon) : Badge.count(count: count, child: Icon(icon));
-          return NavigationBar(
-            selectedIndex: _tab,
-            onDestinationSelected: _select,
-            destinations: [
-              const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'الأبواب'),
-              const NavigationDestination(
-                  icon: Icon(Icons.list_alt_outlined), selectedIcon: Icon(Icons.list_alt), label: 'اقتراحاتي'),
-              NavigationDestination(
-                  icon: badged(Icons.person_outline), selectedIcon: badged(Icons.person), label: 'حسابي'),
-            ],
-          );
+          return _LampTabs(selected: _tab, onSelected: _select, tabs: [
+            (Icons.home_outlined, 'الأبواب', 0),
+            (Icons.list_alt_outlined, 'اقتراحاتي', 0),
+            (Icons.person_outline, 'حسابي', count),
+          ]);
         },
+      ),
+    );
+  }
+}
+
+/// The tab bar of design 9 «السراج»: the open tab's icon and label in amber, with a short glowing amber line above
+/// it. Labels stop growing at 130% text, like Material's bar, so three tabs always fit on the smallest phone.
+class _LampTabs extends StatelessWidget {
+  const _LampTabs({required this.selected, required this.onSelected, required this.tabs});
+
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  /// Icon, label and badge count (0: no badge).
+  final List<(IconData, String, int)> tabs;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: colors.navBar, border: Border(top: BorderSide(color: colors.line))),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
+            child: Row(children: [
+              for (final (i, (icon, label, badge)) in tabs.indexed)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: i == selected,
+                    child: InkWell(
+                      onTap: () => onSelected(i),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 64),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          Container(
+                            width: 30,
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: i == selected ? colors.accent : Colors.transparent,
+                              borderRadius: BorderRadius.circular(3),
+                              boxShadow: i == selected ? [BoxShadow(color: colors.accent, blurRadius: 12)] : null,
+                            ),
+                          ),
+                          const SizedBox(height: 9),
+                          Badge.count(
+                            count: badge,
+                            isLabelVisible: badge > 0,
+                            child: Icon(icon, color: i == selected ? colors.primary : colors.muted),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: i == selected ? FontWeight.w800 : FontWeight.w500,
+                                color: i == selected ? colors.primary : colors.muted,
+                              )),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
       ),
     );
   }

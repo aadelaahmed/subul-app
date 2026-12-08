@@ -66,8 +66,8 @@ void main() {
       expect(appearance.mode, ThemeMode.light);
     });
 
-    test('labels use the words of Android\'s own settings', () {
-      expect(Appearance.label(ThemeMode.system), 'الإعداد التلقائي للنظام');
+    test('labels are short enough to sit side by side on the switch', () {
+      expect(Appearance.label(ThemeMode.system), 'حسب الجهاز');
       expect(Appearance.label(ThemeMode.light), 'فاتح');
       expect(Appearance.label(ThemeMode.dark), 'داكن');
     });
@@ -118,7 +118,7 @@ void main() {
 
   group('Account › المظهر', () {
     Future<void> pick(WidgetTester tester, String label) async {
-      final option = find.widgetWithText(RadioListTile<ThemeMode>, label);
+      final option = find.text(label);
       await reveal(tester, option);
       await tester.tap(option);
       await tester.pumpAndSettle();
@@ -130,18 +130,18 @@ void main() {
           backend: FakeBackend(), session: await signedInSession(), appearance: appearance));
       await tester.pumpAndSettle();
       await reveal(tester, find.text('المظهر'));
-      final labels = tester
-          .widgetList<RadioListTile<ThemeMode>>(find.byType(RadioListTile<ThemeMode>))
-          .map((tile) => (tile.title as Text).data)
-          .toList();
-      expect(labels, ['الإعداد التلقائي للنظام', 'فاتح', 'داكن']);
-      expect(tester.widget<RadioGroup<ThemeMode>>(find.byType(RadioGroup<ThemeMode>)).groupValue, ThemeMode.system);
+      // Side by side, the phone's setting first: at the start, which is the right in Arabic.
+      final x = [for (final l in ['حسب الجهاز', 'فاتح', 'داكن']) tester.getCenter(find.text(l)).dx];
+      expect(x[0], greaterThan(x[1]));
+      expect(x[1], greaterThan(x[2]));
+      expect(tester.getSemantics(find.text('حسب الجهاز')), isSemantics(isSelected: true, isButton: true));
+      expect(tester.getSemantics(find.text('داكن')), isSemantics(isSelected: false));
 
       await pick(tester, 'داكن');
       expect(appearance.mode, ThemeMode.dark);
       expect(_brightnessOf(tester, AccountScreen), Brightness.dark);
 
-      await pick(tester, 'الإعداد التلقائي للنظام');
+      await pick(tester, 'حسب الجهاز');
       expect(appearance.mode, ThemeMode.system);
       expect(_brightnessOf(tester, AccountScreen), Brightness.light, reason: 'the test phone is in light mode');
     });
@@ -186,11 +186,21 @@ void main() {
           'expired pill': (c.expiredFg, c.expiredBg),
           'warning on cards': (c.warning, c.card),
           'reading text on cards': (c.body, c.card),
-          'short tag': (c.primary, c.thumb),
+          // The length tags (lengthColors).
+          'short tag': (c.acceptedFg, c.acceptedBg),
           'medium tag': (c.pendingFg, c.pendingBg),
-          'long tag': (c.body, c.chip),
-          'chosen length option': (c.ink, c.thumb),
-          'chosen option hint': (c.body, c.thumb),
+          'long tag': (c.ink, c.expiredBg),
+          'chosen length option': (c.ink, c.chip),
+          'chosen option hint': (c.body, c.chip),
+          // Siraj: the lit count line, the light/dark switch, red text (حذف الحساب), the tab bar.
+          'lit line on ground': (c.primary, c.ground),
+          'chosen switch option': (c.onAccent, c.accent),
+          'other switch options': (c.muted, c.chip),
+          'red text on ground': (c.error, c.ground),
+          'red text on cards': (c.error, c.card),
+          'open tab': (c.primary, c.navBar),
+          'other tabs': (c.muted, c.navBar),
+          'square buttons': (c.ink, c.chip),
         };
         for (final MapEntry(key: what, value: (fg, bg)) in pairs.entries) {
           expect(_contrast(fg, bg), greaterThanOrEqualTo(4.5), reason: '$name: $what');
