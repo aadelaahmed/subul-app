@@ -6,7 +6,6 @@ import '../../common/format.dart';
 import '../../common/messages.dart';
 import '../../common/link_icon.dart';
 import '../../common/widgets.dart';
-import '../../core/api_exception.dart';
 import '../../models/models.dart';
 import 'admin_babs_screen.dart';
 import 'clip_editor_screen.dart';
@@ -26,20 +25,20 @@ class _AdminBabScreenState extends State<AdminBabScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: PageBody(
-          child: AdminBabView(
-            bab: _bab,
-            top: PageHeader(
-              title: _bab.name,
-              back: true,
-              padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
-              footer: CountLine('${clipsLabel(_bab.clipCount)} · ${_bab.published ? 'منشور' : 'مخفي'}'),
-            ),
-            onChanged: (b) => setState(() => _bab = b),
-            onDeleted: () => Navigator.of(context).pop(),
-          ),
+    body: PageBody(
+      child: AdminBabView(
+        bab: _bab,
+        top: PageHeader(
+          title: _bab.name,
+          back: true,
+          padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
+          footer: CountLine('${clipsLabel(_bab.clipCount)} · ${_bab.published ? 'منشور' : 'مخفي'}'),
         ),
-      );
+        onChanged: (b) => setState(() => _bab = b),
+        onDeleted: () => Navigator.of(context).pop(),
+      ),
+    ),
+  );
 }
 
 /// One bab for the admin: publish or hide it, edit it, add items, and drag its items into order.
@@ -70,6 +69,9 @@ class _AdminBabViewState extends State<AdminBabView> {
   /// Clips whose show/hide switch is waiting for the server.
   final Set<int> _saving = {};
 
+  /// The clips ticked for deleting together (doc 39); null: not choosing.
+  Set<int>? _chosen;
+
   @override
   void initState() {
     super.initState();
@@ -89,8 +91,14 @@ class _AdminBabViewState extends State<AdminBabView> {
   Future<void> _save(BabForm form) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final saved = await AppScope.of(context).admin.updateBab(_bab.id,
-          slug: form.slug, name: form.name, description: form.description, sortOrder: form.sortOrder, published: form.published);
+      final saved = await AppScope.of(context).admin.updateBab(
+        _bab.id,
+        slug: form.slug,
+        name: form.name,
+        description: form.description,
+        sortOrder: form.sortOrder,
+        published: form.published,
+      );
       setState(() => _bab = saved);
       widget.onChanged?.call(saved);
     } catch (e) {
@@ -107,9 +115,14 @@ class _AdminBabViewState extends State<AdminBabView> {
       builder: (_) => BabFormDialog(
         initial: _bab,
         onSave: (form) async {
-          saved = await admin.updateBab(_bab.id,
-              slug: form.slug, name: form.name, description: form.description, sortOrder: form.sortOrder,
-              published: form.published);
+          saved = await admin.updateBab(
+            _bab.id,
+            slug: form.slug,
+            name: form.name,
+            description: form.description,
+            sortOrder: form.sortOrder,
+            published: form.published,
+          );
         },
       ),
     );
@@ -119,42 +132,55 @@ class _AdminBabViewState extends State<AdminBabView> {
     widget.onChanged?.call(bab);
   }
 
+  /// Deletes the bab, with the clips that are only in it (doc 39): the dialog first says how many go with it.
   Future<void> _delete() async {
     final messenger = ScaffoldMessenger.of(context);
     final admin = AppScope.of(context).admin;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('حذف ${_bab.name}؟'),
-        content: const Text('يُحذف الباب نهائيًا ولا يمكن التراجع. إن أردت إيقافه مؤقتًا فأخفِه بدل حذفه.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
-          FilledButton(
-            style: FilledButton.styleFrom(
-                backgroundColor: context.colors.danger, foregroundColor: Colors.white, minimumSize: const Size(88, 44)),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
-    );
-    if (sure != true || !mounted) return;
     try {
-      await admin.deleteBab(_bab.id);
+      final going = await admin.deleteBabs([_bab.id], dryRun: true);
+      if (!mounted) return;
+      final sure = await confirmDelete(context, title: 'حذف ${_bab.name}؟', body: deleteBabsBody(going));
+      if (!sure || !mounted) return;
+      await admin.deleteBabs([_bab.id]);
       messenger.showSnackBar(SnackBar(content: Text('حُذف ${_bab.name}')));
       widget.onDeleted?.call();
-    } on ApiException catch (e) {
-      // 409: clips were added meanwhile (the server says so), or suggestions point to this bab.
-      final hasClips = e.message.contains('are only in this bab');
-      messenger.showSnackBar(SnackBar(
-          content: Text(errorMessage(e,
-              conflict: hasClips ? null : 'لا يمكن حذف هذا الباب لأن اقتراحات تشير إليه. أخفِه بدل حذفه.'))));
-      if (hasClips) await _loadClips();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
     }
   }
 
-  Future<void> _togglePublished(bool published) => _save(BabForm(
-      slug: _bab.slug, name: _bab.name, description: _bab.description, sortOrder: _bab.sortOrder, published: published));
+  /// Deletes the ticked clips together (doc 39), after one confirm.
+  Future<void> _deleteChosen() async {
+    final chosen = _chosen;
+    if (chosen == null || chosen.isEmpty) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final admin = AppScope.of(context).admin;
+    final sure = await confirmDelete(
+      context,
+      title: chosen.length == 1 ? 'حذف مقطع واحد؟' : 'حذف ${chosen.length} مقاطع؟',
+      body: 'تُحذف نهائيًا من كل الأبواب ولا يمكن التراجع. ما جاء من اقتراح مقبول يبقى اقتراحه عند صاحبه، بلا مقطع.',
+    );
+    if (!sure || !mounted) return;
+    try {
+      final n = await admin.deleteClips(chosen.toList());
+      messenger.showSnackBar(SnackBar(content: Text(n == 1 ? 'حُذف مقطع واحد' : 'حُذف $n مقاطع')));
+      setState(() => _chosen = null);
+      await _loadClips();
+      _reportClipCount();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+    }
+  }
+
+  Future<void> _togglePublished(bool published) => _save(
+    BabForm(
+      slug: _bab.slug,
+      name: _bab.name,
+      description: _bab.description,
+      sortOrder: _bab.sortOrder,
+      published: published,
+    ),
+  );
 
   Future<void> _reorder(int oldIndex, int newIndex) async {
     final before = List<RankedClip>.of(_clips!);
@@ -173,9 +199,11 @@ class _AdminBabViewState extends State<AdminBabView> {
   }
 
   Future<void> _openEditor({int? clipId}) async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ClipEditorScreen(clipId: clipId, babId: _bab.id),
-    ));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ClipEditorScreen(clipId: clipId, babId: _bab.id),
+      ),
+    );
     if (!mounted) return;
     await _loadClips();
     _reportClipCount();
@@ -184,15 +212,17 @@ class _AdminBabViewState extends State<AdminBabView> {
   /// Tells a list beside this view how many clips users now see in the bab.
   void _reportClipCount() {
     final published = _clips?.where((c) => c.published).length ?? _bab.clipCount;
-    widget.onChanged?.call(AdminBab(
-      id: _bab.id,
-      slug: _bab.slug,
-      name: _bab.name,
-      description: _bab.description,
-      sortOrder: _bab.sortOrder,
-      published: _bab.published,
-      clipCount: published,
-    ));
+    widget.onChanged?.call(
+      AdminBab(
+        id: _bab.id,
+        slug: _bab.slug,
+        name: _bab.name,
+        description: _bab.description,
+        sortOrder: _bab.sortOrder,
+        published: _bab.published,
+        clipCount: published,
+      ),
+    );
   }
 
   /// A clip's switch: shows the change at once and puts it back if the server refuses.
@@ -207,9 +237,9 @@ class _AdminBabViewState extends State<AdminBabView> {
       await admin.setClipPublished(c.clip.id, published);
       if (!mounted) return;
       messenger.hideCurrentSnackBar(); // quick toggles: the latest message, not a queue of them
-      messenger.showSnackBar(SnackBar(
-        content: Text(published ? 'المقطع ظاهر للمستخدمين الآن.' : 'أُخفي المقطع عن المستخدمين.'),
-      ));
+      messenger.showSnackBar(
+        SnackBar(content: Text(published ? 'المقطع ظاهر للمستخدمين الآن.' : 'أُخفي المقطع عن المستخدمين.')),
+      );
       _reportClipCount();
     } catch (e) {
       if (mounted) setState(() => _markPublished(c.clip.id, !published));
@@ -227,10 +257,12 @@ class _AdminBabViewState extends State<AdminBabView> {
     try {
       final saved = await admin.setClipLength(c.clip.id, to);
       if (!mounted) return;
-      setState(() => _clips = [
-            for (final x in _clips ?? const <RankedClip>[])
-              x.clip.id == c.clip.id ? RankedClip(clip: saved.clip, sortKey: x.sortKey, published: x.published) : x,
-          ]);
+      setState(
+        () => _clips = [
+          for (final x in _clips ?? const <RankedClip>[])
+            x.clip.id == c.clip.id ? RankedClip(clip: saved.clip, sortKey: x.sortKey, published: x.published) : x,
+        ],
+      );
       messenger.hideCurrentSnackBar();
       messenger.showSnackBar(SnackBar(content: Text('صار «${c.clip.title}» ${to.choice}.')));
     } catch (e) {
@@ -241,9 +273,9 @@ class _AdminBabViewState extends State<AdminBabView> {
   }
 
   void _markPublished(int clipId, bool published) => _clips = [
-        for (final c in _clips ?? const <RankedClip>[])
-          c.clip.id == clipId ? RankedClip(clip: c.clip, sortKey: c.sortKey, published: published) : c,
-      ];
+    for (final c in _clips ?? const <RankedClip>[])
+      c.clip.id == clipId ? RankedClip(clip: c.clip, sortKey: c.sortKey, published: published) : c,
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -251,70 +283,106 @@ class _AdminBabViewState extends State<AdminBabView> {
     final clips = _clips;
     // The bab's settings scroll with its clips, so a large font or a short (landscape) screen
     // never squeezes the list to nothing.
-    final header = Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-      ?widget.top,
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('منشور', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: colors.ink)),
-                subtitle: Text(_bab.published ? 'يظهر للمستخدمين' : 'مخفي عن المستخدمين',
-                    style: TextStyle(color: colors.muted)),
-                value: _bab.published,
-                onChanged: _togglePublished,
-              ),
-              if (_bab.description != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(_bab.description!, style: TextStyle(fontSize: 15, color: colors.muted, height: 1.6)),
-                ),
-              ButtonRow(flex: const [1, 0], minWidth: 300, spacing: 10, children: [
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-                  onPressed: () => _openEditor(),
-                  icon: const Icon(Icons.add),
-                  label: const Text('أضف مقطعًا'),
-                ),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
-                  onPressed: _edit,
-                  icon: const Icon(Icons.edit_outlined, size: 18),
-                  label: const Text('تعديل الباب'),
-                ),
-              ]),
-            ]),
-          ),
-        ),
-      ),
-      if (clips != null && clips.length > 1)
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ?widget.top,
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
-          child: Text('اسحب المقاطع لترتيبها كما تظهر للمستخدمين',
-              style: TextStyle(fontSize: 14, color: colors.muted)),
-        ),
-    ]);
-    const padding = EdgeInsets.fromLTRB(20, 0, 20, 24);
-    if (_error != null) return ListView(padding: padding, children: [header, ErrorView(error: _error!, onRetry: _loadClips)]);
-    if (clips == null) return ListView(padding: padding, children: [header, const LoadingView()]);
-    if (clips.isEmpty) {
-      return ListView(padding: padding, children: [
-        header,
-        const EmptyView(message: 'لا مقاطع في هذا الباب بعد. أضف أول مقطع.'),
-        if (widget.onDeleted != null)
-          Center(
-            child: TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: colors.error),
-              onPressed: _delete,
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('حذف هذا الباب'),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      'منشور',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: colors.ink),
+                    ),
+                    subtitle: Text(
+                      _bab.published ? 'يظهر للمستخدمين' : 'مخفي عن المستخدمين',
+                      style: TextStyle(color: colors.muted),
+                    ),
+                    value: _bab.published,
+                    onChanged: _togglePublished,
+                  ),
+                  if (_bab.description != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(_bab.description!, style: TextStyle(fontSize: 15, color: colors.muted, height: 1.6)),
+                    ),
+                  ButtonRow(
+                    flex: const [1, 0],
+                    minWidth: 300,
+                    spacing: 10,
+                    children: [
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+                        onPressed: () => _openEditor(),
+                        icon: const Icon(Icons.add),
+                        label: const Text('أضف مقطعًا'),
+                      ),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(minimumSize: const Size(0, 52)),
+                        onPressed: _edit,
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('تعديل الباب'),
+                      ),
+                    ],
+                  ),
+                  if (widget.onDeleted != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(foregroundColor: colors.error, minimumSize: const Size(0, 48)),
+                        onPressed: _delete,
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('حذف هذا الباب'),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
-      ]);
+        ),
+        if (clips != null && clips.isNotEmpty)
+          SelectionBar(
+            chosen: _chosen?.length,
+            total: clips.length,
+            what: 'المقاطع',
+            onStart: () => setState(() => _chosen = {}),
+            onAll: () => setState(() => _chosen = {for (final c in clips) c.clip.id}),
+            onCancel: () => setState(() => _chosen = null),
+            onDelete: _deleteChosen,
+          ),
+        if (clips != null && clips.length > 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
+            child: Text(
+              'اسحب المقاطع لترتيبها كما تظهر للمستخدمين',
+              style: TextStyle(fontSize: 14, color: colors.muted),
+            ),
+          ),
+      ],
+    );
+    const padding = EdgeInsets.fromLTRB(20, 0, 20, 24);
+    if (_error != null) {
+      return ListView(padding: padding, children: [header, ErrorView(error: _error!, onRetry: _loadClips)]);
     }
+    if (clips == null) return ListView(padding: padding, children: [header, const LoadingView()]);
+    if (clips.isEmpty) {
+      return ListView(
+        padding: padding,
+        children: [
+          header,
+          const EmptyView(message: 'لا مقاطع في هذا الباب بعد. أضف أول مقطع.'),
+        ],
+      );
+    }
+    final chosen = _chosen;
     return ReorderableListView.builder(
       header: header,
       padding: padding,
@@ -329,7 +397,10 @@ class _AdminBabViewState extends State<AdminBabView> {
             index: i,
             item: c,
             busy: _saving.contains(c.clip.id),
-            onOpen: () => _openEditor(clipId: c.clip.id),
+            chosen: chosen?.contains(c.clip.id),
+            onOpen: chosen != null
+                ? () => setState(() => chosen.contains(c.clip.id) ? chosen.remove(c.clip.id) : chosen.add(c.clip.id))
+                : () => _openEditor(clipId: c.clip.id),
             onLength: (to) => _setLength(c, to),
             onPublished: (v) => _setClipPublished(c, v),
           ),
@@ -348,11 +419,15 @@ class _AdminClipRow extends StatelessWidget {
     required this.onOpen,
     required this.onLength,
     required this.onPublished,
+    this.chosen,
   });
 
   final int index;
   final RankedClip item;
   final bool busy;
+
+  /// Ticked for deleting (doc 39); null: the admin is not choosing, so the row has its drag handle.
+  final bool? chosen;
   final VoidCallback onOpen;
   final ValueChanged<ClipLength> onLength;
   final ValueChanged<bool> onPublished;
@@ -374,40 +449,62 @@ class _AdminClipRow extends StatelessWidget {
         onTap: onOpen,
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(6, 12, 10, 12),
-          child: Row(children: [
-            ReorderableDragStartListener(
-              index: index,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                child: Icon(Icons.drag_handle, color: colors.muted),
+          child: Row(
+            children: [
+              if (chosen != null)
+                Checkbox(value: chosen, onChanged: (_) => onOpen())
+              else
+                ReorderableDragStartListener(
+                  index: index,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                    child: Icon(Icons.drag_handle, color: colors.muted),
+                  ),
+                ),
+              Text(
+                '${index + 1}',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: colors.primary),
               ),
-            ),
-            Text('${index + 1}', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: colors.primary)),
-            const SizedBox(width: 10),
-            if (!narrow) ...[
-              VideoThumb(url: c.picture, width: 96, height: 54, radius: 14),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
+              if (!narrow) ...[
+                VideoThumb(url: c.picture, width: 96, height: 54, radius: 14),
+                const SizedBox(width: 12),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      c.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: kDisplayFont,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        height: 1.5,
+                        color: colors.ink,
+                      ),
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        LengthTag(length: c.length, onChanged: busy ? null : onLength),
+                        // Which links it has, so the admin sees the clips still missing their audio link.
+                        if (c.links.isNotEmpty) LinkMarks(links: c.links),
+                      ],
+                    ),
+                    Text(meta, style: TextStyle(fontSize: 13, color: colors.muted, height: 1.5)),
+                  ],
+                ),
+              ),
+              Tooltip(
+                message: item.published ? 'ظاهر للمستخدمين' : 'مخفي عن المستخدمين',
+                child: Switch(value: item.published, onChanged: busy ? null : onPublished),
+              ),
             ],
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(c.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontFamily: kDisplayFont, fontSize: 16, fontWeight: FontWeight.w700, height: 1.5, color: colors.ink)),
-                Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  LengthTag(length: c.length, onChanged: busy ? null : onLength),
-                  // Which links it has, so the admin sees the clips still missing their audio link.
-                  if (c.links.isNotEmpty) LinkMarks(links: c.links),
-                ]),
-                Text(meta, style: TextStyle(fontSize: 13, color: colors.muted, height: 1.5)),
-              ]),
-            ),
-            Tooltip(
-              message: item.published ? 'ظاهر للمستخدمين' : 'مخفي عن المستخدمين',
-              child: Switch(value: item.published, onChanged: busy ? null : onPublished),
-            ),
-          ]),
+          ),
         ),
       ),
     );

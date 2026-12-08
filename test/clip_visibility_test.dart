@@ -54,6 +54,11 @@ void main() {
       expect(find.text('أُخفي المقطع عن المستخدمين.'), findsOneWidget);
       expect(find.text('من 0:00 · مخفي'), findsNWidgets(2));
 
+      // The message would cover the next row's switch: it goes, as the person would wait for it.
+      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first)).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(switchOf('مقطع 6'));
+      await tester.pumpAndSettle();
       await tester.tap(switchOf('مقطع 6'));
       await tester.pumpAndSettle();
       expect(jsonDecode(backend.requests.last.body), {'published': true});

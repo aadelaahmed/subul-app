@@ -294,6 +294,7 @@ void main() {
     expect(find.text('قيد المراجعة'), findsOneWidget);
     expect(find.text('تنتهي المهلة بعد 6 أيام'), findsOneWidget);
     expect(find.text('قُبل'), findsOneWidget);
+    await reveal(tester, find.text('ملاحظة المشرف: موجود بالفعل'));
     expect(find.text('ملاحظة المشرف: موجود بالفعل'), findsOneWidget);
   });
 
@@ -326,48 +327,39 @@ void main() {
     expect(find.text('قيد المراجعة'), findsOneWidget);
   });
 
-  testWidgets('admin review accepts a suggestion as a new clip', (tester) async {
-    final backend = FakeBackend()
-      ..on('GET /api/v1/admin/submissions', [
-        {
-          'videoKey': 'youtube:dQw4w9WgXcQ', 'count': 1, 'earliestExpiresAt': '2026-12-09T18:00:00Z',
-          'existingClips': [],
-          'items': [
-            {
-              'id': 7, 'userId': 2, 'userName': 'سارة', 'url': 'https://youtu.be/dQw4w9WgXcQ',
-              'videoKey': 'youtube:dQw4w9WgXcQ', 'babId': 1, 'babName': 'باب الرجاء', 'startSec': 2430, 'endSec': null,
-              'reason': 'أعاد لي الأمل', 'status': 'pending', 'createdAt': '2026-12-02T18:00:00Z',
-              'expiresAt': '2026-12-09T18:00:00Z', 'reviewedBy': null, 'reviewedAt': null, 'reviewNote': null, 'clipId': null,
-            }
-          ],
-        }
-      ])
-      ..on('POST /api/v1/admin/submissions/7/accept', {
-        'id': 7, 'userId': 2, 'userName': 'سارة', 'url': 'u', 'videoKey': 'k', 'babId': 1, 'babName': 'b',
-        'reason': 'r', 'status': 'accepted', 'createdAt': '2026-12-02T18:00:00Z', 'expiresAt': '2026-12-09T18:00:00Z',
-        'clipId': 11,
-      });
+  testWidgets('admin review: a row opens the suggestion, and it is accepted there as a new clip', (tester) async {
+    final backend = FakeBackend();
+    onReview(backend, [submissionJson(7, startSec: 2430)]);
+    backend.on('POST /api/v1/admin/submissions/7/accept', {
+      ...submissionJson(7, status: 'accepted'),
+      'clipId': 11,
+    });
     await tester.pumpWidget(wrap(const ReviewScreen(), backend: backend, session: await signedInSession(admin: true)));
     await tester.pumpAndSettle();
     expect(find.text('أعاد لي الأمل'), findsOneWidget);
-    expect(find.text('من 40:30'), findsOneWidget);
+    expect(find.text('سارة · من 40:30'), findsOneWidget);
+    expect(find.text('قبول'), findsNothing, reason: 'no decision from the list');
 
-    await tester.tap(find.widgetWithText(FilledButton, 'قبول'));
-    await tester.pumpAndSettle();
+    await openReview(tester, 'أعاد لي الأمل');
+    await reveal(tester, find.widgetWithText(TextField, 'عنوان المقطع'));
     await tester.enterText(find.widgetWithText(TextField, 'عنوان المقطع'), 'الأمل بعد الشدة');
     await tester.pump();
     // The server could not compute this suggestion's length, so the admin must pick one.
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'قبول').last).onPressed, isNull);
-    await tester.ensureVisible(find.text('مقطع متوسط'));
-    await tester.pumpAndSettle();
+    await reveal(tester, find.widgetWithText(FilledButton, 'قبول'));
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'قبول')).onPressed, isNull);
+    await reveal(tester, find.text('مقطع متوسط'));
     await tester.tap(find.text('مقطع متوسط'));
     await tester.pump();
-    await tester.tap(find.widgetWithText(FilledButton, 'قبول').last);
+    await reveal(tester, find.widgetWithText(FilledButton, 'قبول'));
+    await tester.tap(find.widgetWithText(FilledButton, 'قبول'));
     await tester.pumpAndSettle();
 
-    final post = backend.requests.singleWhere((r) => r.method == 'POST');
-    expect(jsonDecode(post.body)['title'], 'الأمل بعد الشدة');
-    expect(jsonDecode(post.body)['length'], 'medium');
+    final post = backend.requests.singleWhere((r) => r.method == 'POST' && r.url.path.endsWith('/accept'));
+    final body = jsonDecode(post.body);
+    expect(body['title'], 'الأمل بعد الشدة');
+    expect(body['length'], 'medium');
+    expect(body['version'], 1, reason: 'the version the decision was taken on');
+    expect(body['babIds'], [1]);
     expect(find.text('قُبل الاقتراح'), findsOneWidget);
   });
 

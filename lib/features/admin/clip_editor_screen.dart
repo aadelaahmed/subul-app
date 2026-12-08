@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
@@ -82,6 +84,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     for (final c in [_url, _audioUrl, _from, _to]) {
       c.addListener(_timesChanged);
     }
+    _url.addListener(_linkChanged);
+    _audioUrl.addListener(_linkChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
@@ -91,6 +95,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
 
   @override
   void dispose() {
+    _autoResolve?.cancel();
     for (final c in [_url, _audioUrl, _title, _summary, _from, _to]) {
       c.dispose();
     }
@@ -131,9 +136,11 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     }
   }
 
-  /// Looks the link up (the video link, else the audio link): finds or creates its row and reads its title and
-  /// length from YouTube.
-  Future<void> _resolve() async {
+  /// Looks the link up (the video link, else the audio link): finds or creates its row and reads its title, picture
+  /// and length (YouTube; SoundCloud and Spotify artwork). The form fills itself from it (doc 39): the title when it is
+  /// empty, the start written in the link; the admin changes what they like before saving. [quiet]: when it runs by
+  /// itself after a link is pasted, a failure says nothing (the admin can still type everything).
+  Future<void> _resolve({bool quiet = false}) async {
     final audio = _url.text.trim().isEmpty;
     final url = audio ? _audioUrl.text.trim() : _url.text.trim();
     if (url.isEmpty) return;
@@ -143,15 +150,34 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
       final resolved = await AppScope.of(context)
           .admin
           .resolveVideo(url, sourceId: _sourceId, kind: audio ? LinkKind.audio : LinkKind.video);
+      if (!mounted) return;
       setState(() {
         _resolved = resolved;
         if (_from.text.trim().isEmpty && resolved.startSecInLink != null) _from.text = clock(resolved.startSecInLink!);
+        final title = resolved.video.title;
+        if (_title.text.trim().isEmpty && title != null) _title.text = title;
       });
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+      if (!quiet) messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  /// A new clip's link pasted or typed: its details are read by themselves a moment later (doc 39).
+  Timer? _autoResolve;
+  String _resolvedLink = '';
+
+  void _linkChanged() {
+    if (!_isNew) return;
+    final link = (_url.text.trim().isNotEmpty ? _url.text : _audioUrl.text).trim();
+    if (link == _resolvedLink || Uri.tryParse(link)?.hasAuthority != true) return;
+    _autoResolve?.cancel();
+    _autoResolve = Timer(const Duration(milliseconds: 800), () {
+      if (!mounted || _busy) return;
+      _resolvedLink = link;
+      _resolve(quiet: true);
+    });
   }
 
   Future<void> _pickPicture() async {

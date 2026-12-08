@@ -277,62 +277,65 @@ void main() {
 
   group('admin', () {
     Map<String, dynamic> suggestion({String? url, String? audioUrl}) => {
-          'id': 7, 'userId': 2, 'userName': 'سارة', 'url': url, 'audioUrl': audioUrl,
-          'videoKey': url == null ? null : 'youtube:dQw4w9WgXcQ', 'audioKey': audioUrl == null ? null : 'other:$soundcloud',
-          'babId': 1, 'babName': 'باب الرجاء', 'startSec': 60, 'endSec': 600, 'length': 'medium', 'reason': null,
-          'status': 'pending', 'createdAt': '2026-12-02T18:00:00Z', 'expiresAt': '2026-12-09T18:00:00Z',
+          ...submissionJson(7, url: url, audioUrl: audioUrl, startSec: 60, endSec: 600, length: 'medium'),
+          'videoKey': url == null ? null : 'youtube:dQw4w9WgXcQ',
+          'audioKey': audioUrl == null ? null : 'other:$soundcloud',
         };
 
-    Future<FakeBackend> openReview(WidgetTester tester, Map<String, dynamic> item) async {
+    // The list, then the review page (doc 39): the decision is taken on the page.
+    Future<FakeBackend> openReviewPage(WidgetTester tester, Map<String, dynamic> item) async {
       final backend = FakeBackend()
-        ..on('GET /api/v1/admin/submissions', [
-          {
-            'videoKey': item['videoKey'] ?? item['audioKey'], 'count': 1, 'earliestExpiresAt': '2026-12-09T18:00:00Z',
-            'existingClips': [], 'items': [item],
-          }
-        ])
         ..on('POST /api/v1/admin/submissions/7/accept', {...item, 'status': 'accepted', 'clipId': 11});
+      onReview(backend, [item]);
       await tester.pumpWidget(wrap(const ReviewScreen(), backend: backend, session: await signedInSession(admin: true)));
       await tester.pumpAndSettle();
+      await openReview(tester, 'أعاد لي الأمل');
       return backend;
     }
 
-    testWidgets('the review card shows an audio-only suggestion\'s link with the listen icon', (tester) async {
-      await openReview(tester, suggestion(audioUrl: soundcloud));
-      expect(find.text(soundcloud), findsOneWidget);
+    Finder acceptButton() => find.widgetWithText(FilledButton, 'قبول');
+
+    Future<void> typeInto(WidgetTester tester, String label, String text) async {
+      await reveal(tester, find.widgetWithText(TextField, label));
+      await tester.enterText(find.widgetWithText(TextField, label), text);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the review page shows an audio-only suggestion\'s link with the listen icon', (tester) async {
+      await openReviewPage(tester, suggestion(audioUrl: soundcloud));
+      final line = find.byType(LinkLine);
+      await reveal(tester, line);
+      expect(find.descendant(of: line, matching: find.text(soundcloud)), findsOneWidget);
       expect(find.byTooltip('افتح الرابط السمعي'), findsOneWidget);
-      expect(find.descendant(of: find.byType(LinkLine), matching: find.byIcon(Icons.headphones_rounded)), findsOneWidget);
+      expect(find.descendant(of: line, matching: find.byIcon(Icons.headphones_rounded)), findsOneWidget);
     });
 
     testWidgets('the admin adds the video link while accepting an audio-only suggestion', (tester) async {
-      final backend = await openReview(tester, suggestion(audioUrl: soundcloud));
-      await tester.tap(find.widgetWithText(FilledButton, 'قبول'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'عنوان المقطع'), 'الأمل');
-      await tester.enterText(find.widgetWithText(TextField, 'رابط الفيديو'), youtube);
-      await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, 'قبول').last);
+      final backend = await openReviewPage(tester, suggestion(audioUrl: soundcloud));
+      await typeInto(tester, 'عنوان المقطع', 'الأمل');
+      await typeInto(tester, 'رابط الفيديو', youtube);
+      await reveal(tester, acceptButton());
+      await tester.tap(acceptButton());
       await tester.pumpAndSettle();
 
-      final body = jsonDecode(backend.requests.singleWhere((r) => r.method == 'POST').body) as Map;
+      final body = jsonDecode(
+          backend.requests.singleWhere((r) => r.method == 'POST' && r.url.path.endsWith('/accept')).body) as Map;
       expect(body['url'], youtube);
       expect(body['audioUrl'], soundcloud);
     });
 
     testWidgets('clearing both links (or putting one in the wrong field) blocks accepting', (tester) async {
-      await openReview(tester, suggestion(url: youtube));
-      await tester.tap(find.widgetWithText(FilledButton, 'قبول'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.widgetWithText(TextField, 'عنوان المقطع'), 'الأمل');
-      await tester.enterText(find.widgetWithText(TextField, 'رابط الفيديو'), '');
-      await tester.pump();
-      expect(find.text(needOneLink), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'قبول').last).onPressed, isNull);
+      await openReviewPage(tester, suggestion(url: youtube));
+      await typeInto(tester, 'عنوان المقطع', 'الأمل');
+      await typeInto(tester, 'رابط الفيديو', '');
+      await reveal(tester, find.text(needOneLink));
+      await reveal(tester, acceptButton());
+      expect(tester.widget<FilledButton>(acceptButton()).onPressed, isNull);
 
-      await tester.enterText(find.widgetWithText(TextField, 'الرابط السمعي'), youtube);
-      await tester.pump();
-      expect(find.text('هذا رابط فيديو من يوتيوب: ضعه في خانة رابط الفيديو.'), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'قبول').last).onPressed, isNull);
+      await typeInto(tester, 'الرابط السمعي', youtube);
+      await reveal(tester, find.text('هذا رابط فيديو من يوتيوب: ضعه في خانة رابط الفيديو.'));
+      await reveal(tester, acceptButton());
+      expect(tester.widget<FilledButton>(acceptButton()).onPressed, isNull);
     });
 
     testWidgets('the editor shows the clip\'s links, and removes one by sending it empty', (tester) async {

@@ -960,3 +960,108 @@ class ArchCard extends StatelessWidget {
     );
   }
 }
+
+/// Asks before deleting (doc 39): [title], [body] (what goes, and that it cannot be undone), «إلغاء» and a red
+/// «حذف». True only when the admin confirmed.
+Future<bool> confirmDelete(BuildContext context, {required String title, required String body}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: context.colors.danger, foregroundColor: Colors.white, minimumSize: const Size(88, 44)),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
+/// What deleting abwab takes with it, from the server's dry run: the clips only in them (doc 39).
+String deleteBabsBody(DeleteResult going) {
+  final clips = going.clips == 0
+      ? 'لا مقاطع تُحذف معه: مقاطعه كلها في أبواب أخرى أيضًا وتبقى فيها.'
+      : going.clips == 1
+          ? 'يُحذف معه مقطع واحد ليس في باب آخر.'
+          : 'يُحذف معه ${going.clips} مقاطع ليست في أبواب أخرى.';
+  return '$clips لا يمكن التراجع. الاقتراحات التي أُرسلت له تبقى باسمه. إن أردت إيقافه مؤقتًا فأخفِه بدل حذفه.';
+}
+
+/// Choosing several items to delete together (doc 39): «تحديد» to start; while choosing, how many are ticked,
+/// «تحديد الكل», «إلغاء» and a red «حذف المحدّد». [chosen] null: not choosing.
+class SelectionBar extends StatelessWidget {
+  const SelectionBar({
+    super.key,
+    required this.chosen,
+    required this.total,
+    required this.what,
+    required this.onStart,
+    required this.onAll,
+    required this.onCancel,
+    required this.onDelete,
+  });
+
+  final int? chosen;
+  final int total;
+
+  /// What is chosen, for the start button: «المقاطع», «الأبواب».
+  final String what;
+  final VoidCallback onStart;
+  final VoidCallback onAll;
+  final VoidCallback onCancel;
+  final VoidCallback onDelete;
+
+  static const startLabel = 'تحديد للحذف';
+  static const deleteLabel = 'حذف المحدّد';
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final n = chosen;
+    if (n == null) {
+      return Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+          onPressed: total == 0 ? null : onStart,
+          icon: const Icon(Icons.checklist),
+          label: Text('$startLabel ($what)'),
+        ),
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      decoration: BoxDecoration(
+        color: colors.chip,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(n == 0 ? 'اختر ما تحذفه' : 'حُدّد $n',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: colors.ink)),
+        ),
+        TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: n == total ? null : onAll,
+            child: const Text('تحديد الكل')),
+        TextButton(
+            style: TextButton.styleFrom(minimumSize: const Size(0, 44)), onPressed: onCancel, child: const Text('إلغاء')),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+              backgroundColor: colors.danger, foregroundColor: Colors.white, minimumSize: const Size(0, 44)),
+          onPressed: n == 0 ? null : onDelete,
+          icon: const Icon(Icons.delete_outline),
+          label: const Text(deleteLabel),
+        ),
+      ]),
+    );
+  }
+}

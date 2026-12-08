@@ -295,3 +295,59 @@ Map<String, dynamic> remindersJson({
         'longBody': 'يوم الجمعة: مقطع طويل من باب تزكية النفس تختم به أسبوعك',
       },
     };
+
+// ---------------------------------------------------------------- The review flow (doc 39)
+
+/// A suggestion as the server sends it to the admin.
+Map<String, dynamic> submissionJson(
+  int id, {
+  String userName = 'سارة',
+  String? url = 'https://youtu.be/dQw4w9WgXcQ',
+  String? audioUrl,
+  int? babId = 1,
+  String babName = 'باب الرجاء',
+  int? startSec,
+  int? endSec,
+  String? length,
+  String? reason = 'أعاد لي الأمل',
+  String status = 'pending',
+  String? reviewNote,
+  int version = 1,
+  String? editedAt,
+}) =>
+    {
+      'id': id, 'userId': 2, 'userName': userName, 'url': url, 'audioUrl': audioUrl,
+      'videoKey': url == null ? null : 'youtube:dQw4w9WgXcQ',
+      'audioKey': audioUrl == null ? null : 'soundcloud:$audioUrl',
+      'babId': babId, 'babName': babName, 'startSec': startSec, 'endSec': endSec, 'length': length,
+      'reason': reason, 'status': status, 'createdAt': '2026-12-02T18:00:00Z',
+      'expiresAt': DateTime.now().toUtc().add(const Duration(days: 6, hours: 1)).toIso8601String(),
+      'reviewedBy': null, 'reviewedAt': null, 'reviewNote': reviewNote, 'clipId': null,
+      'version': version, 'editedAt': editedAt,
+    };
+
+/// Answers the review list and one suggestion's review page: [submissions] newest first; the page of each with
+/// [existingClips]; the abwab (one per suggestion's bab, so it is ticked); a link's details for «جلب بيانات الرابط».
+void onReview(FakeBackend backend, List<Map<String, dynamic>> submissions,
+    {List<Map<String, dynamic>> existingClips = const [], String status = 'pending'}) {
+  backend.on('GET /api/v1/admin/submissions/list', [
+    for (final s in submissions) {'submission': s, 'picture': null, 'sameLinkCount': 1},
+  ]);
+  for (final s in submissions) {
+    backend.on('GET /api/v1/admin/submissions/${s['id']}',
+        {'submission': s, 'picture': null, 'sameLinkCount': 1, 'existingClips': existingClips});
+  }
+  backend.on('GET /api/v1/admin/babs', [
+    for (final s in submissions)
+      if (s['babId'] != null)
+        {'id': s['babId'], 'slug': 'bab${s['babId']}', 'name': s['babName'], 'description': null, 'sortOrder': 0,
+          'published': true, 'clipCount': 1},
+  ]);
+}
+
+/// Opens the review list and taps the suggestion with [reason] (or the first row): its review page.
+Future<void> openReview(WidgetTester tester, String text) async {
+  await reveal(tester, find.text(text).first);
+  await tester.tap(find.text(text).first);
+  await tester.pumpAndSettle();
+}

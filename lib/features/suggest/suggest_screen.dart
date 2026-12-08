@@ -12,11 +12,13 @@ import '../../core/api_exception.dart';
 import '../../models/models.dart';
 import '../account/sign_in_view.dart';
 
-/// Suggest a clip for a bab. Needs an account; only the admin ever sees the suggestion.
+/// Suggest a clip for a bab. Needs an account; only the admin ever sees the suggestion. With [editing], the user
+/// changes a suggestion still waiting for review instead (doc 39).
 class SuggestScreen extends StatelessWidget {
-  const SuggestScreen({super.key, this.initialBabId});
+  const SuggestScreen({super.key, this.initialBabId, this.editing});
 
   final int? initialBabId;
+  final MySubmission? editing;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +28,7 @@ class SuggestScreen extends StatelessWidget {
         child: ListenableBuilder(
           listenable: session,
           builder: (context, _) => session.isSignedIn
-              ? SuggestForm(initialBabId: initialBabId)
+              ? SuggestForm(initialBabId: initialBabId, editing: editing)
               : const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Padding(padding: EdgeInsetsDirectional.fromSTEB(20, 12, 20, 0), child: ArchBackButton()),
                   Expanded(child: SignInView(reason: 'سجّل الدخول لترسل اقتراحك ونتابعه معك.')),
@@ -38,9 +40,15 @@ class SuggestScreen extends StatelessWidget {
 }
 
 class SuggestForm extends StatefulWidget {
-  const SuggestForm({super.key, this.initialBabId});
+  const SuggestForm({super.key, this.initialBabId, this.editing});
 
   final int? initialBabId;
+
+  /// The suggestion being changed; null for a new one.
+  final MySubmission? editing;
+
+  static const editSaved = 'حُفظ تعديلك. يراجعه المشرف كما هو الآن.';
+  static const editTooLate = 'راجع المشرف اقتراحك قبل أن يُحفظ تعديلك، فلم يعد تعديله ممكنًا.';
 
   @override
   State<SuggestForm> createState() => _SuggestFormState();
@@ -65,7 +73,15 @@ class _SuggestFormState extends State<SuggestForm> {
   @override
   void initState() {
     super.initState();
-    _babId = widget.initialBabId;
+    final editing = widget.editing;
+    _babId = editing != null ? editing.babId : widget.initialBabId;
+    if (editing != null) {
+      _url.text = editing.url ?? '';
+      _audioUrl.text = editing.audioUrl ?? '';
+      _from.text = editing.startSec == null ? '' : clock(editing.startSec!);
+      _to.text = editing.endSec == null ? '' : clock(editing.endSec!);
+      _reason.text = editing.reason ?? '';
+    }
     for (final c in [_url, _audioUrl]) {
       c.addListener(() {
         final start = startFromLink(_url.text) ?? startFromLink(_audioUrl.text);
@@ -104,20 +120,39 @@ class _SuggestFormState extends State<SuggestForm> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     setState(() => _sending = true);
+    final url = _url.text.trim().isEmpty ? null : _url.text.trim();
+    final audioUrl = _audioUrl.text.trim().isEmpty ? null : _audioUrl.text.trim();
+    final reason = _reason.text.trim().isEmpty ? null : _reason.text.trim();
+    final editing = widget.editing;
     try {
-      await scope.api.suggest(
-        url: _url.text.trim().isEmpty ? null : _url.text.trim(),
-        audioUrl: _audioUrl.text.trim().isEmpty ? null : _audioUrl.text.trim(),
-        babId: _babId!,
-        reason: _reason.text.trim().isEmpty ? null : _reason.text.trim(),
-        startSec: parseClock(_from.text),
-        endSec: parseClock(_to.text),
-      );
-      messenger.showSnackBar(const SnackBar(content: Text('وصل اقتراحك. يراجعه المشرف خلال أسبوع.')));
-      if (navigator.canPop()) navigator.pop();
+      if (editing == null) {
+        await scope.api.suggest(
+          url: url,
+          audioUrl: audioUrl,
+          babId: _babId!,
+          reason: reason,
+          startSec: parseClock(_from.text),
+          endSec: parseClock(_to.text),
+        );
+        messenger.showSnackBar(const SnackBar(content: Text('وصل اقتراحك. يراجعه المشرف خلال أسبوع.')));
+      } else {
+        await scope.api.editSuggestion(
+          editing.id,
+          url: url,
+          audioUrl: audioUrl,
+          babId: _babId!,
+          reason: reason,
+          startSec: parseClock(_from.text),
+          endSec: parseClock(_to.text),
+        );
+        messenger.showSnackBar(const SnackBar(content: Text(SuggestForm.editSaved)));
+      }
+      if (navigator.canPop()) navigator.pop(true);
     } on ApiException catch (e) {
       if (!mounted) return;
-      if (e.fieldErrors.isNotEmpty) {
+      if (editing != null && e.isConflict) {
+        messenger.showSnackBar(const SnackBar(content: Text(SuggestForm.editTooLate)));
+      } else if (e.fieldErrors.isNotEmpty) {
         setState(() => _serverErrors = e.fieldErrors);
         _form.currentState?.validate();
         revealFirstError(_form);
@@ -138,12 +173,19 @@ class _SuggestFormState extends State<SuggestForm> {
     return Form(
       key: _form,
       child: FormScroll(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
-        const PageHeader(
-          title: 'شاركنا مقطعًا نفعك',
-          subtitle: 'رابط فيديو، أو رابطًا سمعيًا، أو الاثنين. يراجعه المشرف وحده خلال أسبوع، ولا يظهر اقتراحك لأحد غيره.',
-          back: true,
-          padding: EdgeInsets.fromLTRB(0, 12, 0, 12),
-        ),
+        widget.editing == null
+            ? const PageHeader(
+                title: 'شاركنا مقطعًا نفعك',
+                subtitle: 'رابط فيديو، أو رابطًا سمعيًا، أو الاثنين. يراجعه المشرف وحده خلال أسبوع، ولا يظهر اقتراحك لأحد غيره.',
+                back: true,
+                padding: EdgeInsets.fromLTRB(0, 12, 0, 12),
+              )
+            : const PageHeader(
+                title: 'عدّل اقتراحك',
+                subtitle: 'ما دام ينتظر المراجعة. يراه المشرف كما تحفظه الآن.',
+                back: true,
+                padding: EdgeInsets.fromLTRB(0, 12, 0, 12),
+              ),
         const SizedBox(height: 8),
         LinkField(
           controller: _url,
@@ -204,7 +246,8 @@ class _SuggestFormState extends State<SuggestForm> {
         ),
         const SizedBox(height: 14),
         _TimeFields(
-          from: _timeField(_from, 'من (اختياري)', 'startSec', hint: _linkStart == null ? null : clock(_linkStart!)),
+          // «من» shows 00:00 (or the start found in the link); «إلى» shows nothing (Adel, doc 39).
+          from: _timeField(_from, 'من (اختياري)', 'startSec', hint: _linkStart == null ? '00:00' : clock(_linkStart!)),
           to: _timeField(_to, 'إلى (اختياري)', 'endSec'),
         ),
         const SizedBox(height: 16),
@@ -228,11 +271,13 @@ class _SuggestFormState extends State<SuggestForm> {
           onPressed: _sending ? null : _submit,
           child: _sending
               ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
-              : const Text('أرسل الاقتراح'),
+              : Text(widget.editing == null ? 'أرسل الاقتراح' : 'احفظ التعديل'),
         ),
-        const SizedBox(height: 10),
-        Text('يمكنك إرسال 20 اقتراحًا في اليوم',
-            textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: colors.muted)),
+        if (widget.editing == null) ...[
+          const SizedBox(height: 10),
+          Text('يمكنك إرسال 20 اقتراحًا في اليوم',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: colors.muted)),
+        ],
       ]),
     );
   }
@@ -241,7 +286,7 @@ class _SuggestFormState extends State<SuggestForm> {
         controller: controller,
         keyboardType: TextInputType.datetime,
         textDirection: TextDirection.ltr,
-        decoration: InputDecoration(labelText: label, hintText: hint ?? '41:05'),
+        decoration: InputDecoration(labelText: label, hintText: hint),
         validator: (v) {
           final text = v?.trim() ?? '';
           if (text.isNotEmpty && parseClock(text) == null) return 'اكتب الوقت هكذا: 41:05';
