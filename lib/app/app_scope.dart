@@ -36,6 +36,9 @@ class AppScope extends InheritedWidget {
   /// Light, dark or the phone's setting; null in tests that don't need it (no theme button then).
   final Appearance? appearance;
 
+  /// The scope, or null where there is none (a widget shown on its own in a test).
+  static AppScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>();
+
   static AppScope of(BuildContext context) {
     final scope = context.dependOnInheritedWidgetOfExactType<AppScope>();
     assert(scope != null, 'No AppScope above this widget');

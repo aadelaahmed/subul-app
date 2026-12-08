@@ -30,7 +30,9 @@ lib/
                                 waiting-suggestions count (pending_reviews.dart)
   common/     format.dart       41:05 clocks, Arabic counting words, "بعد 6 أيام"
               messages.dart     Arabic error messages for every ApiException case
-              widgets.dart      loading, error+retry, empty, pills, thumbnails, length tag and choice
+              widgets.dart      loading, error+retry, empty, pills, thumbnails, length tag and choice; the
+                                editor's picture switch and «صورة من عندك» (a clip's own picture, doc 38)
+              picture_picker.dart  picks a picture from the phone (image_picker), replaceable in tests
               form_scroll.dart  FormScroll (keeps every field built) + revealFirstError (scrolls to the error)
               sites.dart        a link's site, its Arabic name, and which field it belongs in (plain Dart)
               link_icon.dart    LinkIcon (watch: play mark, listen: headphones), LinkMarks (small icons on clip

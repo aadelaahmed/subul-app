@@ -9,6 +9,9 @@ class SubulApi {
 
   final ApiClient _client;
 
+  /// A path the server gave (a picture kept there: `/api/v1/videos/3/picture?v=…`) as a full address.
+  Uri serverUrl(String path) => _client.resolve(path);
+
   // ---------------------------------------------------------------- Browse (public)
 
   /// Published abwab for the home screen, in the admin's order.

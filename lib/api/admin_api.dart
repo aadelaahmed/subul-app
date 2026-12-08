@@ -167,6 +167,14 @@ class AdminApi {
       }) as Map<String, dynamic>);
 
   /// The show/hide switch: only [published] changes; the clip keeps its abwab and its place in them.
+  /// Gives a clip its own picture (doc 38): the file itself, [contentType] e.g. image/jpeg. The server keeps a small
+  /// JPEG of it; the answer carries `ownPicture`. 400 on `picture` when it cannot read it.
+  Future<AdminClip> setClipPicture(int id, List<int> bytes, String contentType) async => AdminClip.fromJson(
+      await _client.putBytes('$_base/clips/$id/picture', bytes, contentType) as Map<String, dynamic>);
+
+  /// Takes the clip's own picture away: it shows its link's picture (or Subul's) again.
+  Future<void> removeClipPicture(int id) => _client.delete('$_base/clips/$id/picture');
+
   Future<AdminClip> setClipPublished(int id, bool published) async => AdminClip.fromJson(
       await _client.put('$_base/clips/$id/published', {'published': published}) as Map<String, dynamic>);
 
