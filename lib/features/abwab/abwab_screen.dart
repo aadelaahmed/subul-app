@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
@@ -9,8 +11,9 @@ import '../../models/models.dart';
 import '../../notifications/reminders_screen.dart';
 import '../bab/bab_screen.dart';
 
-/// Home (design 9 «السراج», screens 1–2): the lamp's light at the top, «نورٌ لكل حال», then every published bab in
-/// the admin's order, one card per row with a glowing amber edge. Tapping one opens its clips.
+/// Home (design 13 «الرواق», screen 1): the band of star tiles, the wordmark with its star, «الأبواب», then every
+/// published bab in the admin's order as an arch with a star in its crown, two arches to a row (one on a narrow screen
+/// or with large text). Tapping one opens its clips.
 class AbwabScreen extends StatefulWidget {
   const AbwabScreen({super.key, this.onAccount});
 
@@ -41,12 +44,11 @@ class _AbwabScreenState extends State<AbwabScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(children: [
-      const LampGlow(),
-      SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _reload,
-          child: CustomScrollView(slivers: [
+    return PageBody(
+      child: RefreshIndicator(
+        onRefresh: _reload,
+        child: CustomScrollView(
+          slivers: [
             const SliverToBoxAdapter(child: _Header()),
             const SliverToBoxAdapter(child: ReminderPromptCard()),
             FutureBuilder<List<Bab>>(
@@ -56,30 +58,57 @@ class _AbwabScreenState extends State<AbwabScreen> {
                   return const SliverToBoxAdapter(child: LoadingView());
                 }
                 if (snap.hasError) {
-                  return SliverToBoxAdapter(child: ErrorView(error: snap.error!, onRetry: _reload));
+                  return SliverToBoxAdapter(
+                    child: ErrorView(error: snap.error!, onRetry: _reload),
+                  );
                 }
                 final babs = snap.data!;
                 if (babs.isEmpty) {
                   return const SliverToBoxAdapter(child: EmptyView(message: 'لا توجد أبواب منشورة بعد.'));
                 }
                 return SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-                  sliver: SliverList.separated(
-                    itemCount: babs.length,
-                    separatorBuilder: (context, i) => const SizedBox(height: 12),
-                    itemBuilder: (context, i) => _BabCard(bab: babs[i]),
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+                  sliver: SliverLayoutBuilder(
+                    builder: (context, constraints) {
+                      // As many arches to a row as keep about 152 px each at the text size in use (the design's
+                      // `minmax(9.5rem, 1fr)`): two on a phone, a colonnade on a tablet or the web; one at large text.
+                      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                      final columns = math.max(1, ((constraints.crossAxisExtent + 12) / (152 * scale + 12)).floor());
+                      final rows = (babs.length / columns).ceil();
+                      return SliverList.separated(
+                        itemCount: rows,
+                        separatorBuilder: (context, i) => const SizedBox(height: 12),
+                        // Each row is its own item (and the arches in it share its height), so a row scrolls into view
+                        // whole.
+                        itemBuilder: (context, row) => IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              for (var k = 0; k < columns; k++) ...[
+                                if (k > 0) const SizedBox(width: 12),
+                                Expanded(
+                                  child: row * columns + k < babs.length
+                                      ? _BabArch(bab: babs[row * columns + k])
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 );
               },
             ),
-          ]),
+          ],
         ),
       ),
-    ]);
+    );
   }
 }
 
-/// The wordmark with the lamp, the two round buttons, and the greeting.
+/// The wordmark with its star, the two arch buttons, and the greeting.
 class _Header extends StatelessWidget {
   const _Header();
 
@@ -88,95 +117,100 @@ class _Header extends StatelessWidget {
     final colors = context.colors;
     final appearance = AppScope.of(context).appearance;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(Icons.local_fire_department_outlined, size: 28, color: colors.primary),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text('سُبُل',
-                style: TextStyle(
-                    fontFamily: kDisplayFont, fontSize: 26, fontWeight: FontWeight.w800, color: colors.ink, height: 1.3)),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const StarMark(size: 26),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'سُبُل',
+                  style: TextStyle(
+                    fontFamily: kDisplayFont,
+                    fontSize: 30,
+                    fontWeight: FontWeight.w700,
+                    color: colors.ink,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+              if (appearance != null) ...[
+                AppearanceButton(appearance: appearance, style: archIconButton(context)),
+                const SizedBox(width: 8),
+              ],
+              if (AppScope.of(context).reminders?.supported ?? false)
+                IconButton(
+                  tooltip: 'التذكيرات',
+                  style: archIconButton(context),
+                  onPressed: () =>
+                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
+                  icon: const Icon(Icons.notifications_none),
+                ),
+            ],
           ),
-          if (appearance != null) ...[
-            AppearanceButton(appearance: appearance, style: squareIconButton(context)),
-            const SizedBox(width: 8),
-          ],
-          if (AppScope.of(context).reminders?.supported ?? false)
-            IconButton(
-              tooltip: 'التذكيرات',
-              style: squareIconButton(context),
-              onPressed: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
-              icon: const Icon(Icons.notifications_none),
-            ),
-        ]),
-        const SizedBox(height: 14),
-        const Text('نورٌ لكل حال',
-            style: TextStyle(fontFamily: kDisplayFont, fontSize: 28, fontWeight: FontWeight.w800, height: 1.4)),
-        const SizedBox(height: 4),
-        Text('اختر الباب الأقرب لحالك اليوم، وابدأ بمقطع قصير.',
-            style: TextStyle(fontSize: 16, color: colors.muted, height: 1.6)),
-      ]),
+          const SizedBox(height: 8),
+          const Text(
+            'الأبواب',
+            style: TextStyle(fontFamily: kDisplayFont, fontSize: 30, fontWeight: FontWeight.w700, height: 1.35),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'ادخل من الباب الأقرب لحالك اليوم، وابدأ بمقطع قصير.',
+            style: TextStyle(fontSize: 16, color: colors.muted, height: 1.6),
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// One bab: its name, who it is for, and how many clips, with the lamp's glowing edge on the start side.
-class _BabCard extends StatelessWidget {
-  const _BabCard({required this.bab});
+/// One bab: an arch with a star in its crown, the bab's name, who it is for, and how many clips.
+class _BabArch extends StatelessWidget {
+  const _BabArch({required this.bab});
 
   final Bab bab;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Card(
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BabScreen(bab: bab))),
-        child: Stack(children: [
-          PositionedDirectional(
-            start: 0,
-            top: 18,
-            bottom: 18,
-            child: Container(
-              width: 4,
-              decoration: BoxDecoration(
-                color: colors.accent,
-                borderRadius: const BorderRadiusDirectional.horizontal(end: Radius.circular(4)),
-                boxShadow: [BoxShadow(color: colors.accent, blurRadius: 14)],
-              ),
+    return ArchCard(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BabScreen(bab: bab))),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const StarMark(size: 22),
+          const SizedBox(height: 8),
+          // The full name, on as many lines as it needs: names are what people choose by.
+          Text(
+            bab.name,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: kDisplayFont,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              height: 1.45,
+              color: colors.ink,
             ),
           ),
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 14, 16),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  // The full name, on as many lines as it needs: names are what people choose by.
-                  Text(bab.name,
-                      style: const TextStyle(
-                          fontFamily: kDisplayFont, fontSize: 18, fontWeight: FontWeight.w700, height: 1.5)),
-                  if ((bab.description ?? '').isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(bab.description!, style: TextStyle(fontSize: 15, color: colors.muted, height: 1.55)),
-                  ],
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    const GlowDot(),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(clipsLabel(bab.clipCount),
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: colors.primary)),
-                    ),
-                  ]),
-                ]),
-              ),
-              const SizedBox(width: 8),
-              Icon(Icons.chevron_right, color: colors.muted), // mirrors in RTL: points to the start of reading
-            ]),
+          if ((bab.description ?? '').isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              bab.description!,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, color: colors.muted, height: 1.5),
+            ),
+          ],
+          const Spacer(),
+          const SizedBox(height: 8),
+          Text(
+            clipsLabel(bab.clipCount),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: colors.primary),
           ),
-        ]),
+        ],
       ),
     );
   }

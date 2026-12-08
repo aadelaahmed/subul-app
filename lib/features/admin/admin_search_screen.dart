@@ -98,7 +98,7 @@ class _AdminSearchScreenState extends State<AdminSearchScreen> {
     final q = _field.text.trim();
     final result = _result;
     return Scaffold(
-      body: LitBody(
+      body: PageBody(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

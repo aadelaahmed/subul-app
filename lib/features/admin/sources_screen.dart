@@ -107,7 +107,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
     );
     const padding = EdgeInsets.fromLTRB(20, 0, 20, 24);
     return Scaffold(
-      body: LitBody(
+      body: PageBody(
         child: FutureBuilder<List<Source>>(
           future: _sources,
           builder: (context, snap) {
@@ -155,7 +155,7 @@ class _SourcesScreenState extends State<SourcesScreen> {
                         const SizedBox(width: 10),
                         IconButton(
                           tooltip: 'حذف ${s.name}',
-                          style: squareIconButton(context),
+                          style: archIconButton(context),
                           icon: const Icon(Icons.delete_outline),
                           onPressed: () => _delete(s),
                         ),

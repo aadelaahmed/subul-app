@@ -22,13 +22,13 @@ class SuggestScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = AppScope.of(context).session;
     return Scaffold(
-      body: LitBody(
+      body: PageBody(
         child: ListenableBuilder(
           listenable: session,
           builder: (context, _) => session.isSignedIn
               ? SuggestForm(initialBabId: initialBabId)
               : const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Padding(padding: EdgeInsetsDirectional.fromSTEB(20, 12, 20, 0), child: SquareBackButton()),
+                  Padding(padding: EdgeInsetsDirectional.fromSTEB(20, 12, 20, 0), child: ArchBackButton()),
                   Expanded(child: SignInView(reason: 'سجّل الدخول لترسل اقتراحك ونتابعه معك.')),
                 ]),
         ),
