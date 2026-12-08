@@ -229,7 +229,7 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
     const padding = EdgeInsets.fromLTRB(20, 0, 20, 28);
     if (item == null) {
       return Scaffold(
-        body: PageBody(
+        body: LitBody(
           child: ListView(
             padding: padding,
             children: [
@@ -247,7 +247,7 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
     final length = _picked ?? computed;
     final picture = item.picture ?? _video?.thumbnailUrl;
     return Scaffold(
-      body: PageBody(
+      body: LitBody(
         child: ListView(
           padding: padding,
           children: [
@@ -260,7 +260,7 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
                 child: LayoutBuilder(
                   builder: (context, size) {
                     final w = size.maxWidth;
-                    return VideoThumb(url: picture, width: w, height: w * 9 / 16, radius: 16, arch: true);
+                    return VideoThumb(url: picture, width: w, height: w * 9 / 16, radius: 16);
                   },
                 ),
               ),
@@ -488,7 +488,7 @@ class _ChangesCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.pendingBg,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.lamp, width: 1.5),
+          border: Border.all(color: colors.accent, width: 1.5),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

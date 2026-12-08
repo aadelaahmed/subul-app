@@ -1,9 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The colors of design 13 «الرواق» (Riwaq), chosen by Adel on 8 Dec 2026 (doc 37): a colonnade of arches, lapis and
-/// turquoise on stone by day, deep lapis with lantern amber at night. The values are the design's own
-/// (`design/tools/new-options/gen3.js`, `.d13`). The Siraj palette before it is on the design/siraj branch.
+/// The colors of design 9 «السراج» (Siraj), chosen by Adel on 8 Dec 2026 (doc 33): night navy and amber lamplight,
+/// and an ivory day version. The values are the design's own (`design/tools/new-options/gen2.js`, `.d9`).
 ///
 /// Screens read them with `context.colors` so they follow the theme the user picked
 /// (Account › المظهر, or the sun/moon button on the home screen).
@@ -23,6 +22,9 @@ class SubulPalette extends ThemeExtension<SubulPalette> {
     required this.error,
     required this.danger,
     required this.warning,
+    required this.hero,
+    required this.heroText,
+    required this.heroMuted,
     required this.navBar,
     required this.pendingBg,
     required this.pendingFg,
@@ -34,13 +36,10 @@ class SubulPalette extends ThemeExtension<SubulPalette> {
     required this.expiredFg,
     required this.accent,
     required this.onAccent,
-    required this.tile,
-    required this.tileGround,
-    required this.lamp,
-    required this.star,
+    required this.halo,
   });
 
-  /// Accent for icons, links and highlighted text: lapis by day, the lamp's amber at night.
+  /// Accent for icons, links and highlighted text: dark amber by day, the lamp's amber at night.
   final Color primary;
   final Color ink;
   final Color muted;
@@ -67,6 +66,8 @@ class SubulPalette extends ThemeExtension<SubulPalette> {
   /// Text that warns without being an error (a suggestion that is about to expire).
   final Color warning;
 
+  /// The bab page header block (navy in both modes, like the clip's picture) and the text on it.
+  final Color hero, heroText, heroMuted;
   final Color navBar;
 
   // Status pills: background, text.
@@ -75,80 +76,74 @@ class SubulPalette extends ThemeExtension<SubulPalette> {
   final Color rejectedBg, rejectedFg;
   final Color expiredBg, expiredFg;
 
-  /// The main fills (buttons, the chosen chip, the open tab): lapis by day, amber at night; and the text on them.
+  /// The lamp: amber fills (main buttons, the chosen chip, the play button) and the text on them.
   final Color accent, onAccent;
 
-  /// The band of star tiles at the top of every screen: the stars, and the ground between them.
-  final Color tile, tileGround;
+  /// The soft amber light at the top of screens and around lit things.
+  final Color halo;
 
-  /// The lantern's amber: the play button and small lit marks, in both modes.
-  final Color lamp;
-
-  /// The star in each arch's crown.
-  final Color star;
-
-  /// Day: stone ground, lapis ink and buttons, turquoise tiles.
+  /// Day: ivory paper, navy ink, amber light.
   static const light = SubulPalette(
-    primary: Color(0xFF1E3F8A),
-    ink: Color(0xFF14213D),
-    muted: Color(0xFF525C73),
-    body: Color(0xFF2B3550),
-    ground: Color(0xFFF5F2EA),
+    primary: Color(0xFF8A5300),
+    ink: Color(0xFF162033),
+    muted: Color(0xFF566275),
+    body: Color(0xFF2C3648),
+    ground: Color(0xFFFBF7EF),
     card: Color(0xFFFFFFFF),
-    line: Color(0xFFDDD6C6),
-    field: Color(0xFFCFC7B4),
-    chip: Color(0xFFEAE5D8),
-    thumb: Color(0xFF13204A),
-    error: Color(0xFFA3302A),
-    danger: Color(0xFFA3302A),
-    warning: Color(0xFF86481A),
+    line: Color(0xFFE7DDCB),
+    field: Color(0xFFD6CCB8),
+    chip: Color(0xFFF2EBDD),
+    thumb: Color(0xFF0B1220),
+    error: Color(0xFFA8322A),
+    danger: Color(0xFFA8322A),
+    warning: Color(0xFF8A5300),
+    hero: Color(0xFF131C2E),
+    heroText: Color(0xFFF4EFE6),
+    heroMuted: Color(0xFFA9B3C6),
     navBar: Color(0xFFFFFFFF),
     pendingBg: Color(0xFFFBE9C6),
-    pendingFg: Color(0xFF86481A),
+    pendingFg: Color(0xFF8A5300),
     acceptedBg: Color(0xFFDFF0E4),
     acceptedFg: Color(0xFF2B6B43),
     rejectedBg: Color(0xFFF6E3E1),
-    rejectedFg: Color(0xFFA3302A),
-    expiredBg: Color(0xFFE8E4DA),
-    expiredFg: Color(0xFF525C73),
-    accent: Color(0xFF1E3F8A),
-    onAccent: Color(0xFFFFFFFF),
-    tile: Color(0xFF2FA4A0),
-    tileGround: Color(0xFF1E3F8A),
-    lamp: Color(0xFFE8A33D),
-    star: Color(0xFF2F8F8B),
+    rejectedFg: Color(0xFFA8322A),
+    expiredBg: Color(0xFFECE6DA),
+    expiredFg: Color(0xFF566275),
+    accent: Color(0xFFF5B841),
+    onAccent: Color(0xFF1A1206),
+    halo: Color(0x4DF5B841),
   );
 
-  /// Night: deep lapis, ivory text, the lantern's amber on the buttons.
+  /// Night: navy, ivory text, the same amber.
   static const dark = SubulPalette(
-    primary: Color(0xFFF0B45A),
-    ink: Color(0xFFF3EFE4),
-    muted: Color(0xFFB4BCD4),
-    body: Color(0xFFDCD7CB),
-    ground: Color(0xFF0B1430),
-    card: Color(0xFF13204A),
-    line: Color(0xFF263A72),
-    field: Color(0xFF3A4D86),
-    chip: Color(0xFF1B2B5C),
-    thumb: Color(0xFF0E1838),
+    primary: Color(0xFFF5B841),
+    ink: Color(0xFFF4EFE6),
+    muted: Color(0xFFA9B3C6),
+    body: Color(0xFFDDD6CA),
+    ground: Color(0xFF0B1220),
+    card: Color(0xFF131C2E),
+    line: Color(0xFF26334D),
+    field: Color(0xFF33425F),
+    chip: Color(0xFF1C2740),
+    thumb: Color(0xFF070C16),
     error: Color(0xFFF29B8F),
     danger: Color(0xFFC0473D),
     warning: Color(0xFFF5C26B),
-    navBar: Color(0xFF0E1838),
+    hero: Color(0xFF1C2740),
+    heroText: Color(0xFFF4EFE6),
+    heroMuted: Color(0xFFA9B3C6),
+    navBar: Color(0xFF0E1626),
     pendingBg: Color(0xFF3A2C12),
     pendingFg: Color(0xFFF5C26B),
     acceptedBg: Color(0xFF16301F),
     acceptedFg: Color(0xFF8FD6A9),
     rejectedBg: Color(0xFF3E2326),
     rejectedFg: Color(0xFFF29B8F),
-    expiredBg: Color(0xFF1B2B5C),
-    expiredFg: Color(0xFFB4BCD4),
-    accent: Color(0xFFE8A33D),
+    expiredBg: Color(0xFF1C2740),
+    expiredFg: Color(0xFFA9B3C6),
+    accent: Color(0xFFF5B841),
     onAccent: Color(0xFF1A1206),
-    tile: Color(0xFF2FA4A0),
-    tileGround: Color(0xFF13204A),
-    lamp: Color(0xFFE8A33D),
-    star: Color(0xFFF0B45A),
+    halo: Color(0x33F5B841),
   );
 
   @override
@@ -172,6 +167,9 @@ class SubulPalette extends ThemeExtension<SubulPalette> {
       error: l(error, other.error),
       danger: l(danger, other.danger),
       warning: l(warning, other.warning),
+      hero: l(hero, other.hero),
+      heroText: l(heroText, other.heroText),
+      heroMuted: l(heroMuted, other.heroMuted),
       navBar: l(navBar, other.navBar),
       pendingBg: l(pendingBg, other.pendingBg),
       pendingFg: l(pendingFg, other.pendingFg),
@@ -183,10 +181,7 @@ class SubulPalette extends ThemeExtension<SubulPalette> {
       expiredFg: l(expiredFg, other.expiredFg),
       accent: l(accent, other.accent),
       onAccent: l(onAccent, other.onAccent),
-      tile: l(tile, other.tile),
-      tileGround: l(tileGround, other.tileGround),
-      lamp: l(lamp, other.lamp),
-      star: l(star, other.star),
+      halo: l(halo, other.halo),
     );
   }
 }
@@ -198,21 +193,13 @@ extension SubulColorsOf on BuildContext {
 
 /// Display face for titles and names (abwab, clips, the wordmark) and the interface face, bundled from assets/fonts
 /// (both SIL Open Font License 1.1).
-const kDisplayFont = 'ElMessiri';
+const kDisplayFont = 'NotoKufiArabic';
 const kUiFont = 'Tajawal';
 
 /// The design's corner radii: cards, buttons and fields.
-const kCardRadius = 20.0;
-const kButtonRadius = 14.0;
+const kCardRadius = 22.0;
+const kButtonRadius = 18.0;
 const kFieldRadius = 16.0;
-
-/// Riwaq's buttons are small arches: round at the top, gently rounded at the foot.
-const kArchButton = BorderRadius.only(
-  topLeft: Radius.circular(28),
-  topRight: Radius.circular(28),
-  bottomLeft: Radius.circular(kButtonRadius),
-  bottomRight: Radius.circular(kButtonRadius),
-);
 
 ThemeData buildTheme([Brightness brightness = Brightness.light]) {
   final dark = brightness == Brightness.dark;
@@ -220,7 +207,7 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
   final scheme = ColorScheme.fromSeed(
     seedColor: c.accent,
     brightness: brightness,
-    // Main buttons: lapis with white text by day, the lantern's amber with near-black text at night.
+    // Main buttons are the lamp: amber with near-black text, by day and at night.
     primary: c.accent,
     onPrimary: c.onAccent,
     secondary: c.primary,
@@ -233,7 +220,7 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
     outlineVariant: c.line,
   );
   final base = ThemeData(colorScheme: scheme, useMaterial3: true, fontFamily: kUiFont);
-  const buttonShape = RoundedRectangleBorder(borderRadius: kArchButton);
+  final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(kButtonRadius));
   final fieldBorder = OutlineInputBorder(
     borderRadius: const BorderRadius.all(Radius.circular(kFieldRadius)),
     borderSide: BorderSide(color: c.field, width: 1.5),
@@ -273,7 +260,7 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
       border: fieldBorder,
       enabledBorder: fieldBorder,
       focusedBorder: fieldBorder.copyWith(borderSide: BorderSide(color: c.primary, width: 2)),
-      // Every field is named above its box, in bold: the label always sits on the top edge, so the hint
+      // Siraj names every field above its box, in bold: the label always sits on the top edge, so the hint
       // (an example of what to write) shows from the start.
       floatingLabelBehavior: FloatingLabelBehavior.always,
       labelStyle: TextStyle(color: c.ink, fontWeight: FontWeight.w700),
@@ -304,13 +291,11 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
         textStyle: const TextStyle(fontWeight: FontWeight.w700, fontFamily: kUiFont),
       ),
     ),
-    // Riwaq's chips: outlined on the card colour; the chosen one filled, with no outline.
     chipTheme: ChipThemeData(
-      backgroundColor: c.card,
+      backgroundColor: c.chip,
       selectedColor: c.accent,
       checkmarkColor: c.onAccent,
-      side: WidgetStateBorderSide.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? BorderSide.none : BorderSide(color: c.line)),
+      side: BorderSide.none,
       shape: const StadiumBorder(),
       labelStyle: TextStyle(color: c.ink, fontWeight: FontWeight.w500, fontFamily: kUiFont),
       secondaryLabelStyle: TextStyle(color: c.onAccent, fontWeight: FontWeight.w800, fontFamily: kUiFont),
@@ -330,8 +315,7 @@ ThemeData buildTheme([Brightness brightness = Brightness.light]) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: dark ? c.chip : c.ink,
       contentTextStyle: TextStyle(color: dark ? c.ink : c.ground, fontFamily: kUiFont, fontSize: 15),
-      // On the navy snack bar by day the lapis would not show: the lamp's amber instead.
-      actionTextColor: dark ? c.accent : c.lamp,
+      actionTextColor: c.accent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     dividerTheme: DividerThemeData(color: c.line),

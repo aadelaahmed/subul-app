@@ -116,13 +116,14 @@ final _adminBabs = [
 String _iso(Duration fromNow) => DateTime.now().toUtc().add(fromNow).toIso8601String();
 
 Map<String, dynamic> _submission(int id, String user, String reason,
-        {String status = 'pending', int babId = 1, String? note, int? clipId}) =>
+        {String status = 'pending', int babId = 1, String? note, int? clipId, int version = 1, String? editedAt,
+        int start = 2040, int end = 2460}) =>
     {
       'id': id, 'userId': id + 20, 'userName': user,
       'url': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=2040s', 'videoKey': 'youtube:dQw4w9WgXcQ',
-      'babId': babId, 'babName': _abwab[babId - 1].$3, 'startSec': 2040, 'endSec': 2460, 'length': 'short', 'reason': reason,
+      'babId': babId, 'babName': _abwab[babId - 1].$3, 'startSec': start, 'endSec': end, 'length': 'short', 'reason': reason,
       'status': status, 'createdAt': _iso(const Duration(days: -2)), 'expiresAt': _iso(const Duration(days: 5)),
-      'reviewNote': note, 'clipId': clipId,
+      'reviewNote': note, 'clipId': clipId, 'audioUrl': null, 'version': version, 'editedAt': editedAt,
     };
 
 final _queue = [
@@ -137,6 +138,32 @@ final _queue = [
     ],
   },
 ];
+
+/// The review list (doc 39): one row per suggestion, newest first; one link sent three times, one edited by its sender.
+final _reviewItems = [
+  _submission(9, 'مريم علي', 'سمعته وأنا في ضيق، فهدّأ قلبي. مناسب لمن ضاقت به الدنيا.', babId: 5,
+      editedAt: _iso(const Duration(hours: -3)), version: 2),
+  _submission(8, 'سارة أحمد', 'مناسب جدًا لباب التوكل، خصوصًا الدقائق الأخيرة.', babId: 4),
+  _submission(7, 'عبد الرحمن محمد', 'الجزء ده رجّع لي الطمأنينة وأنا قلقان على شغلي، بيشرح التوكل ببساطة.', babId: 4),
+];
+
+Map<String, Object?> get _reviewRoutes => {
+      'GET /api/v1/admin/submissions/list': [
+        for (final s in _reviewItems)
+          {'submission': s, 'picture': null, 'sameLinkCount': s['id'] == 9 ? 1 : 3},
+      ],
+      for (final s in _reviewItems)
+        'GET /api/v1/admin/submissions/${s['id']}': {
+          'submission': s, 'picture': null, 'sameLinkCount': s['id'] == 9 ? 1 : 3,
+          'existingClips': s['id'] == 9
+              ? const []
+              : [{'videoKey': 'youtube:dQw4w9WgXcQ', 'clipId': 11, 'title': 'إزاي تسيبها على ربنا'}],
+        },
+      'GET /api/v1/admin/babs': _adminBabs,
+    };
+
+/// Opens the review page of suggestion 7 from the list.
+Future<void> _openReviewItem(WidgetTester t) => _tap(t, find.textContaining('رجّع لي الطمأنينة'));
 
 final _mySubmissions = [
   _submission(1, 'عادل', 'بيشرح إزاي ترجع لربنا بعد ذنب كبير بأسلوب هادي ومطمئن.', babId: 2),
@@ -181,6 +208,9 @@ class _Shot {
   final void Function(FakeBackend backend)? setup;
   final Future<void> Function(WidgetTester tester)? then;
 }
+
+/// The fake backend of the shot being taken, for shots that change an answer midway.
+late FakeBackend _backend;
 
 Future<Session> _user() => signedInSession();
 Future<Session> _admin() => signedInSession(admin: true);
@@ -252,10 +282,10 @@ final _shots = <_Shot>[
     'GET /api/v1/sources': _sources,
     'GET /api/v1/admin/clips/11': {'clip': _clips.first, 'published': true, 'babIds': [1, 4]},
   }),
-  _Shot('16-admin-review', () => const ReviewScreen(), session: _admin,
-      routes: {'GET /api/v1/admin/submissions': _queue}),
-  _Shot('17-admin-accept-dialog', () => const ReviewScreen(), session: _admin,
-      routes: {'GET /api/v1/admin/submissions': _queue}, then: (t) => _tap(t, find.text('قبول'))),
+  _Shot('16-admin-review', () => const ReviewScreen(), session: _admin, routes: _reviewRoutes),
+  // A suggestion opens on its own page; the decision is taken there (doc 39).
+  _Shot('17-admin-review-page', () => const ReviewScreen(), session: _admin, routes: _reviewRoutes,
+      then: _openReviewItem),
   _Shot('18-admin-sources', () => const SourcesScreen(), session: _admin, routes: {'GET /api/v1/sources': _sources}),
   _Shot('19-admin-import-preview', () => const ImportScreen(), session: _admin,
       routes: {'GET /api/v1/admin/babs': _adminBabs, 'GET /api/v1/sources': _sources}, then: (t) async {
@@ -276,8 +306,12 @@ final _shots = <_Shot>[
     'GET /api/v1/sources': _sources,
     'GET /api/v1/admin/clips/11': {'clip': _clips.first, 'published': true, 'babIds': [1, 4]},
   }, then: (t) => _tap(t, find.byTooltip('حذف المقطع'))),
-  _Shot('23-admin-reject-dialog', () => const ReviewScreen(), session: _admin,
-      routes: {'GET /api/v1/admin/submissions': _queue}, then: (t) => _tap(t, find.text('رفض'))),
+  _Shot('23-admin-reject-dialog', () => const ReviewScreen(), session: _admin, routes: _reviewRoutes,
+      then: (t) async {
+    await _openReviewItem(t);
+    await reveal(t, find.widgetWithText(OutlinedButton, 'رفض'));
+    await _tap(t, find.widgetWithText(OutlinedButton, 'رفض'));
+  }),
   _Shot('24-admin-new-source-dialog', () => const SourcesScreen(), session: _admin,
       routes: {'GET /api/v1/sources': _sources}, then: (t) => _tapLabel(t, 'مصدر جديد')),
   _Shot('25-admin-import', () => const ImportScreen(), session: _admin,
@@ -311,6 +345,55 @@ final _shots = <_Shot>[
     await t.enterText(find.byType(TextField), 'الصبر');
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
+  }),
+  // Doc 39 (N14): the sender changed the suggestion while the admin had it open; choosing several to delete.
+  _Shot('31-admin-review-page-changed', () => const ReviewScreen(), session: _admin, routes: _reviewRoutes,
+      then: (t) async {
+    await _openReviewItem(t);
+    final edited = _submission(7, 'عبد الرحمن محمد', 'التوكل مع الأخذ بالأسباب، والدقائق الأخيرة عن الرزق.', babId: 4,
+        version: 2, editedAt: _iso(Duration.zero), end: 2700);
+    _backend
+      ..on('GET /api/v1/admin/submissions/7', {'submission': edited, 'picture': null, 'sameLinkCount': 3,
+        'existingClips': const []})
+      ..fail('POST /api/v1/admin/submissions/7/reject', 409,
+          detail: 'The suggestion changed since you opened it.', errors: {'version': 'changed'});
+    await reveal(t, find.widgetWithText(OutlinedButton, 'رفض'));
+    await _tap(t, find.widgetWithText(OutlinedButton, 'رفض'));
+    await _tap(t, find.widgetWithText(FilledButton, 'رفض').last);
+    ScaffoldMessenger.of(t.element(find.byType(Scaffold).last)).removeCurrentSnackBar();
+    await t.pumpAndSettle();
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 2000)); // back to the top: the changes card
+    await t.pumpAndSettle();
+  }),
+  _Shot('32-admin-dashboard-choosing', () => const AdminDashboardScreen(), session: _admin, routes: {
+    'GET /api/v1/admin/babs': _adminBabs,
+    'GET /api/v1/admin/submissions': _queue,
+  }, then: (t) async {
+    await _tap(t, find.textContaining('تحديد للحذف'));
+    await _tap(t, find.text('التوبة'));
+    await _tap(t, find.text('الصبر'));
+  }),
+  _Shot('33-admin-delete-babs-dialog', () => const AdminDashboardScreen(), session: _admin, routes: {
+    'GET /api/v1/admin/babs': _adminBabs,
+    'GET /api/v1/admin/submissions': _queue,
+    'POST /api/v1/admin/babs/delete': {'babs': 2, 'clips': 3},
+  }, then: (t) async {
+    await _tap(t, find.textContaining('تحديد للحذف'));
+    await _tap(t, find.text('التوبة'));
+    await _tap(t, find.text('الصبر'));
+    await _tap(t, find.text('حذف المحدّد'));
+  }),
+  _Shot('34-admin-bab-choosing', () => AdminBabScreen(bab: AdminBab.fromJson(_adminBabs.first)), session: _admin,
+      routes: {'GET /api/v1/admin/babs/1/clips': _adminBabClips}, then: (t) async {
+    await _tap(t, find.textContaining('تحديد للحذف'));
+    await _tap(t, find.text('القلب السليم'));
+  }),
+  _Shot('35-edit-suggestion', () => const HomeShell(), session: _user, routes: {
+    'GET /api/v1/babs': _babsJson,
+    'GET /api/v1/me/submissions': {'items': _mySubmissions, 'nextCursor': null},
+  }, then: (t) async {
+    await _tap(t, find.text('اقتراحاتي'));
+    await _tap(t, find.text('عدّل الاقتراح'));
   }),
 ];
 
@@ -353,7 +436,7 @@ void main() {
     for (final MapEntry(key: size, value: (screen, ratio)) in _sizes.entries) {
       testWidgets('${shot.name} ($size)', (tester) async {
         useViewport(tester, screen, devicePixelRatio: ratio);
-        final backend = FakeBackend();
+        final backend = _backend = FakeBackend();
         shot.routes.forEach(backend.on);
         shot.setup?.call(backend);
         final session = shot.session == null ? null : await shot.session!();
@@ -372,7 +455,9 @@ void main() {
         await tester.pumpAndSettle();
         final error = tester.takeException();
         await _save(tester, '${shot.name}-$size${_dark ? '-dark' : ''}', ratio);
-        expect(error, isNull, reason: 'the screen reported an error while it was drawn');
+        expect(error, isNull,
+            reason: 'the screen reported an error while it was drawn'
+                '${error is Error ? '\n${error.stackTrace}' : ''}');
       });
     }
   }

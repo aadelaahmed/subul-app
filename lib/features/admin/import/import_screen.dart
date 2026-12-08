@@ -159,7 +159,7 @@ class _ImportScreenState extends State<ImportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: PageBody(
+      body: LitBody(
         child: switch (_stage) {
           _Stage.paste => _pasteView(),
           _ => _rowsView(),

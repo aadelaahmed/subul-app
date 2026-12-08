@@ -72,7 +72,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     ];
     const padding = EdgeInsets.fromLTRB(20, 0, 20, 24);
     return Scaffold(
-      body: PageBody(
+      body: LitBody(
         child: FutureBuilder<List<ReviewRow>>(
           future: _rows,
           builder: (context, snap) {
@@ -142,7 +142,7 @@ class ReviewRowCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                VideoThumb(url: row.picture, width: 104, height: 78, radius: 12, arch: true),
+                VideoThumb(url: row.picture, width: 104, height: 78, radius: 12),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

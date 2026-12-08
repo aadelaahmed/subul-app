@@ -66,7 +66,7 @@ class AccountScreen extends StatelessWidget {
     final session = scope.session;
     final appearance = scope.appearance;
     final colors = context.colors;
-    return PageBody(
+    return LitBody(
       child: ListenableBuilder(
         listenable: session,
         builder: (context, _) {
@@ -131,7 +131,7 @@ class AccountScreen extends StatelessWidget {
   }
 }
 
-/// The signed-in person: the first letter of their name in a small filled arch, the name, and the email.
+/// The signed-in person: the first letter of their name in a lit circle, the name, and the email.
 class _Profile extends StatelessWidget {
   const _Profile({required this.name, required this.email});
 
@@ -145,17 +145,21 @@ class _Profile extends StatelessWidget {
     return Row(children: [
       ExcludeSemantics(
         child: Container(
-          width: 64,
-          height: 76,
+          width: 72,
+          height: 72,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: colors.accent,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(32), bottom: Radius.circular(14)),
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(color: colors.accent.withValues(alpha: 0.18), spreadRadius: 6),
+              BoxShadow(color: colors.accent.withValues(alpha: 0.35), blurRadius: 30),
+            ],
           ),
           child: Text(shown == null ? 'س' : String.fromCharCode(shown.runes.first),
               textScaler: TextScaler.noScaling,
               style: TextStyle(
-                  fontFamily: kDisplayFont, fontSize: 28, fontWeight: FontWeight.w700, color: colors.onAccent)),
+                  fontFamily: kDisplayFont, fontSize: 28, fontWeight: FontWeight.w800, color: colors.onAccent)),
         ),
       ),
       const SizedBox(width: 16),
@@ -163,7 +167,7 @@ class _Profile extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(shown ?? 'حسابي',
               style: TextStyle(
-                  fontFamily: kDisplayFont, fontSize: 22, fontWeight: FontWeight.w700, height: 1.4, color: colors.ink)),
+                  fontFamily: kDisplayFont, fontSize: 22, fontWeight: FontWeight.w800, height: 1.4, color: colors.ink)),
           if (email != null)
             Text(email!, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 14, color: colors.muted)),
         ]),

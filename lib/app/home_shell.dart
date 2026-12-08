@@ -146,7 +146,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         listenable: pending ?? const _Never(),
         builder: (context, _) {
           final count = pending?.count ?? 0;
-          return _ArchTabs(selected: _tab, onSelected: _select, tabs: [
+          return _LampTabs(selected: _tab, onSelected: _select, tabs: [
             (Icons.home_outlined, 'الأبواب', 0),
             (Icons.list_alt_outlined, 'اقتراحاتي', 0),
             (Icons.person_outline, 'حسابي', count),
@@ -157,10 +157,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   }
 }
 
-/// The tab bar of design 13 «الرواق»: the open tab's icon sits in a small filled arch, its label in bold. Labels stop
-/// growing at 130% text, like Material's bar, so three tabs always fit on the smallest phone.
-class _ArchTabs extends StatelessWidget {
-  const _ArchTabs({required this.selected, required this.onSelected, required this.tabs});
+/// The tab bar of design 9 «السراج»: the open tab's icon and label in amber, with a short glowing amber line above
+/// it. Labels stop growing at 130% text, like Material's bar, so three tabs always fit on the smallest phone.
+class _LampTabs extends StatelessWidget {
+  const _LampTabs({required this.selected, required this.onSelected, required this.tabs});
 
   final int selected;
   final ValueChanged<int> onSelected;
@@ -178,7 +178,7 @@ class _ArchTabs extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
             child: Row(children: [
               for (final (i, (icon, label, badge)) in tabs.indexed)
                 Expanded(
@@ -187,22 +187,23 @@ class _ArchTabs extends StatelessWidget {
                     selected: i == selected,
                     child: InkWell(
                       onTap: () => onSelected(i),
-                      borderRadius: BorderRadius.circular(16),
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 60),
+                        constraints: const BoxConstraints(minHeight: 64),
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
                           Container(
-                            padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                            width: 30,
+                            height: 3,
                             decoration: BoxDecoration(
                               color: i == selected ? colors.accent : Colors.transparent,
-                              borderRadius:
-                                  const BorderRadius.vertical(top: Radius.circular(20), bottom: Radius.circular(8)),
+                              borderRadius: BorderRadius.circular(3),
+                              boxShadow: i == selected ? [BoxShadow(color: colors.accent, blurRadius: 12)] : null,
                             ),
-                            child: Badge.count(
-                              count: badge,
-                              isLabelVisible: badge > 0,
-                              child: Icon(icon, color: i == selected ? colors.onAccent : colors.muted),
-                            ),
+                          ),
+                          const SizedBox(height: 9),
+                          Badge.count(
+                            count: badge,
+                            isLabelVisible: badge > 0,
+                            child: Icon(icon, color: i == selected ? colors.primary : colors.muted),
                           ),
                           const SizedBox(height: 3),
                           Text(label,
@@ -211,7 +212,7 @@ class _ArchTabs extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: i == selected ? FontWeight.w800 : FontWeight.w500,
-                                color: i == selected ? colors.ink : colors.muted,
+                                color: i == selected ? colors.primary : colors.muted,
                               )),
                         ]),
                       ),

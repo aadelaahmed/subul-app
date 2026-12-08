@@ -178,6 +178,8 @@ void main() {
           'accent on cards': (c.primary, c.card),
           'button text': (theme.colorScheme.onPrimary, theme.colorScheme.primary),
           'delete button text': (Colors.white, c.danger),
+          'bab header text': (c.heroText, c.hero),
+          'bab header count': (c.heroMuted, c.hero),
           'pending pill': (c.pendingFg, c.pendingBg),
           'accepted pill': (c.acceptedFg, c.acceptedBg),
           'rejected pill': (c.rejectedFg, c.rejectedBg),
@@ -190,19 +192,16 @@ void main() {
           'long tag': (c.ink, c.expiredBg),
           'chosen length option': (c.ink, c.chip),
           'chosen option hint': (c.body, c.chip),
-          // Riwaq: the lit count line, the light/dark switch, red text (حذف الحساب), the tab bar.
+          // Siraj: the lit count line, the light/dark switch, red text (حذف الحساب), the tab bar.
           'lit line on ground': (c.primary, c.ground),
           'chosen switch option': (c.onAccent, c.accent),
           'other switch options': (c.muted, c.chip),
           'red text on ground': (c.error, c.ground),
           'red text on cards': (c.error, c.card),
-          'open tab icon (in its arch)': (c.onAccent, c.accent),
-          'open tab label': (c.ink, c.navBar),
+          'open tab': (c.primary, c.navBar),
           'other tabs': (c.muted, c.navBar),
           'square buttons': (c.ink, c.chip),
-          'arch icon buttons': (c.ink, c.card),
-          'suggestions waiting (dashboard)': (c.pendingFg, c.card),
-          'play icon on the lamp': (const Color(0xFF1A1206), c.lamp),
+          // The snack bar (Riwaq found its action unreadable there; Siraj is checked too since doc 40).
           'snack bar text': (theme.snackBarTheme.contentTextStyle!.color!, theme.snackBarTheme.backgroundColor!),
           'snack bar action': (theme.snackBarTheme.actionTextColor!, theme.snackBarTheme.backgroundColor!),
         };

@@ -21,7 +21,7 @@ class MySuggestionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = AppScope.of(context).session;
-    return PageBody(
+    return LitBody(
       child: ListenableBuilder(
         listenable: session,
         builder: (context, _) => session.isSignedIn

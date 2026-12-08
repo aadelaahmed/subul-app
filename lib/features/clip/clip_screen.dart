@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -76,19 +77,17 @@ class _ClipScreenState extends State<ClipScreen> {
     }
     if (!mounted) return;
     if (index + 1 < clips.length) {
-      navigator.pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => ClipScreen(
-            bab: bab,
-            clips: clips,
-            index: index + 1,
-            total: widget.total,
-            loadMore: widget.loadMore,
-            hidden: _hidden,
-            onVisibilityChanged: widget.onVisibilityChanged,
-          ),
+      navigator.pushReplacement(MaterialPageRoute<void>(
+        builder: (_) => ClipScreen(
+          bab: bab,
+          clips: clips,
+          index: index + 1,
+          total: widget.total,
+          loadMore: widget.loadMore,
+          hidden: _hidden,
+          onVisibilityChanged: widget.onVisibilityChanged,
         ),
-      );
+      ));
     } else {
       messenger.showSnackBar(const SnackBar(content: Text('هذا آخر مقطع في الباب.')));
     }
@@ -99,9 +98,8 @@ class _ClipScreenState extends State<ClipScreen> {
     final target = link ?? clip.ways.first;
     final ok = await launchUrl(Uri.parse(target.openUrl), mode: LaunchMode.externalApplication);
     if (!ok && context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(target.isAudio ? 'تعذّر فتح الرابط السمعي.' : 'تعذّر فتح الفيديو.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(target.isAudio ? 'تعذّر فتح الرابط السمعي.' : 'تعذّر فتح الفيديو.')));
     }
   }
 
@@ -119,14 +117,12 @@ class _ClipScreenState extends State<ClipScreen> {
       published ? _hidden.remove(id) : _hidden.add(id);
       widget.onVisibilityChanged?.call(id, published);
       messenger.hideCurrentSnackBar();
-      messenger.showSnackBar(
-        published
-            ? const SnackBar(content: Text('المقطع ظاهر للمستخدمين الآن.'))
-            : SnackBar(
-                content: const Text('أُخفي المقطع عن المستخدمين.'),
-                action: SnackBarAction(label: 'تراجع', onPressed: () => _applyPublished(admin, messenger, id, true)),
-              ),
-      );
+      messenger.showSnackBar(published
+          ? const SnackBar(content: Text('المقطع ظاهر للمستخدمين الآن.'))
+          : SnackBar(
+              content: const Text('أُخفي المقطع عن المستخدمين.'),
+              action: SnackBarAction(label: 'تراجع', onPressed: () => _applyPublished(admin, messenger, id, true)),
+            ));
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
     } finally {
@@ -147,8 +143,9 @@ class _ClipScreenState extends State<ClipScreen> {
   }
 
   /// What a screen reader says for a link button: its text and the app it opens in.
-  static String watchSemantics(Clip clip, ClipLink link) =>
-      isNamedSite(link.site) ? '${watchLabel(clip, link)}، في ${siteName(link.site)}' : watchLabel(clip, link);
+  static String watchSemantics(Clip clip, ClipLink link) => isNamedSite(link.site)
+      ? '${watchLabel(clip, link)}، في ${siteName(link.site)}'
+      : watchLabel(clip, link);
 
   /// What the picture says to a screen reader: it opens the main link.
   String get _mainLabel {
@@ -200,249 +197,212 @@ class _ClipScreenState extends State<ClipScreen> {
       ?clip.video.title,
       if (clip.video.durationSec != null) 'حلقة طولها ${clock(clip.video.durationSec!)}',
     ].join(' · ');
+    const glass = Color(0xB80B1220);
     return Scaffold(
-      body: PageBody(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            // Back, where you are in the bab, and (admins) show / hide, in a row under the band (Riwaq).
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-              child: Row(
-                children: [
-                  const ArchBackButton(),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      crumb,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.muted),
-                    ),
-                  ),
-                  if (isAdmin)
-                    IconButton(
-                      tooltip: isHidden ? 'إظهار المقطع للمستخدمين' : 'إخفاء المقطع عن المستخدمين',
-                      style: archIconButton(context),
-                      onPressed: _savingVisibility ? null : () => _setPublished(isHidden),
-                      icon: Icon(isHidden ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                    ),
-                ],
-              ),
+      body: ListView(padding: EdgeInsets.zero, children: [
+        // The picture across the top (Siraj): back and where you are in the bab over it, the lamp-lit play button in
+        // the middle opens the main link, the clip's length at the corner.
+        AspectRatio(
+          aspectRatio: 16 / 9,
+          child: Stack(alignment: Alignment.center, children: [
+            // The status bar's icons, readable on the dark picture.
+            const Positioned.fill(
+              child: AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.light, child: SizedBox.expand()),
             ),
-            // The picture in a tall arch, ringed like a mihrab; the lantern-lit play button opens the main link. No wider
-            // than a large phone's: on a tablet or the web it would push the title off the screen.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(40, 16, 40, 0),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 400),
-                  child: AspectRatio(
-                    aspectRatio: 4 / 3,
-                    child: LayoutBuilder(
-                      builder: (context, size) {
-                        final w = size.maxWidth, h = size.maxHeight;
-                        final shape = ArchBorder(rise: (w / 2).clamp(0.0, h * 0.6), foot: 20);
-                        return DecoratedBox(
-                          decoration: ShapeDecoration(
-                            shape: shape,
-                            // Painted in order: the thin outer line first, then the card-coloured ring over it.
-                            shadows: [
-                              BoxShadow(color: colors.field, spreadRadius: 7.5),
-                              BoxShadow(color: colors.card, spreadRadius: 6),
-                            ],
-                          ),
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              ClipPath(
-                                clipper: ShapeBorderClipper(shape: shape),
-                                child: VideoThumb(url: clip.picture, width: w, height: h, radius: 0, word: false),
-                              ),
-                              Positioned(
-                                top: h * 0.56 - 36,
-                                child: Semantics(
-                                  button: true,
-                                  label: _mainLabel,
-                                  excludeSemantics: true,
-                                  child: GestureDetector(
-                                    onTap: () => _open(context),
-                                    child: Container(
-                                      width: 72,
-                                      height: 72,
-                                      decoration: BoxDecoration(
-                                        color: colors.lamp,
-                                        shape: BoxShape.circle,
-                                        boxShadow: [
-                                          BoxShadow(color: colors.lamp.withValues(alpha: 0.25), spreadRadius: 9),
-                                        ],
-                                      ),
-                                      // Only an audio link: headphones instead of a play mark.
-                                      child: Icon(
-                                        clip.videoLink == null ? Icons.headphones_rounded : Icons.play_arrow_rounded,
-                                        size: 34,
-                                        color: const Color(0xFF1A1206),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (length != null)
-                                PositionedDirectional(
-                                  end: 14,
-                                  bottom: 12,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xCC000000),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      clock(length),
-                                      textDirection: TextDirection.ltr,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        height: 1.6,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+            LayoutBuilder(
+              builder: (context, size) =>
+                  VideoThumb(
+                      url: clip.picture, width: size.maxWidth, height: size.maxHeight, radius: 0, word: false),
+            ),
+            Semantics(
+              button: true,
+              label: _mainLabel,
+              excludeSemantics: true,
+              child: GestureDetector(
+                onTap: () => _open(context),
+                child: Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    color: colors.accent,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(color: colors.accent.withValues(alpha: 0.22), spreadRadius: 10),
+                      BoxShadow(color: colors.accent.withValues(alpha: 0.5), blurRadius: 40),
+                    ],
                   ),
+                  // Only an audio link: headphones instead of a play mark.
+                  child: Icon(clip.videoLink == null ? Icons.headphones_rounded : Icons.play_arrow_rounded,
+                      size: 34, color: colors.onAccent),
                 ),
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _EpisodeBar(clip: clip),
-                  const SizedBox(height: 8),
-                  if (isAdmin && isHidden) _HiddenBanner(onShow: _savingVisibility ? null : () => _setPublished(true)),
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    spacing: 10,
-                    runSpacing: 4,
-                    children: [
-                      Text(
-                        'يبدأ ${clock(clip.startSec)}',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.primary),
+            if (length != null)
+              PositionedDirectional(
+                end: 12,
+                bottom: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(color: const Color(0xCC000000), borderRadius: BorderRadius.circular(6)),
+                  child: Text(clock(length),
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700, height: 1.6)),
+                ),
+              ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                  child: Row(children: [
+                    IconButton(
+                      tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                      style: IconButton.styleFrom(
+                        backgroundColor: glass,
+                        foregroundColor: const Color(0xFFF4EFE6),
+                        minimumSize: const Size(48, 48),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
-                      if (clip.endSec != null)
-                        Text(
-                          'ينتهي ${clock(clip.endSec!)}',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.primary),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      icon: const Icon(Icons.chevron_left), // mirrors in RTL: points back, to the right
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                        decoration: BoxDecoration(color: glass, borderRadius: BorderRadius.circular(99)),
+                        child: Text(crumb,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Color(0xFFF4EFE6), fontSize: 13, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                    const Spacer(),
+                    if (isAdmin)
+                      IconButton(
+                        tooltip: isHidden ? 'إظهار المقطع للمستخدمين' : 'إخفاء المقطع عن المستخدمين',
+                        style: IconButton.styleFrom(
+                          backgroundColor: glass,
+                          foregroundColor: const Color(0xFFF4EFE6),
+                          minimumSize: const Size(48, 48),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    clip.title,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: kDisplayFont,
-                      fontSize: 25,
-                      fontWeight: FontWeight.w700,
-                      height: 1.45,
-                      color: colors.ink,
-                    ),
-                  ),
-                  if (sourceName != null || episode.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      [?sourceName, if (episode.isNotEmpty) episode].join(' · '),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, color: colors.muted, height: 1.5),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (length != null)
-                        Pill(text: minutesLabel(length), background: colors.chip, foreground: colors.ink),
-                      Pill(
-                        text: clip.length.choice,
-                        background: lengthColors(context, clip.length).$1,
-                        foreground: lengthColors(context, clip.length).$2,
+                        onPressed: _savingVisibility ? null : () => _setPublished(isHidden),
+                        icon: Icon(isHidden ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                       ),
-                    ],
-                  ),
-                  if (clip.summary != null) ...[
-                    const SizedBox(height: 12),
-                    Text(clip.summary!, style: TextStyle(fontSize: 16, height: 1.75, color: colors.body)),
-                  ],
-                  const SizedBox(height: 28),
-                  // One button per link: watch (play mark) for the video link, listen (headphones) for the audio link. The main
-                  // link (video, else audio) is filled, the other outlined; the line under them names the apps.
-                  for (final (i, link) in clip.ways.indexed) ...[
-                    if (i > 0) const SizedBox(height: 10),
-                    Semantics(
-                      label: watchSemantics(clip, link),
-                      button: true,
-                      excludeSemantics: true,
-                      child: i == 0
-                          ? FilledButton.icon(
-                              onPressed: () => _open(context, link),
-                              icon: LinkIcon(kind: link.kind, size: 22),
-                              label: Text(watchLabel(clip, link)),
-                            )
-                          : OutlinedButton.icon(
-                              onPressed: () => _open(context, link),
-                              icon: LinkIcon(kind: link.kind, size: 22),
-                              label: Text(watchLabel(clip, link)),
-                            ),
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  ButtonRow(
-                    spacing: 10,
-                    children: [
-                      OutlinedButton(
-                        onPressed: () => Navigator.of(
-                          context,
-                        ).push(MaterialPageRoute<void>(builder: (_) => SuggestScreen(initialBabId: bab.id))),
-                        child: const Text('اقترح مقطعًا'),
-                      ),
-                      OutlinedButton(
-                        onPressed: hasNext && !_loadingNext ? _next : null,
-                        child: _loadingNext
-                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2))
-                            : const Text('المقطع التالي'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    openNote(clip),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.5,
-                      color: _allAtStart(clip) ? colors.muted : colors.pendingFg,
-                      fontWeight: _allAtStart(clip) ? FontWeight.normal : FontWeight.w600,
-                    ),
-                  ),
-                ],
+                  ]),
+                ),
               ),
             ),
-          ],
+          ]),
         ),
-      ),
+        _EpisodeBar(clip: clip),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (isAdmin && isHidden) _HiddenBanner(onShow: _savingVisibility ? null : () => _setPublished(true)),
+            Wrap(alignment: WrapAlignment.spaceBetween, spacing: 10, runSpacing: 4, children: [
+              Text('يبدأ ${clock(clip.startSec)}',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.primary)),
+              if (clip.endSec != null)
+                Text('ينتهي ${clock(clip.endSec!)}',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.primary)),
+            ]),
+            const SizedBox(height: 6),
+            Text(clip.title,
+                style: const TextStyle(fontFamily: kDisplayFont, fontSize: 24, fontWeight: FontWeight.w800, height: 1.45)),
+            if (sourceName != null || episode.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Row(children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: colors.chip, borderRadius: BorderRadius.circular(14)),
+                  child: sourceName == null
+                      ? Icon(Icons.mic_none_rounded, color: colors.primary)
+                      : Text(sourceName.characters.first,
+                          style: const TextStyle(fontFamily: kDisplayFont, fontSize: 18, fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (sourceName != null)
+                      Text(sourceName, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    if (episode.isNotEmpty)
+                      Text(episode, style: TextStyle(fontSize: 13, color: colors.muted, height: 1.5)),
+                  ]),
+                ),
+              ]),
+            ],
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              if (length != null) Pill(text: minutesLabel(length), background: colors.chip, foreground: colors.ink),
+              Pill(
+                  text: clip.length.choice,
+                  background: lengthColors(context, clip.length).$1,
+                  foreground: lengthColors(context, clip.length).$2),
+            ]),
+            if (clip.summary != null) ...[
+              const SizedBox(height: 12),
+              Text(clip.summary!, style: TextStyle(fontSize: 16, height: 1.75, color: colors.body)),
+            ],
+            const SizedBox(height: 28),
+        // One button per link: watch (play mark) for the video link, listen (headphones) for the audio link. The main
+        // link (video, else audio) is filled, the other outlined; the line under them names the apps.
+        for (final (i, link) in clip.ways.indexed) ...[
+          if (i > 0) const SizedBox(height: 10),
+          Semantics(
+            label: watchSemantics(clip, link),
+            button: true,
+            excludeSemantics: true,
+            child: i == 0
+                ? FilledButton.icon(
+                    onPressed: () => _open(context, link),
+                    icon: LinkIcon(kind: link.kind, size: 22),
+                    label: Text(watchLabel(clip, link)),
+                  )
+                : OutlinedButton.icon(
+                    onPressed: () => _open(context, link),
+                    icon: LinkIcon(kind: link.kind, size: 22),
+                    label: Text(watchLabel(clip, link)),
+                  ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        ButtonRow(spacing: 10, children: [
+          OutlinedButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => SuggestScreen(initialBabId: bab.id),
+            )),
+            child: const Text('اقترح مقطعًا'),
+          ),
+          OutlinedButton(
+            onPressed: hasNext && !_loadingNext ? _next : null,
+            child: _loadingNext
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2))
+                : const Text('المقطع التالي'),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        Text(openNote(clip),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: _allAtStart(clip) ? colors.muted : colors.pendingFg,
+                fontWeight: _allAtStart(clip) ? FontWeight.normal : FontWeight.w600)),
+          ]),
+        ),
+      ]),
     );
   }
 }
 
-/// Under the picture: the whole episode as a thin bar, with the chosen part in turquoise. Nothing when the episode's
+/// Under the picture: the whole episode as a thin bar, with the chosen part lit in amber. Nothing when the episode's
 /// length is unknown.
 class _EpisodeBar extends StatelessWidget {
   const _EpisodeBar({required this.clip});
@@ -457,27 +417,23 @@ class _EpisodeBar extends StatelessWidget {
     final end = ((clip.endSec ?? total) / total).clamp(start, 1.0);
     return SizedBox(
       height: 6,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(99),
-        child: LayoutBuilder(
-          builder: (context, size) {
-            return Stack(
-              children: [
-                Positioned.fill(child: ColoredBox(color: context.colors.chip)),
-                PositionedDirectional(
-                  start: size.maxWidth * start,
-                  width: (size.maxWidth * (end - start)).clamp(3.0, size.maxWidth),
-                  top: 0,
-                  bottom: 0,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(color: context.colors.tile, borderRadius: BorderRadius.circular(99)),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
+      child: LayoutBuilder(builder: (context, size) {
+        return Stack(children: [
+          Positioned.fill(child: ColoredBox(color: context.colors.chip)),
+          PositionedDirectional(
+            start: size.maxWidth * start,
+            width: (size.maxWidth * (end - start)).clamp(3.0, size.maxWidth),
+            top: 0,
+            bottom: 0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.colors.accent,
+                boxShadow: [BoxShadow(color: context.colors.accent, blurRadius: 10)],
+              ),
+            ),
+          ),
+        ]);
+      }),
     );
   }
 }
@@ -490,30 +446,22 @@ class _HiddenBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.fromLTRB(12, 10, 8, 4),
-    decoration: BoxDecoration(color: context.colors.expiredBg, borderRadius: BorderRadius.circular(14)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 4),
+        decoration: BoxDecoration(color: context.colors.expiredBg, borderRadius: BorderRadius.circular(14)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(Icons.visibility_off_outlined, size: 20, color: context.colors.expiredFg),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                'هذا المقطع مخفي عن المستخدمين. تراه لأنك مشرف.',
-                style: TextStyle(color: context.colors.expiredFg, height: 1.5),
-              ),
+              child: Text('هذا المقطع مخفي عن المستخدمين. تراه لأنك مشرف.',
+                  style: TextStyle(color: context.colors.expiredFg, height: 1.5)),
             ),
-          ],
-        ),
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: TextButton(onPressed: onShow, child: const Text('إظهاره للمستخدمين')),
-        ),
-      ],
-    ),
-  );
+          ]),
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(onPressed: onShow, child: const Text('إظهاره للمستخدمين')),
+          ),
+        ]),
+      );
 }
