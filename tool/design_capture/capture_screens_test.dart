@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:subul/app/home_shell.dart';
 import 'package:subul/core/session.dart';
 import 'package:subul/features/admin/admin_bab_screen.dart';
+import 'package:subul/features/admin/admin_search_screen.dart';
 import 'package:subul/features/admin/clip_editor_screen.dart';
 import 'package:subul/features/admin/dashboard_screen.dart';
 import 'package:subul/features/admin/import/import_screen.dart';
@@ -292,6 +293,25 @@ final _shots = <_Shot>[
     'GET /api/v1/babs': _babsJson,
     'GET /api/v1/me/submissions': {'items': const [], 'nextCursor': null},
   }, then: (t) => _tap(t, find.text('اقتراحاتي'))),
+  // The admin's search (NEXT-TASKS N8): a bab and clips found, a hidden one marked.
+  _Shot('30-admin-search', () => const AdminSearchScreen(), session: _admin, routes: {
+    'GET /api/v1/admin/search': {
+      'query': 'الصبر',
+      'abwab': [_adminBab(3, 'الصبر', clips: 6, description: _abwab[2].$4)],
+      'abwabTotal': 1,
+      'clips': [
+        {'clip': {..._clips[1], 'title': 'الصبر عند الصدمة الأولى'}, 'published': true,
+          'babs': [{'id': 3, 'name': 'الصبر', 'published': true}, {'id': 1, 'name': 'تزكية النفس', 'published': true}]},
+        {'clip': {..._clips[3], 'title': 'الصبر الجميل'}, 'published': false,
+          'babs': [{'id': 3, 'name': 'الصبر', 'published': true}]},
+      ],
+      'clipsTotal': 2,
+    },
+  }, then: (t) async {
+    await t.enterText(find.byType(TextField), 'الصبر');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+  }),
 ];
 
 /// A bab with no clips yet, for the empty bab page.

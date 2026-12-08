@@ -584,6 +584,59 @@ class AdminBab {
 }
 
 /// A clip inside a bab, admin view: its order key and whether it is published.
+/// A bab a search hit is in: its name, and whether users see it.
+class SearchBabRef {
+  const SearchBabRef({required this.id, required this.name, required this.published});
+
+  final int id;
+  final String name;
+  final bool published;
+
+  factory SearchBabRef.fromJson(Map<String, dynamic> j) =>
+      SearchBabRef(id: _int(j['id'])!, name: j['name'] as String, published: j['published'] as bool? ?? true);
+}
+
+/// A clip the admin's search found: the clip, whether users see it, and the abwab it is in (NEXT-TASKS N8).
+class AdminSearchHit {
+  const AdminSearchHit({required this.clip, required this.published, required this.babs});
+
+  final Clip clip;
+  final bool published;
+  final List<SearchBabRef> babs;
+
+  factory AdminSearchHit.fromJson(Map<String, dynamic> j) => AdminSearchHit(
+        clip: Clip.fromJson(j['clip'] as Map<String, dynamic>),
+        published: j['published'] as bool? ?? true,
+        babs: [for (final b in (j['babs'] as List? ?? const [])) SearchBabRef.fromJson(b as Map<String, dynamic>)],
+      );
+}
+
+/// What the admin's search found: at most the asked number of each kind, and how many there are in all.
+class AdminSearch {
+  const AdminSearch(
+      {required this.query, required this.abwab, required this.abwabTotal, required this.clips, required this.clipsTotal});
+
+  final String query;
+  final List<AdminBab> abwab;
+  final int abwabTotal;
+  final List<AdminSearchHit> clips;
+  final int clipsTotal;
+
+  bool get isEmpty => abwab.isEmpty && clips.isEmpty;
+
+  factory AdminSearch.fromJson(Map<String, dynamic> j) {
+    final abwab = [for (final b in (j['abwab'] as List? ?? const [])) AdminBab.fromJson(b as Map<String, dynamic>)];
+    final clips = [for (final c in (j['clips'] as List? ?? const [])) AdminSearchHit.fromJson(c as Map<String, dynamic>)];
+    return AdminSearch(
+      query: j['query'] as String? ?? '',
+      abwab: abwab,
+      abwabTotal: _int(j['abwabTotal']) ?? abwab.length,
+      clips: clips,
+      clipsTotal: _int(j['clipsTotal']) ?? clips.length,
+    );
+  }
+}
+
 class RankedClip {
   const RankedClip({required this.clip, required this.sortKey, required this.published});
 
