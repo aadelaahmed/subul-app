@@ -149,7 +149,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final babs = _babs;
     const title = PageHeader(title: 'لوحة التحكم', inline: true, padding: EdgeInsets.fromLTRB(0, 12, 0, 8));
     return Scaffold(
-      body: PageBody(
+      body: LitBody(
         child: _error != null
             ? ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -227,7 +227,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                                       style: const TextStyle(
                                         fontFamily: kDisplayFont,
                                         fontSize: 24,
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: FontWeight.w800,
                                       ),
                                     ),
                                   ),
@@ -254,7 +254,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 }
 
-/// What the admin checks first: the suggestions waiting (ringed in lamp amber when there are some), two totals, the tools,
+/// What the admin checks first: the suggestions waiting (lit when there are some), two totals, the tools,
 /// and the heading of the abwab with "باب جديد".
 class _Totals extends StatelessWidget {
   const _Totals({
@@ -289,8 +289,10 @@ class _Totals extends StatelessWidget {
       color: colors.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: waiting ? colors.lamp : colors.line, width: waiting ? 1.5 : 1),
+        side: BorderSide(color: waiting ? colors.accent : colors.line, width: waiting ? 1.5 : 1),
       ),
+      shadowColor: colors.accent.withValues(alpha: 0.3),
+      elevation: waiting ? 4 : 0,
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: onReview,
@@ -303,9 +305,9 @@ class _Totals extends StatelessWidget {
                 style: TextStyle(
                   fontFamily: kDisplayFont,
                   fontSize: 30,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   height: 1.3,
-                  color: colors.pendingFg,
+                  color: colors.primary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -326,9 +328,7 @@ class _Totals extends StatelessWidget {
       foregroundColor: colors.ink,
       iconColor: colors.primary,
       minimumSize: const Size.fromHeight(56),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24), bottom: Radius.circular(12)),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: kUiFont),
     );
     // The way into the admin's search (NEXT-TASKS N8): looks like a field, opens the search screen.
@@ -415,7 +415,7 @@ class _Totals extends StatelessWidget {
           children: [
             Text(
               'الأبواب',
-              style: TextStyle(fontFamily: kDisplayFont, fontSize: 20, fontWeight: FontWeight.w700, color: colors.ink),
+              style: TextStyle(fontFamily: kDisplayFont, fontSize: 19, fontWeight: FontWeight.w800, color: colors.ink),
             ),
             FilledButton.icon(
               style: FilledButton.styleFrom(
@@ -457,7 +457,7 @@ class _Stat extends StatelessWidget {
           style: TextStyle(
             fontFamily: kDisplayFont,
             fontSize: 24,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             height: 1.4,
             color: context.colors.ink,
           ),
@@ -515,8 +515,8 @@ class _BabList extends StatelessWidget {
   }
 }
 
-/// One bab: a slice of the grouped card, led by a small arch with the star. Its outline is a 1px line around it:
-/// on top only for the first, and below each one, which is the line between two abwab.
+/// One bab: a slice of the grouped card. Its outline is a 1px line around it: on top only for the first, and
+/// below each one, which is the line between two abwab.
 class _BabRow extends StatelessWidget {
   const _BabRow({
     required this.bab,
@@ -529,7 +529,7 @@ class _BabRow extends StatelessWidget {
 
   final AdminBab bab;
 
-  /// Ticked for deleting (doc 39); null: not choosing, so the row shows its star.
+  /// Ticked for deleting (doc 39); null: not choosing, so the row shows no tick box.
   final bool? chosen;
   final bool selected;
   final bool isFirst;
@@ -561,26 +561,13 @@ class _BabRow extends StatelessWidget {
               child: InkWell(
                 onTap: onTap,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
                   child: Row(
                     children: [
-                      if (chosen != null)
-                        Checkbox(value: chosen, onChanged: (_) => onTap())
-                      else
-                        Container(
-                          width: 36,
-                          height: 40,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: selected ? colors.card : colors.chip,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(18),
-                              bottom: Radius.circular(8),
-                            ),
-                          ),
-                          child: StarMark(size: 18, color: colors.star, hole: selected ? colors.card : colors.chip),
-                        ),
-                      const SizedBox(width: 12),
+                      if (chosen != null) ...[
+                        Checkbox(value: chosen, onChanged: (_) => onTap()),
+                        const SizedBox(width: 4),
+                      ],
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,

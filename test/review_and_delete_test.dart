@@ -153,6 +153,17 @@ void main() {
       expect(find.text('عدّل اقتراحك'), findsOneWidget);
     });
 
+    testWidgets('a link with its start in it (t=) opens in the form and says the start was found (doc 40)',
+        (tester) async {
+      await openMine(tester, [{...mine(), 'url': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=2040s'}]);
+      await reveal(tester, find.text(SuggestionCard.editLabel));
+      await tester.tap(find.text(SuggestionCard.editLabel));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('عدّل اقتراحك'), findsOneWidget);
+      expect(find.text('وجدنا وقت البداية في الرابط: 34:00'), findsOneWidget);
+    });
+
     testWidgets('only a waiting suggestion can be edited; an accepted one whose clip was deleted says so',
         (tester) async {
       await openMine(tester, [

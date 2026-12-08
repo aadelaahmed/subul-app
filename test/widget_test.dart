@@ -44,7 +44,7 @@ void main() {
     await tester.pumpWidget(SubulApp(session: session, api: SubulApi(client), admin: AdminApi(client), google: FakeGoogle(available: false)));
     await tester.pumpAndSettle();
     expect(find.text('باب التوبة'), findsOneWidget);
-    expect(find.text('الأبواب'), findsNWidgets(2)); // the page title and the bottom tab
+    expect(find.text('الأبواب'), findsOneWidget); // bottom tab
   });
 
   testWidgets('the real app opens in the saved look, and the home button and the status bar follow it', (tester) async {

@@ -25,20 +25,20 @@ class _AdminBabScreenState extends State<AdminBabScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: PageBody(
-      child: AdminBabView(
-        bab: _bab,
-        top: PageHeader(
-          title: _bab.name,
-          back: true,
-          padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
-          footer: CountLine('${clipsLabel(_bab.clipCount)} · ${_bab.published ? 'منشور' : 'مخفي'}'),
+        body: LitBody(
+          child: AdminBabView(
+            bab: _bab,
+            top: PageHeader(
+              title: _bab.name,
+              back: true,
+              padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
+              footer: LitLine('${clipsLabel(_bab.clipCount)} · ${_bab.published ? 'منشور' : 'مخفي'}'),
+            ),
+            onChanged: (b) => setState(() => _bab = b),
+            onDeleted: () => Navigator.of(context).pop(),
+          ),
         ),
-        onChanged: (b) => setState(() => _bab = b),
-        onDeleted: () => Navigator.of(context).pop(),
-      ),
-    ),
-  );
+      );
 }
 
 /// One bab for the admin: publish or hide it, edit it, add items, and drag its items into order.

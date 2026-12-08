@@ -30,7 +30,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
     final reminders = AppScope.of(context).reminders;
     const header = PageHeader(title: 'التذكيرات', back: true, padding: EdgeInsets.fromLTRB(0, 12, 0, 12));
     return Scaffold(
-      body: PageBody(
+      body: LitBody(
         child: reminders == null || !reminders.supported
           ? ListView(padding: const EdgeInsets.symmetric(horizontal: 20), children: const [
               header,

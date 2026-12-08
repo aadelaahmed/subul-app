@@ -24,13 +24,13 @@ class SuggestScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final session = AppScope.of(context).session;
     return Scaffold(
-      body: PageBody(
+      body: LitBody(
         child: ListenableBuilder(
           listenable: session,
           builder: (context, _) => session.isSignedIn
               ? SuggestForm(initialBabId: initialBabId, editing: editing)
               : const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Padding(padding: EdgeInsetsDirectional.fromSTEB(20, 12, 20, 0), child: ArchBackButton()),
+                  Padding(padding: EdgeInsetsDirectional.fromSTEB(20, 12, 20, 0), child: SquareBackButton()),
                   Expanded(child: SignInView(reason: 'سجّل الدخول لترسل اقتراحك ونتابعه معك.')),
                 ]),
         ),
@@ -82,6 +82,9 @@ class _SuggestFormState extends State<SuggestForm> {
       _to.text = editing.endSec == null ? '' : clock(editing.endSec!);
       _reason.text = editing.reason ?? '';
     }
+    // The links filled in above may carry a start (t=): read it now, as the listeners below only hear later changes
+    // (doc 40: editing such a suggestion broke the form).
+    _linkStart = startFromLink(_url.text) ?? startFromLink(_audioUrl.text);
     for (final c in [_url, _audioUrl]) {
       c.addListener(() {
         final start = startFromLink(_url.text) ?? startFromLink(_audioUrl.text);

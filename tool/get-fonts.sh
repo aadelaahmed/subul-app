@@ -16,9 +16,10 @@ fetch() { # family weight file
   echo "downloaded $3"
 }
 
-fetch 'El Messiri' 500 ElMessiri-Medium.ttf
-fetch 'El Messiri' 600 ElMessiri-SemiBold.ttf
-fetch 'El Messiri' 700 ElMessiri-Bold.ttf
+fetch 'Noto Kufi Arabic' 500 NotoKufiArabic-Medium.ttf
+fetch 'Noto Kufi Arabic' 600 NotoKufiArabic-SemiBold.ttf
+fetch 'Noto Kufi Arabic' 700 NotoKufiArabic-Bold.ttf
+fetch 'Noto Kufi Arabic' 800 NotoKufiArabic-ExtraBold.ttf
 fetch 'Tajawal' 400 Tajawal-Regular.ttf
 fetch 'Tajawal' 500 Tajawal-Medium.ttf
 fetch 'Tajawal' 700 Tajawal-Bold.ttf

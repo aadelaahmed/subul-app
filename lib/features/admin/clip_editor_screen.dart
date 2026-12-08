@@ -362,7 +362,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
         if (!_isNew)
           IconButton(
             tooltip: 'حذف المقطع',
-            style: archIconButton(context).copyWith(foregroundColor: WidgetStatePropertyAll(colors.error)),
+            style: squareIconButton(context).copyWith(foregroundColor: WidgetStatePropertyAll(colors.error)),
             icon: const Icon(Icons.delete_outline),
             onPressed: _delete,
           ),
@@ -370,7 +370,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     );
     const padding = EdgeInsets.fromLTRB(20, 0, 20, 32);
     return Scaffold(
-      body: PageBody(
+      body: LitBody(
         child: _loadError != null
           ? ListView(padding: padding, children: [header, ErrorView(error: _loadError!, onRetry: _load)])
           : babs == null
