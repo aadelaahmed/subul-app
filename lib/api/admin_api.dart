@@ -17,6 +17,11 @@ class AdminApi {
 
   Future<AdminBab> bab(int id) async => AdminBab.fromJson(await _client.get('$_base/babs/$id') as Map<String, dynamic>);
 
+  /// Abwab and clips matching [q], hidden ones too (NEXT-TASKS N8): Arabic spelling differences are ignored, a pasted
+  /// link finds its clip, digits alone find a clip by id. At most [limit] (1-50, default 20) of each kind.
+  Future<AdminSearch> search(String q, {int? limit}) async =>
+      AdminSearch.fromJson(await _client.get('$_base/search', query: {'q': q, 'limit': limit}) as Map<String, dynamic>);
+
   /// Created unpublished unless [published] is true.
   Future<AdminBab> createBab({
     required String slug,

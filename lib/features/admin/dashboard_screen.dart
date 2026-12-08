@@ -6,6 +6,7 @@ import '../../common/format.dart';
 import '../../common/widgets.dart';
 import '../../models/models.dart';
 import 'admin_bab_screen.dart';
+import 'admin_search_screen.dart';
 import 'admin_babs_screen.dart';
 import 'import/import_screen.dart';
 import 'review_screen.dart';
@@ -106,6 +107,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   void _openSources() =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SourcesScreen()));
 
+  /// The admin's search (NEXT-TASKS N8); what was found may have been changed there, so the list reloads.
+  Future<void> _openSearch() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AdminSearchScreen()));
+    if (mounted) await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final babs = _babs;
@@ -126,6 +133,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     final header = _Totals(
                       babs: babs,
                       pending: _pending,
+                      onSearch: _openSearch,
                       onReview: _openReview,
                       onImport: _openImport,
                       onSources: _openSources,
@@ -183,6 +191,7 @@ class _Totals extends StatelessWidget {
   const _Totals({
     required this.babs,
     required this.pending,
+    required this.onSearch,
     required this.onReview,
     required this.onImport,
     required this.onSources,
@@ -193,6 +202,7 @@ class _Totals extends StatelessWidget {
 
   final List<AdminBab> babs;
   final int? pending;
+  final VoidCallback onSearch;
   final VoidCallback onReview;
   final VoidCallback onImport;
   final VoidCallback onSources;
@@ -241,7 +251,35 @@ class _Totals extends StatelessWidget {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: kUiFont),
         );
+    // The way into the admin's search (NEXT-TASKS N8): looks like a field, opens the search screen.
+    final search = Semantics(
+      container: true,
+      button: true,
+      label: 'بحث في الأبواب والمقاطع',
+      excludeSemantics: true,
+      child: Material(
+        color: colors.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: colors.line)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onSearch,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(children: [
+                Icon(Icons.search, color: colors.primary),
+                const SizedBox(width: 10),
+                Expanded(child: Text('ابحث في الأبواب والمقاطع', style: TextStyle(fontSize: 15, color: colors.muted))),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      search,
+      const SizedBox(height: 10),
       wait,
       const SizedBox(height: 10),
       Row(children: [

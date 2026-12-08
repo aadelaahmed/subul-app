@@ -94,6 +94,17 @@ class AdminContentScenario extends Scenario {
     r.use(admin);
     final dashboard = await r.step('Dashboard: the bab\'s item count', r.admin.babs);
     r.check('Dashboard counts 1 published item', dashboard?.any((x) => x.id == bab.id && x.clipCount == 1) ?? false);
+
+    // The admin's search (NEXT-TASKS N8): hidden ones too, Arabic or not, and a pasted link.
+    final found = await r.step('Search: the hidden item by part of its title', () => r.admin.search('renamed ${r.tag} item a'),
+        (s) => '${s.clipsTotal} clips: ${s.clips.map((h) => '${h.clip.id}${h.published ? '' : ' (hidden)'}').join(', ')}');
+    r.check('It finds item A, marked hidden, in its bab',
+        found?.clips.any((h) => h.clip.id == a.clip.id && !h.published && h.babs.any((x) => x.id == bab.id)) ?? false);
+    final byBab = await r.step('Search: the bab by its name', () => r.admin.search('Admin ${r.tag}'),
+        (s) => '${s.abwabTotal} abwab');
+    r.check('It finds the bab', byBab?.abwab.any((x) => x.id == bab.id) ?? false);
+    await r.expectError('A blank search is refused, naming q', 400, () => r.admin.search('   '),
+        also: (e) => e.fieldErrors.containsKey('q'));
     await r.step('Clean up: hide the bab', () =>
         r.admin.updateBab(bab.id, slug: bab.slug, name: bab.name, sortOrder: 0, published: false));
   }
