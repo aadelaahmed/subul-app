@@ -106,7 +106,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     ];
     const padding = EdgeInsets.fromLTRB(20, 0, 20, 24);
     return Scaffold(
-      body: LitBody(
+      body: PageBody(
         child: FutureBuilder<List<ReviewGroup>>(
           future: _queue,
           builder: (context, snap) {
@@ -208,7 +208,7 @@ class _GroupCard extends StatelessWidget {
                 Text('${s.userName} · ${s.babName}', style: TextStyle(fontSize: 14, color: context.colors.muted)),
               ]),
               // As in the admin's clip rows: "34:00 – 41:00" left to right, or "من 34:00" with no end. (Not "→":
-              // the Siraj fonts have no arrows, so it drew a box where the phone had no fallback font.)
+              // the app's fonts (Tajawal, El Messiri) have no arrows, so it drew a box where there was no fallback font.)
               Text(
                 switch ((s.startSec, s.endSec)) {
                   (null, _) => 'من البداية',

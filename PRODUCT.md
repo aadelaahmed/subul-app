@@ -42,7 +42,9 @@ Content is organized by the situation a person is in rather than by speaker or s
 - Arabic is the main language; the app is right-to-left first.
 - Free; no ads; no tracking.
 - Account deletion is available in the app and on the web (`/delete-account`); privacy policy at `/privacy`.
-- The current visual design is not binding: the owner intends a redesign of the app's pages.
+- The visual design is 13 «الرواق» (Riwaq), chosen by the owner on 8 Dec 2026 (handoff doc 37): arches with a star in
+  each crown, a band of turquoise star tiles, lapis and stone by day, deep lapis and lantern amber at night, El Messiri
+  and Tajawal. Tokens in `lib/app/theme.dart`. The design before it, 9 «السراج», is parked on the `design/siraj` branch.
 
 ## Brand Commitments
 

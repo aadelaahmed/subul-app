@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app/length_bands.dart';
@@ -71,54 +72,151 @@ class Pill extends StatelessWidget {
       );
 }
 
-/// Subul's own picture, shown when a clip has no picture of its own (or the admin switched it off): the lamp's
-/// amber light on night navy, with the word سُبُل.
+/// Subul's own picture, shown when a clip has no picture of its own (or the admin switched it off) (Riwaq): deep
+/// lapis, the lantern's amber star above the word سُبُل, and a turquoise line under it.
 class SubulPicture extends StatelessWidget {
   const SubulPicture({super.key, this.word = true});
 
-  /// False where something sits in the middle of the picture (the clip page's play button): only the light shows.
+  /// False where something sits in the middle of the picture (the clip page's play button): only the star shows.
   final bool word;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
         child: LayoutBuilder(builder: (context, size) {
           final h = size.maxHeight.isFinite ? size.maxHeight : 90.0;
-          // The navy ground under the light: a BoxDecoration ignores its colour once it has a gradient.
+          final colors = context.colors;
           return ColoredBox(
-            color: context.colors.thumb,
-            child: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: RadialGradient(
-                radius: 0.75,
-                colors: [Color(0x80F5B841), Color(0x00F5B841)],
-              ),
+            color: colors.thumb,
+            child: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                StarMark(size: (h * 0.16).clamp(8.0, 30.0), color: colors.lamp, hole: colors.thumb),
+                if (word) ...[
+                  SizedBox(height: h * 0.04),
+                  Text('سُبُل',
+                      textScaler: TextScaler.noScaling, // a picture, not text to read: it keeps its size
+                      style: TextStyle(
+                        fontFamily: kDisplayFont,
+                        fontWeight: FontWeight.w700,
+                        fontSize: (h * 0.24).clamp(11.0, 40.0),
+                        color: const Color(0xFFF3EFE4),
+                        height: 1.2,
+                      )),
+                  SizedBox(height: h * 0.03),
+                  Container(width: (h * 0.5).clamp(16.0, 90.0), height: (h * 0.018).clamp(1.0, 3.0), color: colors.tile),
+                ],
+              ]),
             ),
-            child: !word
-                ? const SizedBox.expand()
-                : Center(
-              child: Text('سُبُل',
-                  textScaler: TextScaler.noScaling, // a picture, not text to read: it keeps its size
-                  style: TextStyle(
-                    fontFamily: kDisplayFont,
-                    fontWeight: FontWeight.w800,
-                    fontSize: (h * 0.26).clamp(12.0, 44.0),
-                    color: const Color(0xFFF5B841),
-                    height: 1.2,
-                  )),
-            ),
-          ),
           );
         }),
       );
 }
 
+/// Riwaq's eight-point star (two squares, one turned): in each arch's crown, beside the wordmark, in the tile band.
+/// [hole] draws the small round middle in that colour.
+class StarMark extends StatelessWidget {
+  const StarMark({super.key, this.size = 22, this.color, this.hole});
+
+  final double size;
+  final Color? color;
+  final Color? hole;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: CustomPaint(
+          size: Size.square(size),
+          painter: _StarPainter(color ?? context.colors.star, hole),
+        ),
+      );
+}
+
+class _StarPainter extends CustomPainter {
+  _StarPainter(this.color, this.hole);
+
+  final Color color;
+  final Color? hole;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    paintStar(canvas, size.center(Offset.zero), size.width / 2, Paint()..color = color);
+    if (hole != null) canvas.drawCircle(size.center(Offset.zero), size.width * 0.13, Paint()..color = hole!);
+  }
+
+  @override
+  bool shouldRepaint(_StarPainter old) => old.color != color || old.hole != hole;
+}
+
+/// Draws the eight-point star centred on [c], reaching [r] at its points.
+void paintStar(Canvas canvas, Offset c, double r, Paint paint) {
+  final side = r * 1.414 * 0.84; // a square whose corners touch the star's points, a little in
+  final square = Rect.fromCenter(center: c, width: side, height: side);
+  canvas.drawRect(square, paint);
+  canvas.save();
+  canvas.translate(c.dx, c.dy);
+  canvas.rotate(0.785398); // 45°
+  canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: side, height: side), paint);
+  canvas.restore();
+}
+
+/// The band of star tiles across the top of every screen (Riwaq): turquoise stars with an amber middle on lapis, a
+/// small star at each tile's corners. [height] includes the status bar it sits under.
+class TileBand extends StatelessWidget {
+  const TileBand({super.key, required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+        child: SizedBox(
+          height: height,
+          width: double.infinity,
+          child: CustomPaint(painter: _TilePainter(context.colors)),
+        ),
+      );
+}
+
+class _TilePainter extends CustomPainter {
+  _TilePainter(this.colors);
+
+  final SubulPalette colors;
+  static const tile = 22.0;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = colors.tileGround);
+    final star = Paint()..color = colors.tile;
+    final middle = Paint()..color = colors.lamp;
+    // One row of tiles on the band's bottom edge. Above it (behind the phone's status bar) the ground stays plain,
+    // so the clock and the status icons are not drawn over the stars.
+    final y = size.height - tile;
+    for (double x = 0; x < size.width + tile; x += tile) {
+      final c = Offset(x + tile / 2, y + tile / 2);
+      paintStar(canvas, c, tile * 0.36, star);
+      canvas.drawCircle(c, tile * 0.1, middle);
+      canvas.drawCircle(Offset(x, y), tile * 0.09, star);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TilePainter old) => old.colors != colors;
+}
+
 /// The clip's picture (from its link), or Subul's own picture.
 class VideoThumb extends StatelessWidget {
   const VideoThumb(
-      {super.key, this.url, required this.width, required this.height, this.radius = 10, this.label, this.word = true});
+      {super.key,
+      this.url,
+      required this.width,
+      required this.height,
+      this.radius = 10,
+      this.label,
+      this.word = true,
+      this.arch = false});
 
   /// Whether Subul's own picture (when there is no picture) shows its word; see [SubulPicture.word].
   final bool word;
+
+  /// Riwaq: the picture's top is an arch, its foot keeps [radius].
+  final bool arch;
 
   final String? url;
   final double width;
@@ -132,7 +230,7 @@ class VideoThumb extends StatelessWidget {
   Widget build(BuildContext context) {
     final placeholder = SubulPicture(word: word);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
+      borderRadius: arch ? archRadius(width, height, foot: radius) : BorderRadius.circular(radius),
       child: SizedBox(
         width: width,
         height: height,
@@ -159,62 +257,25 @@ class VideoThumb extends StatelessWidget {
   }
 }
 
-/// The lamp's soft light at the top of a screen (Siraj). Put it first in a [Stack] behind the content.
-class LampGlow extends StatelessWidget {
-  const LampGlow({super.key, this.top = -150});
-
-  final double top;
-
-  @override
-  Widget build(BuildContext context) => Positioned(
-        top: top,
-        left: 0,
-        right: 0,
-        height: 360,
-        // The design's 560×360 ellipse ("closest-side"): a circle that fades out exactly at its edge, stretched
-        // sideways, so the light never stops at a hard line.
-        child: IgnorePointer(
-          child: ClipRect(
-            child: OverflowBox(
-              minWidth: 560,
-              maxWidth: 560,
-              child: Transform.scale(
-                scaleX: 560 / 360,
-                child: SizedBox.square(
-                  dimension: 360,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                          radius: 0.5, colors: [context.colors.halo, context.colors.halo.withValues(alpha: 0)]),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
+/// An arch's corners for a box of [width] × [height] (Riwaq): the top is a round arch (half the width across, at most
+/// [rise] high), the foot is rounded by [foot].
+BorderRadius archRadius(double width, double height, {double foot = 14, double? rise}) {
+  final top = Radius.elliptical(width / 2, (rise ?? width / 2).clamp(0.0, height * 0.6));
+  return BorderRadius.only(
+      topLeft: top, topRight: top, bottomLeft: Radius.circular(foot), bottomRight: Radius.circular(foot));
 }
 
-/// The small glowing amber dot before a count («8 مقاطع»), Siraj's mark for "lit".
-class GlowDot extends StatelessWidget {
-  const GlowDot({super.key, this.size = 7});
+/// The small star before a count («8 مقاطع»), in the crown star's colour.
+class StarDot extends StatelessWidget {
+  const StarDot({super.key, this.size = 11});
 
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: context.colors.accent,
-          shape: BoxShape.circle,
-          boxShadow: [BoxShadow(color: context.colors.accent, blurRadius: 8)],
-        ),
-      );
+  Widget build(BuildContext context) => StarMark(size: size, color: context.colors.star);
 }
 
-/// An icon in a rounded tile (account rows, tools), as Siraj draws them.
+/// An icon in a small arch (account rows, tools), as Riwaq draws them.
 class IconTile extends StatelessWidget {
   const IconTile({super.key, required this.icon, this.size = 44});
 
@@ -224,37 +285,42 @@ class IconTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         width: size,
-        height: size,
-        decoration: BoxDecoration(color: context.colors.chip, borderRadius: BorderRadius.circular(14)),
+        height: size + 4,
+        decoration: BoxDecoration(
+          color: context.colors.chip,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(size / 2), bottom: const Radius.circular(10)),
+        ),
         alignment: Alignment.center,
         child: Icon(icon, size: 22, color: context.colors.primary),
       );
 }
 
-/// The design's 48×48 rounded-square icon buttons on the second surface (home header, back buttons).
-ButtonStyle squareIconButton(BuildContext context) => IconButton.styleFrom(
-      backgroundColor: context.colors.chip,
+/// The design's 48×48 icon buttons (home header, back buttons): small outlined arches on the card colour.
+ButtonStyle archIconButton(BuildContext context) => IconButton.styleFrom(
+      backgroundColor: context.colors.card,
       foregroundColor: context.colors.ink,
       minimumSize: const Size(48, 48),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+          side: BorderSide(color: context.colors.line),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24), bottom: Radius.circular(12))),
     );
 
-/// Siraj's back button: a rounded square at the screen's start corner, pointing back (right, in Arabic).
-class SquareBackButton extends StatelessWidget {
-  const SquareBackButton({super.key, this.onPressed});
+/// The back button: a small arch at the screen's start corner, pointing back (right, in Arabic).
+class ArchBackButton extends StatelessWidget {
+  const ArchBackButton({super.key, this.onPressed});
 
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => IconButton(
         tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-        style: squareIconButton(context),
+        style: archIconButton(context),
         onPressed: onPressed ?? () => Navigator.maybePop(context),
         icon: const Icon(Icons.chevron_left), // mirrors in RTL: points back, to the right
       );
 }
 
-/// A screen's title as Siraj sets it: big and bold at the top of the page, an optional line under it, and on a
+/// A screen's title as Riwaq sets it (El Messiri): big and bold at the top of the page, an optional line under it, and on a
 /// pushed screen the square back button: above the title ([inline] false, forms) or beside it ([inline] true).
 /// [actions] sit at the other end of the back button's row.
 class PageHeader extends StatelessWidget {
@@ -289,10 +355,10 @@ class PageHeader extends StatelessWidget {
       header: true,
       child: Text(title,
           style: TextStyle(
-              fontFamily: kDisplayFont, fontSize: 28, fontWeight: FontWeight.w800, height: 1.4, color: colors.ink)),
+              fontFamily: kDisplayFont, fontSize: 30, fontWeight: FontWeight.w700, height: 1.35, color: colors.ink)),
     );
     final top = <Widget>[
-      if (showBack) const SquareBackButton(),
+      if (showBack) const ArchBackButton(),
       if (inline) ...[
         if (showBack) const SizedBox(width: 12),
         Expanded(child: heading),
@@ -319,17 +385,33 @@ class PageHeader extends StatelessWidget {
   }
 }
 
-/// A screen body under the lamp's light: the halo at the top, the content below the status bar.
-class LitBody extends StatelessWidget {
-  const LitBody({super.key, required this.child});
+/// A screen body under Riwaq's band of star tiles: the band fills the status bar and runs 22 px below it (light status
+/// icons on its lapis), the content starts under it.
+class PageBody extends StatelessWidget {
+  const PageBody({super.key, required this.child});
+
+  /// The band's height under the status bar.
+  static const band = 22.0;
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Stack(children: [
-        const LampGlow(),
-        Positioned.fill(child: SafeArea(bottom: false, child: child)),
-      ]);
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return Column(children: [
+      AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: TileBand(height: top + band),
+      ),
+      Expanded(
+        child: MediaQuery.removePadding(
+          context: context,
+          removeTop: true,
+          child: SafeArea(top: false, bottom: false, child: child),
+        ),
+      ),
+    ]);
+  }
 }
 
 /// Rows grouped in one card with a line between them (حسابي, التذكيرات).
@@ -597,15 +679,15 @@ class _LengthOption extends StatelessWidget {
   }
 }
 
-/// «● 8 مقاطع · بترتيب المشرف»: a glowing dot and a short line in the lamp's text colour.
-class LitLine extends StatelessWidget {
-  const LitLine(this.text, {super.key});
+/// «✦ 8 مقاطع · بترتيب المشرف»: a small star and a short line in the accent colour.
+class CountLine extends StatelessWidget {
+  const CountLine(this.text, {super.key});
 
   final String text;
 
   @override
   Widget build(BuildContext context) => Row(children: [
-        const GlowDot(),
+        const StarDot(),
         const SizedBox(width: 8),
         Flexible(
           child: Text(text, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: context.colors.primary)),
@@ -716,6 +798,82 @@ class _PictureOption extends StatelessWidget {
               ]),
             ]),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An arch's outline for any box (Riwaq): the top is a round arch (half the box's width across, [rise] high), the foot
+/// is rounded by [foot]. A shape, so cards, ink and decorations follow the size they get.
+class ArchBorder extends OutlinedBorder {
+  const ArchBorder({super.side, this.rise = 74, this.foot = 18});
+
+  final double rise;
+  final double foot;
+
+  RRect _rrect(Rect rect) {
+    final top = Radius.elliptical(rect.width / 2, rise.clamp(0.0, rect.height * 0.6));
+    return RRect.fromRectAndCorners(rect,
+        topLeft: top, topRight: top, bottomLeft: Radius.circular(foot), bottomRight: Radius.circular(foot));
+  }
+
+  @override
+  EdgeInsetsGeometry get dimensions => EdgeInsets.all(side.width);
+
+  @override
+  Path getInnerPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(_rrect(rect).deflate(side.width));
+
+  @override
+  Path getOuterPath(Rect rect, {TextDirection? textDirection}) => Path()..addRRect(_rrect(rect));
+
+  @override
+  void paint(Canvas canvas, Rect rect, {TextDirection? textDirection}) {
+    if (side.style == BorderStyle.none || side.width == 0) return;
+    canvas.drawRRect(_rrect(rect).deflate(side.width / 2), side.toPaint());
+  }
+
+  @override
+  ShapeBorder scale(double t) => ArchBorder(side: side.scale(t), rise: rise * t, foot: foot * t);
+
+  @override
+  ArchBorder copyWith({BorderSide? side}) => ArchBorder(side: side ?? this.side, rise: rise, foot: foot);
+}
+
+/// A card shaped as an arch with a second line just inside it, like a mihrab's frame (Riwaq): the home's abwab, the
+/// bab page's gate. [onTap] makes the whole arch a button.
+class ArchCard extends StatelessWidget {
+  const ArchCard({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.rise = 74,
+    this.padding = const EdgeInsets.fromLTRB(12, 22, 12, 14),
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final double rise;
+  final EdgeInsetsGeometry padding;
+
+  static const _inset = 5.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final outer = ArchBorder(side: BorderSide(color: colors.field, width: 1.5), rise: rise);
+    return Material(
+      color: colors.card,
+      shape: outer,
+      child: InkWell(
+        customBorder: outer,
+        onTap: onTap,
+        child: Container(
+          margin: const EdgeInsets.all(_inset),
+          decoration: ShapeDecoration(
+              shape: ArchBorder(side: BorderSide(color: colors.line), rise: rise - _inset, foot: 13)),
+          padding: padding,
+          child: child,
         ),
       ),
     );

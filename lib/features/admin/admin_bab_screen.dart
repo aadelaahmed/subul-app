@@ -26,14 +26,14 @@ class _AdminBabScreenState extends State<AdminBabScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: LitBody(
+        body: PageBody(
           child: AdminBabView(
             bab: _bab,
             top: PageHeader(
               title: _bab.name,
               back: true,
               padding: const EdgeInsets.fromLTRB(0, 12, 0, 8),
-              footer: LitLine('${clipsLabel(_bab.clipCount)} · ${_bab.published ? 'منشور' : 'مخفي'}'),
+              footer: CountLine('${clipsLabel(_bab.clipCount)} · ${_bab.published ? 'منشور' : 'مخفي'}'),
             ),
             onChanged: (b) => setState(() => _bab = b),
             onDeleted: () => Navigator.of(context).pop(),

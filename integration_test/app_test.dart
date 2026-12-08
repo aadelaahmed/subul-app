@@ -70,9 +70,12 @@ void main() {
     await settle(tester);
     await scrollTo(tester, find.text('الصبر')); // the dashboard list has loaded
     await scrollTo(tester, find.text('باب قيد الإعداد')); // hidden from users, listed for the admin
-    await scrollTo(tester, find.byTooltip('استيراد مقاطع'));
+    // The dashboard's «استيراد» tool (a labelled button since doc 33; it was an icon with a tooltip before). It sits
+    // above the abwab in the same list, so on a phone it is back up, out of the lazily built part.
+    final import = find.widgetWithText(TextButton, 'استيراد');
+    await scrollTo(tester, import, up: true);
 
-    await tester.tap(find.byTooltip('استيراد مقاطع'));
+    await tester.tap(import);
     await settle(tester);
     await scrollTo(tester, find.byType(TextField)); // below the instructions with large text
     await typeInto(tester, find.byType(TextField).first,
@@ -155,21 +158,22 @@ Future<void> waitFor(WidgetTester tester, Finder finder, {Duration timeout = con
 
 /// Brings [finder] on screen: waits for the server and scrolls the screen's list down until it is built and
 /// visible. Lazy lists build only what is near the screen, so on a small phone or with large text a far item
-/// appears only after scrolling, as it does for a person.
-Future<void> scrollTo(WidgetTester tester, Finder finder) async {
+/// appears only after scrolling, as it does for a person. [up] scrolls back towards the top instead.
+Future<void> scrollTo(WidgetTester tester, Finder finder, {bool up = false}) async {
   final end = DateTime.now().add(const Duration(seconds: 40));
   while (finder.evaluate().isEmpty) {
     if (DateTime.now().isAfter(end)) fail('Not found, even after scrolling: $finder');
-    await dragDown(tester);
+    await dragDown(tester, up: up);
   }
   await tester.ensureVisible(finder.first);
   await settle(tester);
 }
 
-/// One swipe up on the screen's main list (scrolls the content down), or a short wait while nothing scrolls yet.
-Future<void> dragDown(WidgetTester tester) async {
+/// One swipe up on the screen's main list (scrolls the content down; [up]: a swipe down, back towards the top), or a
+/// short wait while nothing scrolls yet.
+Future<void> dragDown(WidgetTester tester, {bool up = false}) async {
   if (verticalList.evaluate().isNotEmpty) {
-    await tester.drag(verticalList, const Offset(0, -250), warnIfMissed: false);
+    await tester.drag(verticalList, Offset(0, up ? 250 : -250), warnIfMissed: false);
   }
   await settle(tester);
 }

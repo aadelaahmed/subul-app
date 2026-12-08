@@ -73,10 +73,13 @@ class _SignInViewState extends State<SignInView> {
     final colors = context.colors;
     final appearance = AppScope.of(context).appearance;
     return ListView(padding: const EdgeInsets.fromLTRB(20, 28, 20, 28), children: [
+      // Riwaq's brand: the star of an arch's crown over the name.
+      const Center(child: StarMark(size: 34)),
+      const SizedBox(height: 6),
       Center(
         child: Text('سُبُل',
             style: TextStyle(
-                fontFamily: kDisplayFont, fontSize: 60, fontWeight: FontWeight.w800, height: 1.3, color: colors.primary)),
+                fontFamily: kDisplayFont, fontSize: 60, fontWeight: FontWeight.w700, height: 1.3, color: colors.ink)),
       ),
       const SizedBox(height: 4),
       const Text('﴿وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا﴾',
