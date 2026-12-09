@@ -222,7 +222,10 @@ class SuggestionCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Row(children: [
-            if (item.length != null) ...[LengthTag(length: item.length!), const SizedBox(width: 8)],
+            if (item.isPlaylist)
+              ...[const PlaylistTag(), const SizedBox(width: 8)]
+            else if (item.length != null)
+              ...[LengthTag(length: item.length!), const SizedBox(width: 8)],
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 for (final (url, kind) in [(item.url, LinkKind.video), (item.audioUrl, LinkKind.audio)])
@@ -230,6 +233,10 @@ class SuggestionCard extends StatelessWidget {
               ]),
             ),
           ]),
+          if (item.title != null) ...[
+            const SizedBox(height: 10),
+            Text(item.title!, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, height: 1.6, color: c.ink)),
+          ],
           if (item.reason != null) ...[
             const SizedBox(height: 10),
             Text(item.reason!, style: TextStyle(fontSize: 16, height: 1.7, color: c.body)),

@@ -392,7 +392,13 @@ void main() {
       await reveal(tester, find.text('افتح الرابط'));
       await reveal(tester, find.text('لم نعرف المدة: أضف وقت النهاية بعد مشاهدة الرابط، أو اختر النوع.'));
       await reveal(tester, find.widgetWithText(FilledButton, 'قبول'));
-      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'قبول')).onPressed, isNull);
+      await tester.tap(find.widgetWithText(FilledButton, 'قبول'));
+      await tester.pumpAndSettle();
+      // Still active (doc 41): it marks what is missing and sends nothing.
+      expect(find.text('اختر نوع المقطع.'), findsOneWidget);
+      expect(backend.requests.where((r) => r.url.path.endsWith('/accept')), isEmpty);
+      ScaffoldMessenger.of(tester.element(find.text('عنوان المقطع'))).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
 
       await reveal(tester, find.widgetWithText(TextField, 'إلى (اختياري)'));
       await tester.enterText(find.widgetWithText(TextField, 'إلى (اختياري)'), '4:00'); // three minutes from 1:00

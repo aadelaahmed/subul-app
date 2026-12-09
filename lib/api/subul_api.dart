@@ -90,12 +90,14 @@ class SubulApi {
     String? reason,
     int? startSec,
     int? endSec,
+    String? title,
   }) async =>
       MySubmission.fromJson(await _client.post('/api/v1/submissions', {
         'url': url,
         'audioUrl': audioUrl,
         'babId': babId,
         'reason': reason,
+        'title': title,
         'startSec': startSec,
         'endSec': endSec,
       }) as Map<String, dynamic>);
@@ -109,12 +111,14 @@ class SubulApi {
     String? reason,
     int? startSec,
     int? endSec,
+    String? title,
   }) async =>
       MySubmission.fromJson(await _client.put('/api/v1/me/submissions/$id', {
         'url': url,
         'audioUrl': audioUrl,
         'babId': babId,
         'reason': reason,
+        'title': title,
         'startSec': startSec,
         'endSec': endSec,
       }) as Map<String, dynamic>);

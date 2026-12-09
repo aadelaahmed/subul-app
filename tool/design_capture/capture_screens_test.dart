@@ -100,7 +100,23 @@ final _clips = [
   _clip(13, 'محاسبة النفس قبل النوم', 'دقائق كل ليلة تراجع فيها يومك بهدوء', start: 95, end: 520,
       platform: 'facebook', source: 'دروس المسجد'),
   _clip(14, 'لماذا نفتر بعد البداية القوية؟', 'أسباب الفتور وطرق العودة بخطوات صغيرة', start: 1500, end: 2010),
+  _playlistClip,
 ];
+
+/// A whole playlist (N17): no times, «قائمة تشغيل» instead of its length.
+const _playlistUrl = 'https://www.youtube.com/playlist?list=PLwaey-tazkiya';
+final _playlistClip = {
+  ..._clip(15, 'سلسلة تزكية النفس كاملة', 'كل حلقات السلسلة بالترتيب'),
+  'startSec': 0,
+  'endSec': null,
+  'length': 'long',
+  'openUrl': _playlistUrl,
+  'video': {'id': 15, 'platform': 'other', 'title': 'تزكية النفس', 'channelTitle': 'بودكاست وعي', 'durationSec': null,
+    'thumbnailUrl': null},
+  'links': [
+    {'kind': 'video', 'site': 'youtube', 'url': _playlistUrl, 'openUrl': _playlistUrl, 'opensAtStart': true},
+  ],
+};
 
 Map<String, dynamic> _bab(int i) => _babsJson[i];
 
@@ -157,7 +173,13 @@ Map<String, Object?> get _reviewRoutes => {
           'submission': s, 'picture': null, 'sameLinkCount': s['id'] == 9 ? 1 : 3,
           'existingClips': s['id'] == 9
               ? const []
-              : [{'videoKey': 'youtube:dQw4w9WgXcQ', 'clipId': 11, 'title': 'إزاي تسيبها على ربنا'}],
+              : [
+                  // Two clips from this video, for other minutes and abwab (doc 41: compared before deciding).
+                  {'videoKey': 'youtube:dQw4w9WgXcQ', 'clipId': 11, 'title': 'إزاي تسيبها على ربنا', 'startSec': 2040,
+                    'endSec': 2460, 'published': true, 'babs': ['التوكل واليقين', 'الصبر'], 'durationSec': 3900},
+                  {'videoKey': 'youtube:dQw4w9WgXcQ', 'clipId': 14, 'title': 'الرزق بيد الله', 'startSec': 900,
+                    'endSec': 1320, 'published': false, 'babs': ['التوكل واليقين'], 'durationSec': 3900},
+                ],
         },
       'GET /api/v1/admin/babs': _adminBabs,
     };
@@ -242,6 +264,8 @@ final _shots = <_Shot>[
   _Shot('04-clip', () => ClipScreen(bab: Bab.fromJson(_bab(0)), clips: _clips.map(Clip.fromJson).toList(), index: 0)),
   _Shot('05-clip-site-without-start-time',
       () => ClipScreen(bab: Bab.fromJson(_bab(0)), clips: _clips.map(Clip.fromJson).toList(), index: 2)),
+  _Shot('04c-clip-playlist',
+      () => ClipScreen(bab: Bab.fromJson(_bab(0)), clips: _clips.map(Clip.fromJson).toList(), index: 4)),
   _Shot('06-suggest', () => const SuggestScreen(initialBabId: 1), session: _user,
       routes: {'GET /api/v1/babs': _babsJson}),
   _Shot('07-my-suggestions', () => const HomeShell(), session: _user, routes: {

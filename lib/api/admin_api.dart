@@ -22,6 +22,12 @@ class AdminApi {
   Future<AdminSearch> search(String q, {int? limit}) async =>
       AdminSearch.fromJson(await _client.get('$_base/search', query: {'q': q, 'limit': limit}) as Map<String, dynamic>);
 
+  /// Clips that may be the same episode as a link titled [title] (doc 41): most of their words shared with the clip's
+  /// title or its video's title; best first, at most [limit] (1-10, default 3).
+  Future<List<AdminSearchHit>> similar(String title, {int? limit}) async =>
+      [for (final h in (await _client.get('$_base/search/similar', query: {'title': title, 'limit': limit}) as List))
+        AdminSearchHit.fromJson(h as Map<String, dynamic>)];
+
   /// Created unpublished unless [published] is true.
   Future<AdminBab> createBab({
     required String slug,

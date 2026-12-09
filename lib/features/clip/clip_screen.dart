@@ -134,6 +134,7 @@ class _ClipScreenState extends State<ClipScreen> {
   /// Promises the start minute only when the link really opens there.
   static String watchLabel(Clip clip, [ClipLink? link]) {
     final l = link ?? clip.ways.first;
+    if (clip.isPlaylist) return l.isAudio ? 'استمع إلى القائمة' : 'شاهد القائمة';
     if (l.isAudio) {
       if (clip.startSec == 0) return 'استمع إلى المقطع';
       return l.opensAtStart ? 'استمع من الدقيقة ${clock(clip.startSec)}' : 'استمع إلى التسجيل';
@@ -162,6 +163,10 @@ class _ClipScreenState extends State<ClipScreen> {
   /// and what to do when one can't jump to the start.
   static String openNote(Clip clip) {
     final ways = clip.ways;
+    if (clip.isPlaylist) {
+      final main = ways.first;
+      return isNamedSite(main.site) ? 'يفتح القائمة كاملة في ${siteName(main.site)}' : 'يفتح القائمة كاملة';
+    }
     final at = clock(clip.startSec);
     if (ways.length == 1) {
       final only = ways.single;
@@ -305,9 +310,17 @@ class _ClipScreenState extends State<ClipScreen> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (isAdmin && isHidden) _HiddenBanner(onShow: _savingVisibility ? null : () => _setPublished(true)),
             Wrap(alignment: WrapAlignment.spaceBetween, spacing: 10, runSpacing: 4, children: [
-              Text('يبدأ ${clock(clip.startSec)}',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.primary)),
-              if (clip.endSec != null)
+              if (clip.isPlaylist)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.playlist_play_rounded, size: 20, color: colors.primary),
+                  const SizedBox(width: 4),
+                  Text('قائمة تشغيل كاملة',
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.primary)),
+                ])
+              else
+                Text('يبدأ ${clock(clip.startSec)}',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.primary)),
+              if (clip.endSec != null && !clip.isPlaylist)
                 Text('ينتهي ${clock(clip.endSec!)}',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: colors.primary)),
             ]),
@@ -341,7 +354,8 @@ class _ClipScreenState extends State<ClipScreen> {
             const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               if (length != null) Pill(text: minutesLabel(length), background: colors.chip, foreground: colors.ink),
-              Pill(
+              if (!clip.isPlaylist) // a playlist shows «قائمة تشغيل كاملة» above instead (N17)
+                Pill(
                   text: clip.length.choice,
                   background: lengthColors(context, clip.length).$1,
                   foreground: lengthColors(context, clip.length).$2),
@@ -412,7 +426,7 @@ class _EpisodeBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final total = clip.video.durationSec;
-    if (total == null || total <= 0) return const SizedBox.shrink();
+    if (total == null || total <= 0 || clip.isPlaylist) return const SizedBox.shrink();
     final start = (clip.startSec / total).clamp(0.0, 1.0);
     final end = ((clip.endSec ?? total) / total).clamp(start, 1.0);
     return SizedBox(

@@ -125,6 +125,8 @@ Future<void> signOutIfSignedIn(WidgetTester tester) async {
     await settle(tester);
     await tester.tap(signOut.first);
     await settle(tester);
+    await tester.tap(find.text('خروج')); // «تسجيل الخروج؟» asks first (doc 41)
+    await settle(tester);
   }
   await tester.tap(find.text('الأبواب').last);
   await settle(tester);

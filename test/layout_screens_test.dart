@@ -79,7 +79,9 @@ final _reviewQueue = [
   {
     'videoKey': 'youtube:dQw4w9WgXcQ', 'count': 2, 'earliestExpiresAt': '2026-12-09T18:00:00Z',
     'existingClips': [
-      {'videoKey': 'youtube:dQw4w9WgXcQ', 'clipId': 10, 'title': _longTitle},
+      // Long abwab names and «مخفي» at large text (doc 41: the rows compared before deciding).
+    {'videoKey': 'youtube:dQw4w9WgXcQ', 'clipId': 10, 'title': _longTitle, 'startSec': 2040, 'endSec': 2460,
+      'published': false, 'babs': ['الرجاء وحسن الظن بالله', 'التوكل واليقين', 'الاستقامة والثبات'], 'durationSec': 3900},
     ],
     'items': [_submission(7), _submission(8)],
   },
@@ -97,7 +99,9 @@ final _reviewItem = {
   'picture': null,
   'sameLinkCount': 2,
   'existingClips': [
-    {'videoKey': 'youtube:dQw4w9WgXcQ', 'clipId': 10, 'title': _longTitle},
+    // Long abwab names and «مخفي» at large text (doc 41: the rows compared before deciding).
+    {'videoKey': 'youtube:dQw4w9WgXcQ', 'clipId': 10, 'title': _longTitle, 'startSec': 2040, 'endSec': 2460,
+      'published': false, 'babs': ['الرجاء وحسن الظن بالله', 'التوكل واليقين', 'الاستقامة والثبات'], 'durationSec': 3900},
   ],
 };
 
@@ -367,7 +371,7 @@ final _cases = <_Case>[
     signedIn: true,
     admin: true,
     routes: {'GET /api/v1/admin/submissions/7': _reviewItem, 'GET /api/v1/admin/babs': _adminBabs},
-    actions: ['أضِفه إلى: $_longTitle', 'افتح الرابط', 'جلب بيانات الرابط', 'قبول', 'رفض'],
+    actions: ['1. أضِفه إلى: $_longTitle', 'أضِفه إلى مقطع آخر…', 'افتح الرابط', 'جلب بيانات الرابط', 'قبول', 'رفض'],
     fields: {'عنوان المقطع': _longTitle, 'من': '41:05'},
   ),
   _Case(

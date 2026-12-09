@@ -21,6 +21,27 @@ class AccountScreen extends StatelessWidget {
   /// Shown when deleting answers 401: we can't tell "already deleted" from "session ended".
   static const accountGoneMessage = 'انتهت جلستك أو حُذف حسابك بالفعل. سجّلنا خروجك من هذا الجهاز.';
 
+  /// The confirm button of «تسجيل الخروج؟» (doc 41: Adel asked for a confirmation on his phone).
+  static const signOutConfirm = 'خروج';
+
+  Future<void> _signOut(BuildContext context) async {
+    final scope = AppScope.of(context);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('تسجيل الخروج؟'),
+        content: const Text('اقتراحاتك محفوظة في حسابك، وتجدها حين تدخل مرة أخرى.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text(signOutConfirm)),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    await scope.session.signOut();
+    await scope.google.signOut(); // so the next sign-in shows the account picker again
+  }
+
   Future<void> _deleteAccount(BuildContext context) async {
     final scope = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -107,11 +128,7 @@ class AccountScreen extends StatelessWidget {
             if (rows.isNotEmpty) GroupCard(children: rows),
             const SizedBox(height: 16),
             OutlinedButton.icon(
-              onPressed: () async {
-                final google = scope.google;
-                await session.signOut();
-                await google.signOut(); // so the next sign-in shows the account picker again
-              },
+              onPressed: () => _signOut(context),
               icon: const Icon(Icons.logout),
               label: const Text('تسجيل الخروج'),
             ),

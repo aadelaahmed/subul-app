@@ -6,12 +6,15 @@ import '../../app/length_bands.dart';
 import '../../app/theme.dart';
 import '../../common/format.dart';
 import '../../common/link_field.dart';
+import '../../common/playlists.dart';
 import '../../common/link_icon.dart';
 import '../../common/messages.dart';
 import '../../common/widgets.dart';
 import '../../core/api_exception.dart';
 import '../../models/models.dart';
+import 'clip_editor_screen.dart';
 import 'review_screen.dart';
+import 'same_video_clips.dart';
 
 /// One suggestion opened for review (doc 39): its picture and what the user sent, then the same form as adding a clip
 /// (links, title filled from the link, times, length, abwab, picture switch), and «قبول» or «رفض» at the end. The
@@ -51,6 +54,28 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
   /// The link's details, read when the page opens (and after «جلب»): its title fills the title, its picture shows.
   Video? _video;
 
+  /// «قبول» was tapped with something missing: each missing field says so in red (doc 41). Until then the form is quiet.
+  bool _tried = false;
+
+  /// The link was read but gave no title, or could not be read: the title field asks for one.
+  bool _noTitleFromLink = false;
+
+  /// A clip the admin found with «أضِفه إلى مقطع آخر» (doc 41): the same episode under another link.
+  AdminSearchHit? _searched;
+
+  /// Clips whose titles look like the link's, other than the ones sharing its links: «قد يكون هذا المقطع».
+  List<AdminSearchHit> _similar = const [];
+
+  final _linksKey = GlobalKey(), _titleKey = GlobalKey(), _timesKey = GlobalKey();
+  final _lengthKey = GlobalKey(), _babsKey = GlobalKey();
+
+  static const titleMissing = 'اكتب عنوان المقطع.';
+  static const noTitleFromLink = 'لم نجد عنوانًا لهذا الرابط، اكتبه.';
+  static const lengthMissing = 'اختر نوع المقطع.';
+  static const babsMissing = 'اختر بابًا واحدًا على الأقل.';
+  static const fixMarked = 'أكمل الحقول المعلّمة بالأحمر.';
+  static const otherClipLabel = 'أضِفه إلى مقطع آخر…';
+
   @override
   void initState() {
     super.initState();
@@ -77,6 +102,10 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
         _item = item;
         _babs = babs;
         _changes = before == null ? const [] : _diff(before, s);
+        // The user's title for the clip (N17) fills the field; on a reload after their edit, their new one does.
+        if (s.title != null && (_title.text.trim().isEmpty || (before != null && before.title != s.title))) {
+          _title.text = s.title!;
+        }
         _url.text = s.url ?? '';
         _audioUrl.text = s.audioUrl ?? '';
         _from.text = s.startSec == null ? '' : clock(s.startSec!);
@@ -99,6 +128,7 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
       if (a.babId != b.babId) ('الباب', a.babName, b.babName),
       if (a.startSec != b.startSec) ('من', t(a.startSec), t(b.startSec)),
       if (a.endSec != b.endSec) ('إلى', t(a.endSec), t(b.endSec)),
+      if (a.title != b.title) ('العنوان', a.title ?? '—', b.title ?? '—'),
       if (a.reason != b.reason) ('السبب', a.reason ?? '—', b.reason ?? '—'),
     ];
   }
@@ -115,14 +145,65 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
         context,
       ).admin.resolveVideo(link, kind: audio ? LinkKind.audio : LinkKind.video);
       if (!mounted) return;
+      final title = resolved.video.title;
       setState(() {
         _video = resolved.video;
-        final title = resolved.video.title;
         if (_title.text.trim().isEmpty && title != null) _title.text = title;
+        _noTitleFromLink = title == null;
       });
+      if (title != null) _findSimilar(title);
     } catch (e) {
+      if (mounted) setState(() => _noTitleFromLink = true);
       if (!quiet) messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
     }
+  }
+
+  /// «قد يكون هذا المقطع» (doc 41): clips titled like the link, other than those already listed. Only a hint: a
+  /// failure shows nothing.
+  Future<void> _findSimilar(String title) async {
+    try {
+      final hits = await AppScope.of(context).admin.similar(title);
+      if (!mounted) return;
+      final listed = {for (final c in _item?.existingClips ?? const <ExistingClip>[]) c.clipId};
+      setState(() => _similar = [for (final h in hits) if (!listed.contains(h.clip.id)) h]);
+    } catch (_) {}
+  }
+
+  /// Opens a clip to compare; back returns to this page as it was.
+  void _openClip(int clipId) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ClipEditorScreen(clipId: clipId)));
+
+  Future<void> _pickClip() async {
+    final hit = await showDialog<AdminSearchHit>(
+      context: context,
+      builder: (_) => ClipPickerDialog(initialQuery: _title.text.trim()),
+    );
+    if (hit == null || !mounted) return;
+    setState(() {
+      _searched = hit;
+      _existingClipId = hit.clip.id;
+    });
+  }
+
+  /// «قبول» is always there (doc 41: on Adel's phone a disabled amber button looked gone). With something missing it
+  /// marks every missing field, scrolls to the first and says so; otherwise it accepts.
+  void _onAccept() {
+    if (_canAccept) return _accept();
+    final asNew = _existingClipId == null;
+    setState(() => _tried = true);
+    final first = [
+      if (_linksError != null) _linksKey,
+      if (asNew && _title.text.trim().isEmpty) _titleKey,
+      if (asNew && !_timesValid) _timesKey,
+      if (asNew && (_picked ?? _computed) == null) _lengthKey,
+      if (asNew && _babIds.isEmpty) _babsKey,
+    ].firstOrNull?.currentContext;
+    if (first != null) {
+      Scrollable.ensureVisible(first, duration: const Duration(milliseconds: 300), alignment: 0.15);
+    }
+    ScaffoldMessenger.of(context)
+      ..removeCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text(fixMarked)));
   }
 
   String? get _linksError {
@@ -141,7 +222,11 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
     durationSec: _video?.durationSec,
   );
 
+  /// The main link is a whole playlist (N17): no times, and it is long.
+  bool get _playlist => mainIsPlaylist(_url.text, _audioUrl.text);
+
   bool get _timesValid {
+    if (_playlist) return true;
     final from = _from.text.trim(), to = _to.text.trim();
     final start = parseClock(from), end = parseClock(to);
     if ((from.isNotEmpty && start == null) || (to.isNotEmpty && end == null)) return false;
@@ -209,6 +294,13 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
       'رُفض الاقتراح',
     );
   }
+
+  /// «34:00 – 41:00 · الصبر، التوبة · مخفي» for a clip found by search or by its title.
+  static String _hitLine(AdminSearchHit h) => [
+    SameVideoClips.times(h.clip.startSec, h.clip.endSec),
+    if (h.babs.isNotEmpty) h.babs.map((b) => b.name).join('، '),
+    if (!h.published) 'مخفي',
+  ].join(' · ');
 
   Widget _linkField(TextEditingController c, LinkKind kind) => TextField(
     controller: c,
@@ -291,7 +383,7 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
                           background: colors.chip,
                           foreground: colors.ink,
                         ),
-                        if (s.length != null) LengthTag(length: s.length!),
+                        if (s.isPlaylist) const PlaylistTag() else if (s.length != null) LengthTag(length: s.length!),
                         if (item.sameLinkCount > 1)
                           Pill(
                             text: 'اقتُرح ${item.sameLinkCount} مرات',
@@ -334,25 +426,64 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
             ),
             if (pending) ...[
               const SizedBox(height: 16),
-              if (item.existingClips.isNotEmpty) ...[
-                RadioGroup<int?>(
-                  groupValue: _existingClipId,
-                  onChanged: (v) => setState(() => _existingClipId = v),
-                  child: Column(
-                    children: [
-                      RadioListTile<int?>(value: null, contentPadding: EdgeInsets.zero, title: const Text('مقطع جديد')),
-                      for (final c in item.existingClips)
-                        RadioListTile<int?>(
-                          value: c.clipId,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text('أضِفه إلى: ${c.title}'),
+              RadioGroup<int?>(
+                groupValue: _existingClipId,
+                onChanged: (v) => setState(() => _existingClipId = v),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (item.existingClips.isNotEmpty)
+                      SameVideoClips(
+                        clips: item.existingClips,
+                        suggestionStart: parseClock(_from.text) ?? s.startSec,
+                        suggestionEnd: parseClock(_to.text) ?? s.endSec,
+                        episodeSec: _video?.durationSec,
+                        onOpen: _openClip,
+                      )
+                    else if (_similar.isNotEmpty || _searched != null)
+                      RadioListTile<int?>(
+                        value: null,
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text(SameVideoClips.newClipLabel),
+                      ),
+                    for (final h in _similar)
+                      RadioListTile<int?>(
+                        value: h.clip.id,
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('قد يكون هذا المقطع: ${h.clip.title}'),
+                        subtitle: Text(_hitLine(h), style: TextStyle(color: colors.muted, height: 1.5)),
+                        secondary: IconButton(
+                          tooltip: SameVideoClips.openLabel,
+                          icon: const Icon(Icons.open_in_new),
+                          onPressed: () => _openClip(h.clip.id),
                         ),
-                    ],
-                  ),
+                      ),
+                    if (_searched case final h?)
+                      if (!item.existingClips.any((c) => c.clipId == h.clip.id) && !_similar.any((x) => x.clip.id == h.clip.id))
+                        RadioListTile<int?>(
+                          value: h.clip.id,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text('أضِفه إلى: ${h.clip.title}'),
+                          subtitle: Text(_hitLine(h), style: TextStyle(color: colors.muted, height: 1.5)),
+                          secondary: IconButton(
+                            tooltip: SameVideoClips.openLabel,
+                            icon: const Icon(Icons.open_in_new),
+                            onPressed: () => _openClip(h.clip.id),
+                          ),
+                        ),
+                  ],
                 ),
-                const SizedBox(height: 8),
-              ],
-              _linkField(_url, LinkKind.video),
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _busy ? null : _pickClip,
+                  icon: const Icon(Icons.manage_search, size: 20),
+                  label: const Text(otherClipLabel),
+                ),
+              ),
+              const SizedBox(height: 8),
+              KeyedSubtree(key: _linksKey, child: _linkField(_url, LinkKind.video)),
               const SizedBox(height: 10),
               _linkField(_audioUrl, LinkKind.audio),
               const SizedBox(height: 4),
@@ -381,13 +512,25 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
               if (asNew) ...[
                 const SizedBox(height: 8),
                 TextField(
+                  key: _titleKey,
                   controller: _title,
                   maxLength: 200,
-                  decoration: const InputDecoration(labelText: 'عنوان المقطع'),
+                  decoration: InputDecoration(
+                    labelText: 'عنوان المقطع',
+                    errorText: _tried && _title.text.trim().isEmpty ? titleMissing : null,
+                    helperText: _noTitleFromLink && _title.text.trim().isEmpty ? noTitleFromLink : null,
+                    helperMaxLines: 3, // at large text on a small phone the line wraps
+                    errorMaxLines: 3,
+                  ),
                   onChanged: (_) => setState(() {}),
                 ),
                 const SizedBox(height: 6),
+                if (_playlist)
+                  Text('قائمة تشغيل كاملة: لا أوقات لها، وتُعدّ طويلة.',
+                      style: TextStyle(fontSize: 13.5, color: colors.muted))
+                else ...[
                 Row(
+                  key: _timesKey,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(child: _timeField(_from, 'من', '00:00')),
@@ -404,6 +547,8 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
                 ],
                 const SizedBox(height: 16),
                 LengthChoice(
+                  key: _lengthKey,
+                  error: _tried && length == null ? lengthMissing : null,
                   value: length,
                   onChanged: (v) => setState(() => _picked = v == computed ? null : v),
                   helper: _picked != null
@@ -412,11 +557,13 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
                       ? 'حُسب من الأوقات: ${computed.choice}. غيّره إن أردت.'
                       : 'لم نعرف المدة: أضف وقت النهاية بعد مشاهدة الرابط، أو اختر النوع.',
                 ),
+                ],
               ],
               const SizedBox(height: 16),
               const Text('الأبواب', style: TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 8),
               Wrap(
+                key: _babsKey,
                 spacing: 8,
                 runSpacing: 8,
                 children: [
@@ -428,6 +575,10 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
                     ),
                 ],
               ),
+              if (_tried && asNew && _babIds.isEmpty) ...[
+                const SizedBox(height: 6),
+                Text(babsMissing, style: TextStyle(fontSize: 12.5, color: colors.error)),
+              ],
               if (asNew) ...[
                 const SizedBox(height: 8),
                 SwitchListTile(
@@ -448,7 +599,7 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
                 spacing: 12,
                 children: [
                   FilledButton(
-                    onPressed: _busy || !_canAccept ? null : _accept,
+                    onPressed: _busy ? null : _onAccept,
                     child: _busy
                         ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4))
                         : const Text('قبول'),

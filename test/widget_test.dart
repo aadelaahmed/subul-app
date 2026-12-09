@@ -248,11 +248,12 @@ void main() {
 
     testWidgets('says when the link already has a start time', (tester) async {
       await open(tester);
-      expect(find.text('من يوتيوب أو فيسبوك أو إنستغرام أو تيك توك. وقت البداية في الرابط (t=) نستخدمه تلقائيًا'), findsOneWidget);
-      expect(find.text('من ساوند كلاود أو سبوتيفاي أو يوتيوب ميوزك.'), findsOneWidget);
+      // No list of sites up front (N17): only what the link holds.
+      expect(find.textContaining('من يوتيوب أو'), findsNothing);
+      expect(find.text('وقت البداية في الرابط (t=) نستخدمه تلقائيًا'), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextFormField, 'رابط الفيديو'), 'https://youtu.be/dQw4w9WgXcQ?t=2465');
       await tester.pump();
-      expect(find.text('وجدنا وقت البداية في الرابط: 41:05'), findsOneWidget);
+      expect(find.text('✓ يوتيوب · وجدنا وقت البداية في الرابط: 41:05'), findsOneWidget);
       await reveal(tester, find.text('يمكنك إرسال 20 اقتراحًا في اليوم'));
       expect(find.text('يمكنك إرسال 20 اقتراحًا في اليوم'), findsOneWidget);
     });
@@ -267,7 +268,7 @@ void main() {
       await fill(tester, reason: 'هذا الجزء يشرح التوبة بوضوح شديد', from: '1:30');
       final post = backend.requests.singleWhere((r) => r.method == 'POST');
       expect(jsonDecode(post.body),
-          {'url': 'https://youtu.be/dQw4w9WgXcQ', 'audioUrl': null, 'babId': 1, 'reason': 'هذا الجزء يشرح التوبة بوضوح شديد', 'startSec': 90, 'endSec': null});
+          {'url': 'https://youtu.be/dQw4w9WgXcQ', 'audioUrl': null, 'babId': 1, 'reason': 'هذا الجزء يشرح التوبة بوضوح شديد', 'title': null, 'startSec': 90, 'endSec': null});
       expect(post.headers['Authorization'], 'Bearer token');
       expect(find.text('وصل اقتراحك. يراجعه المشرف خلال أسبوع.'), findsOneWidget);
     });
@@ -346,7 +347,13 @@ void main() {
     await tester.pump();
     // The server could not compute this suggestion's length, so the admin must pick one.
     await reveal(tester, find.widgetWithText(FilledButton, 'قبول'));
-    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'قبول')).onPressed, isNull);
+    await tester.tap(find.widgetWithText(FilledButton, 'قبول'));
+    await tester.pumpAndSettle();
+    // Still active (doc 41): it marks what is missing and sends nothing.
+    expect(find.text('اختر نوع المقطع.'), findsOneWidget);
+    expect(backend.requests.where((r) => r.url.path.endsWith('/accept')), isEmpty);
+    ScaffoldMessenger.of(tester.element(find.text('عنوان المقطع'))).removeCurrentSnackBar();
+    await tester.pumpAndSettle();
     await reveal(tester, find.text('مقطع متوسط'));
     await tester.tap(find.text('مقطع متوسط'));
     await tester.pump();
@@ -381,6 +388,17 @@ void main() {
       expect(find.text('Adel Ahmed'), findsOneWidget); // the profile replaced the sign-in view
 
       await tester.tap(find.text('تسجيل الخروج'));
+      await tester.pumpAndSettle();
+      // It asks first (doc 41); «إلغاء» keeps the person signed in.
+      expect(find.text('تسجيل الخروج؟'), findsOneWidget);
+      await tester.tap(find.text('إلغاء'));
+      await tester.pumpAndSettle();
+      expect(google.signOuts, 0);
+      expect(find.text('Adel Ahmed'), findsOneWidget);
+
+      await tester.tap(find.text('تسجيل الخروج'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(AccountScreen.signOutConfirm));
       await tester.pumpAndSettle();
       expect(google.signOuts, 1);
       expect(find.text('المتابعة بحساب Google'), findsOneWidget);

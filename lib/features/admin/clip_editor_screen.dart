@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../common/form_scroll.dart';
 import '../../common/format.dart';
 import '../../common/link_field.dart';
+import '../../common/playlists.dart';
 import '../../common/messages.dart';
 import '../../common/link_icon.dart';
 import '../../common/picture_picker.dart';
@@ -86,8 +87,17 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     }
     _url.addListener(_linkChanged);
     _audioUrl.addListener(_linkChanged);
+    for (final c in [_url, _audioUrl]) {
+      c.addListener(() {
+        if (mounted && _playlist != _wasPlaylist) setState(() => _wasPlaylist = _playlist);
+      });
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
+
+  /// The main link is a whole playlist (N17): no times and no length to choose.
+  bool get _playlist => mainIsPlaylist(_url.text, _audioUrl.text);
+  bool _wasPlaylist = false;
 
   void _timesChanged() {
     if (mounted && _isNew && !_lengthPicked) setState(() {});
@@ -230,8 +240,8 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
     final summary = _summary.text.trim();
-    final start = parseClock(_from.text);
-    final end = parseClock(_to.text);
+    final start = _playlist ? null : parseClock(_from.text);
+    final end = _playlist ? null : parseClock(_to.text);
     setState(() => _busy = true);
     try {
       final AdminClip saved;
@@ -244,7 +254,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
           endSec: end,
           title: _title.text.trim(),
           summary: summary.isEmpty ? null : summary,
-          length: _lengthPicked ? _length : null,
+          length: _lengthPicked && !_playlist ? _length : null,
           published: _published,
           useVideoPicture: _useVideoPicture,
           babIds: _babIds.toList(),
@@ -407,7 +417,6 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                     LinkField(
                       controller: _audioUrl,
                       kind: LinkKind.audio,
-                      helper: fromSites(LinkKind.audio),
                       validator: (v) {
                         final text = v?.trim() ?? '';
                         if (text.isEmpty) return _serverError('audioUrl');
@@ -490,6 +499,10 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                       validator: (_) => _serverError('summary'),
                     ),
                     const SizedBox(height: 6),
+                    if (_playlist)
+                      Text('قائمة تشغيل كاملة: لا أوقات لها، وتُعدّ طويلة.',
+                          style: TextStyle(fontSize: 13.5, color: context.colors.muted))
+                    else ...[
                     Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Expanded(
                         child: TextFormField(
@@ -521,6 +534,7 @@ class _ClipEditorScreenState extends State<ClipEditorScreen> {
                       helper: _lengthHelper(),
                       error: _serverError('length'),
                     ),
+                    ],
                     const SizedBox(height: 16),
                     const Text('الأبواب', style: TextStyle(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
