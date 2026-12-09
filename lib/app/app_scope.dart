@@ -5,6 +5,7 @@ import '../api/subul_api.dart';
 import '../core/google_auth.dart';
 import '../core/session.dart';
 import '../features/admin/pending_reviews.dart';
+import '../notifications/push.dart';
 import '../notifications/reminders.dart';
 import 'appearance.dart';
 
@@ -19,6 +20,7 @@ class AppScope extends InheritedWidget {
     this.reminders,
     this.pendingReviews,
     this.appearance,
+    this.broadcasts,
     required super.child,
   });
 
@@ -35,6 +37,9 @@ class AppScope extends InheritedWidget {
 
   /// Light, dark or the phone's setting; null in tests that don't need it (no theme button then).
   final Appearance? appearance;
+
+  /// The admin's broadcasts on this phone (push and the user's choice, N18); null where there is no push (tests).
+  final Broadcasts? broadcasts;
 
   /// The scope, or null where there is none (a widget shown on its own in a test).
   static AppScope? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<AppScope>();
@@ -53,5 +58,6 @@ class AppScope extends InheritedWidget {
       google != oldWidget.google ||
       reminders != oldWidget.reminders ||
       pendingReviews != oldWidget.pendingReviews ||
-      appearance != oldWidget.appearance;
+      appearance != oldWidget.appearance ||
+      broadcasts != oldWidget.broadcasts;
 }

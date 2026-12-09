@@ -105,6 +105,22 @@ class AdminContentScenario extends Scenario {
     r.check('It finds the bab', byBab?.abwab.any((x) => x.id == bab.id) ?? false);
     await r.expectError('A blank search is refused, naming q', 400, () => r.admin.search('   '),
         also: (e) => e.fieldErrors.containsKey('q'));
+    // A broadcast to every user (NEXT-TASKS N18): saved and shown on the home screen; pushed only where Firebase is set
+    // up (the scenario backend has no key, so it says why). It opens item C, shown to users.
+    final sent = await r.step('Broadcast: an important clip, to everyone',
+        () => r.admin.sendBroadcast(title: 'Broadcast ${r.tag}', body: 'Watch item C', clipId: c.clip.id),
+        (b) => 'pushed ${b.pushed}${b.pushError == null ? '' : ': ${b.pushError}'}');
+    r.check('It is saved, opening item C', sent != null && sent.clipId == c.clip.id);
+    r.use(null);
+    final notice = await r.step('Users: the home screen\'s announcement', r.api.announcement,
+        (a) => a == null ? 'none' : '${a.title} (clip ${a.clipId})');
+    r.check('Everyone sees it, with its clip', notice?.id == sent?.id && notice?.clipId == c.clip.id);
+    await r.expectError('Users cannot send a broadcast', 401,
+        () => r.admin.sendBroadcast(title: 'x', body: 'y'));
+    r.use(admin);
+    await r.expectError('A broadcast pointing at a hidden clip is refused, naming clipId', 400,
+        () => r.admin.sendBroadcast(title: 'x', body: 'y', clipId: a.clip.id),
+        also: (e) => e.fieldErrors.containsKey('clipId'));
     await r.step('Clean up: hide the bab', () =>
         r.admin.updateBab(bab.id, slug: bab.slug, name: bab.name, sortOrder: 0, published: false));
   }

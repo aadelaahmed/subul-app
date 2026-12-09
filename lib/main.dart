@@ -17,6 +17,7 @@ import 'core/google_auth.dart';
 import 'core/session.dart';
 import 'features/admin/pending_reviews.dart';
 import 'notifications/local_notifier.dart';
+import 'notifications/push.dart';
 import 'notifications/reminders.dart';
 
 Future<void> main() async {
@@ -42,8 +43,18 @@ Future<void> main() async {
   }
 
   final admin = AdminApi(client);
-  final reminders = Reminders(api: api, notifier: LocalNotifier(), store: const SecureTokenStore());
-  unawaited(reminders.start()); // never holds up the first screen; a tap that started the app waits in `tapped`
+  final notifier = LocalNotifier();
+  final reminders = Reminders(api: api, notifier: notifier, store: const SecureTokenStore());
+  // The admin's broadcasts (N18): a tap opens through the same path as a reminder's.
+  final broadcasts = Broadcasts(
+    push: FirebasePush(),
+    notifier: notifier,
+    store: const SecureTokenStore(),
+    onTap: (payload) => reminders.tapped.value = payload,
+  );
+  // Never holds up the first screen; a tap that started the app waits in `tapped`. Broadcasts start after the
+  // reminders, once the notification channels exist.
+  unawaited(reminders.start().whenComplete(broadcasts.start));
   unawaited(refreshLengthBands(api)); // the minutes under قصير / متوسط / طويل
   unawaited(refreshLinkSites(api)); // which sites go in the video field and which in the audio field
   final pending = PendingReviews(admin: admin, session: session);
@@ -57,6 +68,7 @@ Future<void> main() async {
     reminders: reminders,
     pendingReviews: pending,
     appearance: appearance,
+    broadcasts: broadcasts,
   ));
 }
 
@@ -70,6 +82,7 @@ class SubulApp extends StatelessWidget {
     this.reminders,
     this.pendingReviews,
     this.appearance,
+    this.broadcasts,
   });
 
   final Session session;
@@ -82,6 +95,9 @@ class SubulApp extends StatelessWidget {
   /// Light, dark or the phone's setting; null (tests) = light only.
   final Appearance? appearance;
 
+  /// The admin's broadcasts (N18); null in tests.
+  final Broadcasts? broadcasts;
+
   @override
   Widget build(BuildContext context) {
     return AppScope(
@@ -92,6 +108,7 @@ class SubulApp extends StatelessWidget {
       reminders: reminders,
       pendingReviews: pendingReviews,
       appearance: appearance,
+      broadcasts: broadcasts,
       child: ListenableBuilder(
         listenable: appearance ?? const AlwaysStoppedAnimation<double>(0),
         builder: (context, _) => MaterialApp(

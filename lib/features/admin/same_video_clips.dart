@@ -194,11 +194,15 @@ class _Lane extends StatelessWidget {
 /// «أضِفه إلى مقطع آخر» (doc 41): the admin finds the clip the suggestion belongs to with the admin search, for the same
 /// episode under another link (a SoundCloud link of a clip we have from YouTube). Returns the chosen clip, or null.
 class ClipPickerDialog extends StatefulWidget {
-  const ClipPickerDialog({super.key, this.initialQuery = ''});
+  const ClipPickerDialog({super.key, this.initialQuery = '', this.title = ClipPickerDialog.attachTitle});
 
   final String initialQuery;
 
-  static const title = 'أضِفه إلى مقطع موجود';
+  /// What the dialog is for: attaching a suggestion (the default) or the clip a broadcast opens (N18).
+  final String title;
+
+  static const attachTitle = 'أضِفه إلى مقطع موجود';
+
 
   @override
   State<ClipPickerDialog> createState() => _ClipPickerDialogState();
@@ -234,7 +238,7 @@ class _ClipPickerDialogState extends State<ClipPickerDialog> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return AlertDialog(
-      title: const Text(ClipPickerDialog.title),
+      title: Text(widget.title),
       scrollable: true,
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('ابحث بعنوان المقطع أو رابطه. يُضاف إليه ما ينقصه من رابطي الاقتراح.',

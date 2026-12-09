@@ -964,3 +964,58 @@ class ReviewGroup {
         items: (j['items'] as List).map((e) => Submission.fromJson(e as Map<String, dynamic>)).toList(),
       );
 }
+
+// ---------------------------------------------------------------- Broadcasts (NEXT-TASKS N18)
+
+/// The newest broadcast of the last week, as the home screen shows it. [clipId]: the clip it opens, if any.
+class Announcement {
+  const Announcement({required this.id, required this.title, required this.body, this.clipId, required this.sentAt});
+
+  final int id;
+  final String title;
+  final String body;
+  final int? clipId;
+  final DateTime sentAt;
+
+  factory Announcement.fromJson(Map<String, dynamic> j) => Announcement(
+        id: _int(j['id'])!,
+        title: j['title'] as String? ?? '',
+        body: j['body'] as String? ?? '',
+        clipId: _int(j['clipId']),
+        sentAt: _date(j['sentAt'])!,
+      );
+}
+
+/// A broadcast as the admin sees it: [pushed] false with [pushError] when the phones were not reached.
+class AdminBroadcast {
+  const AdminBroadcast({
+    required this.id,
+    required this.title,
+    required this.body,
+    this.clipId,
+    this.clipTitle,
+    required this.sentAt,
+    required this.pushed,
+    this.pushError,
+  });
+
+  final int id;
+  final String title;
+  final String body;
+  final int? clipId;
+  final String? clipTitle;
+  final DateTime sentAt;
+  final bool pushed;
+  final String? pushError;
+
+  factory AdminBroadcast.fromJson(Map<String, dynamic> j) => AdminBroadcast(
+        id: _int(j['id'])!,
+        title: j['title'] as String? ?? '',
+        body: j['body'] as String? ?? '',
+        clipId: _int(j['clipId']),
+        clipTitle: j['clipTitle'] as String?,
+        sentAt: _date(j['sentAt'])!,
+        pushed: j['pushed'] as bool? ?? false,
+        pushError: j['pushError'] as String?,
+      );
+}

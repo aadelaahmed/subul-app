@@ -68,6 +68,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
                       onTime: reminders.setSuggestTime,
                     ),
                   if (!config.anyEnabled) const EmptyView(message: 'لا توجد تذكيرات الآن.'),
+                  const BroadcastsSwitch(),
                   if (config.anyEnabled) ...[
                     const SizedBox(height: 16),
                     Text('تصلك التذكيرات على هذا الجهاز فقط. يمكنك إيقافها في أي وقت.',
@@ -269,5 +270,32 @@ class ReminderPromptCard extends StatelessWidget {
         '${c.daily.enabled ? 'و' : ''}دعوة لتقترح مقطعًا نفعك (${weekdaysLabel(c.suggest.days)}).',
     ];
     return '${parts.join(' ')} اسمح لسُبُل بالإشعارات لتصلك. تغيّر الوقت أو توقفها متى شئت من زر الجرس في الأعلى.';
+  }
+}
+
+/// «تنبيهات مهمة من سُبُل» (N18): the admin's broadcasts on this phone, on by default. Shown only where push works.
+class BroadcastsSwitch extends StatelessWidget {
+  const BroadcastsSwitch({super.key});
+
+  static const title = 'تنبيهات مهمة من سُبُل';
+
+  @override
+  Widget build(BuildContext context) {
+    final broadcasts = AppScope.of(context).broadcasts;
+    if (broadcasts == null || !broadcasts.supported) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: broadcasts,
+      builder: (context, _) => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Card(
+          child: SwitchListTile(
+            value: broadcasts.on,
+            onChanged: broadcasts.setOn,
+            title: const Text(title, style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: const Text('رسائل قليلة من فريق سُبُل، مثل مقطع مهم. تظهر أيضًا في أعلى الأبواب.'),
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:subul/features/account/account_screen.dart';
 import 'package:subul/features/admin/admin_bab_screen.dart';
 import 'package:subul/features/admin/clip_editor_screen.dart';
+import 'package:subul/features/admin/broadcast_screen.dart';
 import 'package:subul/features/admin/dashboard_screen.dart';
 import 'package:subul/features/admin/import/import_screen.dart';
 import 'package:subul/features/admin/review_item_screen.dart';
@@ -383,6 +384,22 @@ final _cases = <_Case>[
     open: (tester) => _tapAction(tester, 'رفض', first: true),
     actions: ['إلغاء'],
     fields: {'ملاحظة للمستخدم (اختيارية)': 'المقطع مكرر مع مقطع موجود في الباب نفسه، شكرًا لاقتراحك. $_longText'},
+  ),
+  _Case(
+    'broadcast (N18)',
+    build: () => const BroadcastScreen(),
+    signedIn: true,
+    admin: true,
+    routes: {
+      'GET /api/v1/admin/broadcasts': [
+        {
+          'id': 3, 'title': 'مقطع مهم عن التوبة في ليلة الجمعة', 'body': 'شاهدوه الليلة، ففيه كلام يمسّ القلب عن الرجوع إلى الله.',
+          'clipId': 11, 'clipTitle': 'إزاي تسيبها على ربنا وتطمن', 'sentAt': '2026-12-10T10:00:00Z', 'pushed': false,
+          'pushError': 'Push is not set up on this server (app.push)',
+        },
+      ],
+    },
+    actions: ['يفتح مقطعًا (اختياري)', 'أرسل للجميع'],
   ),
   _Case(
     'sources',

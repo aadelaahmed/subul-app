@@ -19,6 +19,7 @@ class LocalNotifier implements Notifier {
   static const _channels = {
     'daily': ('مقطع اليوم', 'تذكير يومي بمقطع: قصير، أو متوسط منتصف الأسبوع، أو طويل يوم الجمعة'),
     'suggest': ('اقتراح مقطع', 'تذكير باقتراح مقطع نفعك'),
+    'broadcast': ('تنبيهات مهمة', 'رسائل من فريق سُبُل، مثل مقطع مهم'),
   };
 
   @override
@@ -50,6 +51,12 @@ class LocalNotifier implements Notifier {
         if (payload != null && payload.isNotEmpty) onTap(payload);
       },
     );
+    // The broadcasts' channel exists before the first one arrives: Firebase shows them on it (N18), loud enough to notice.
+    final (name, description) = _channels['broadcast']!;
+    await _plugin
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(
+            AndroidNotificationChannel('broadcast', name, description: description, importance: Importance.high));
   }
 
   @override
@@ -103,6 +110,28 @@ class LocalNotifier implements Notifier {
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+      payload: payload,
+    );
+  }
+
+  @override
+  Future<void> show({
+    required int id,
+    required String channel,
+    required String title,
+    required String body,
+    required String payload,
+  }) async {
+    final (name, description) = _channels[channel] ?? (channel, channel);
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(channel, name,
+            channelDescription: description, importance: Importance.high, priority: Priority.high),
+        iOS: const DarwinNotificationDetails(),
+      ),
       payload: payload,
     );
   }

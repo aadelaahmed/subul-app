@@ -14,6 +14,12 @@ assets/fonts/
 
 # release signing and settings (tool/make-upload-key.ps1, tool/build-release.ps1)
 release.json
+# Firebase (N18): the project's app settings (not secret, but per project); push.example.json shows the keys.
+push.json
+google-services.json
+GoogleService-Info.plist
+# The Firebase service account key is a SECRET: it lives outside the repos (%USERPROFILE%.subul-secrets).
+*firebase-adminsdk*.json
 upload-key-fingerprints.txt
 dist/
 

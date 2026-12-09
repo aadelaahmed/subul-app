@@ -18,6 +18,8 @@ dependencies:
   timezone: '>=0.10.0 <0.12.0'       # time-zone aware dates for scheduling (flutter_local_notifications needs it)
   flutter_timezone: ^5.0.2           # the phone's time zone name, e.g. Africa/Cairo
   image_picker: ^1.2.4               # the admin picks a clip's own picture from the phone (doc 38)
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 
 dev_dependencies:
   flutter_test:

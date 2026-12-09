@@ -9,6 +9,7 @@ import '../features/clip/clip_screen.dart';
 import '../features/suggest/suggest_screen.dart';
 import '../features/suggestions/my_suggestions_screen.dart';
 import '../models/models.dart';
+import '../notifications/push.dart';
 import '../notifications/reminders.dart';
 import 'app_scope.dart';
 import 'theme.dart';
@@ -76,6 +77,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _openDailyClip(ReminderPayload.kindOf(payload));
     } else if (payload == ReminderPayload.suggest) {
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SuggestScreen()));
+    } else if (BroadcastPayload.isBroadcast(payload)) {
+      final clipId = BroadcastPayload.clipIdOf(payload);
+      if (clipId != null) openBroadcastClip(context, clipId);
+      // Without a clip the tap just opened the app: the home screen shows the message.
     }
   }
 
@@ -236,4 +241,30 @@ class _Never implements Listenable {
 
   @override
   void removeListener(VoidCallback listener) {}
+}
+
+/// The crumb over a clip opened from a broadcast (N18).
+const broadcastClipCrumb = 'تنبيه من سُبُل';
+
+/// Opens the clip a broadcast points to, on its own (N18). Hidden or deleted since: says so.
+Future<void> openBroadcastClip(BuildContext context, int clipId) async {
+  final api = AppScope.of(context).api;
+  final navigator = Navigator.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final clip = await api.clip(clipId);
+    navigator.push(MaterialPageRoute<void>(
+      builder: (_) => ClipScreen(
+        bab: const Bab(id: 0, slug: '', name: 'سُبُل', clipCount: 1),
+        clips: [clip],
+        index: 0,
+        total: 1,
+        crumb: broadcastClipCrumb,
+      ),
+    ));
+  } on ApiException catch (e) {
+    messenger.showSnackBar(SnackBar(
+      content: Text(e.isNotFound ? 'لم يعد هذا المقطع متاحًا.' : errorMessage(e)),
+    ));
+  }
 }
