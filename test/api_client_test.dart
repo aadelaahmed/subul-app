@@ -206,7 +206,7 @@ void main() {
       final s = await api.suggest(
           url: 'https://youtu.be/abc?t=90', babId: 3, reason: 'سبب كافٍ لهذا الباب');
       // No length: the server computes it.
-      expect(sent.keys.toSet(), {'url', 'audioUrl', 'babId', 'reason', 'startSec', 'endSec'});
+      expect(sent.keys.toSet(), {'url', 'audioUrl', 'babId', 'reason', 'title', 'startSec', 'endSec'});
       expect(s.startSec, 90);
     });
   });

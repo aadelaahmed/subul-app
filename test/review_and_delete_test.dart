@@ -161,7 +161,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('عدّل اقتراحك'), findsOneWidget);
-      expect(find.text('وجدنا وقت البداية في الرابط: 34:00'), findsOneWidget);
+      expect(find.textContaining('وجدنا وقت البداية في الرابط: 34:00'), findsOneWidget);
     });
 
     testWidgets('only a waiting suggestion can be edited; an accepted one whose clip was deleted says so',

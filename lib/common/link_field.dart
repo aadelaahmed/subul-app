@@ -10,14 +10,9 @@ const needOneLink = 'ضع رابط الفيديو أو الرابط السمعي
 /// The field's label: «رابط الفيديو» or «الرابط السمعي».
 String linkLabel(LinkKind kind) => kind == LinkKind.video ? 'رابط الفيديو' : 'الرابط السمعي';
 
-/// "من يوتيوب أو فيسبوك. " for a field's hint, from the server's list; empty when any site is accepted.
-String fromSites(LinkKind kind) {
-  final sites = sitesText(kind);
-  return sites == null ? '' : 'من $sites. ';
-}
-
 /// A video-link or audio-link field. Its start shows the field's icon (a play mark to watch, headphones to listen), the
-/// same icons as the clip's buttons.
+/// same icons as the clip's buttons. Under it, as the link is typed (N17): the site found («✓ يوتيوب»), or for a site we
+/// don't take, the ones we do; then [helper]. No list of sites while it is empty.
 class LinkField extends StatelessWidget {
   const LinkField({
     super.key,
@@ -39,20 +34,37 @@ class LinkField extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
 
   @override
-  Widget build(BuildContext context) => TextFormField(
-        controller: controller,
-        keyboardType: TextInputType.url,
-        textDirection: TextDirection.ltr,
-        decoration: InputDecoration(
-          labelText: linkLabel(kind),
-          hintText: kind == LinkKind.video ? 'https://youtu.be/…' : 'https://soundcloud.com/…',
-          // A link reads left to right, its hint too (in the RTL default, "https://youtu.be/…" came out reversed).
-          hintTextDirection: TextDirection.ltr,
-          helperText: helper == null || helper!.trim().isEmpty ? null : helper!.trim(),
-          helperStyle: highlightHelper ? TextStyle(color: context.colors.primary, fontWeight: FontWeight.w600) : null,
-          prefixIcon: ExcludeSemantics(child: LinkIcon(kind: kind, accent: true)),
-        ),
-        validator: validator,
-        onFieldSubmitted: onSubmitted,
-      );
+  Widget build(BuildContext context) => ValueListenableBuilder<TextEditingValue>(
+    valueListenable: controller,
+    builder: (context, value, _) => _field(context, value.text),
+  );
+
+  Widget _field(BuildContext context, String text) {
+    final refused = siteRefusedMessage(text, kind);
+    final found = refused == null ? siteFound(text, kind) : null;
+    final extra = helper == null || helper!.trim().isEmpty ? null : helper!.trim();
+    final line = refused ?? [?found, ?extra].join(' · ');
+    final colors = context.colors;
+    return TextFormField(
+      controller: controller,
+      keyboardType: TextInputType.url,
+      textDirection: TextDirection.ltr,
+      decoration: InputDecoration(
+        labelText: linkLabel(kind),
+        hintText: kind == LinkKind.video ? 'https://youtu.be/…' : 'https://soundcloud.com/…',
+        // A link reads left to right, its hint too (in the RTL default, "https://youtu.be/…" came out reversed).
+        hintTextDirection: TextDirection.ltr,
+        helperText: line.isEmpty ? null : line,
+        helperMaxLines: 3,
+        helperStyle: refused != null
+            ? TextStyle(color: colors.error, fontWeight: FontWeight.w600)
+            : highlightHelper || found != null
+            ? TextStyle(color: colors.primary, fontWeight: FontWeight.w600)
+            : null,
+        prefixIcon: ExcludeSemantics(child: LinkIcon(kind: kind, accent: true)),
+      ),
+      validator: (v) => validator?.call(v) ?? siteRefusedMessage(v ?? '', kind),
+      onFieldSubmitted: onSubmitted,
+    );
+  }
 }

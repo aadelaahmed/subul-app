@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../../common/form_scroll.dart';
 import '../../common/format.dart';
 import '../../common/link_field.dart';
+import '../../common/playlists.dart';
 import '../../common/messages.dart';
 import '../../common/link_icon.dart';
 import '../../common/widgets.dart';
@@ -61,6 +62,7 @@ class _SuggestFormState extends State<SuggestForm> {
   final _from = TextEditingController();
   final _to = TextEditingController();
   final _reason = TextEditingController();
+  final _title = TextEditingController();
   Future<List<Bab>>? _babs;
   int? _babId;
   bool _sending = false;
@@ -69,6 +71,9 @@ class _SuggestFormState extends State<SuggestForm> {
   /// The start time written in a pasted link (the video link's, else the audio link's), shown so the user knows
   /// it will be used.
   int? _linkStart;
+
+  /// The main link is a whole playlist (N17): no times to give.
+  bool _playlist = false;
 
   @override
   void initState() {
@@ -81,14 +86,18 @@ class _SuggestFormState extends State<SuggestForm> {
       _from.text = editing.startSec == null ? '' : clock(editing.startSec!);
       _to.text = editing.endSec == null ? '' : clock(editing.endSec!);
       _reason.text = editing.reason ?? '';
+      _title.text = editing.title ?? '';
     }
     // The links filled in above may carry a start (t=): read it now, as the listeners below only hear later changes
     // (doc 40: editing such a suggestion broke the form).
     _linkStart = startFromLink(_url.text) ?? startFromLink(_audioUrl.text);
+    _playlist = mainIsPlaylist(_url.text, _audioUrl.text);
     for (final c in [_url, _audioUrl]) {
       c.addListener(() {
         final start = startFromLink(_url.text) ?? startFromLink(_audioUrl.text);
         if (start != _linkStart) setState(() => _linkStart = start);
+        final playlist = mainIsPlaylist(_url.text, _audioUrl.text);
+        if (playlist != _playlist) setState(() => _playlist = playlist);
       });
     }
   }
@@ -101,14 +110,14 @@ class _SuggestFormState extends State<SuggestForm> {
 
   @override
   void dispose() {
-    for (final c in [_url, _audioUrl, _from, _to, _reason]) {
+    for (final c in [_url, _audioUrl, _from, _to, _reason, _title]) {
       c.dispose();
     }
     super.dispose();
   }
 
   /// The fields this form marks itself when the server rejects them.
-  static const _formFields = {'url', 'audioUrl', 'babId', 'reason', 'startSec', 'endSec'};
+  static const _formFields = {'url', 'audioUrl', 'babId', 'reason', 'startSec', 'endSec', 'title'};
 
   String? _serverError(String field) => _serverErrors.containsKey(field) ? fieldMessage(field) : null;
 
@@ -126,6 +135,7 @@ class _SuggestFormState extends State<SuggestForm> {
     final url = _url.text.trim().isEmpty ? null : _url.text.trim();
     final audioUrl = _audioUrl.text.trim().isEmpty ? null : _audioUrl.text.trim();
     final reason = _reason.text.trim().isEmpty ? null : _reason.text.trim();
+    final title = _title.text.trim().isEmpty ? null : _title.text.trim();
     final editing = widget.editing;
     try {
       if (editing == null) {
@@ -134,8 +144,9 @@ class _SuggestFormState extends State<SuggestForm> {
           audioUrl: audioUrl,
           babId: _babId!,
           reason: reason,
-          startSec: parseClock(_from.text),
-          endSec: parseClock(_to.text),
+          startSec: _playlist ? null : parseClock(_from.text),
+          endSec: _playlist ? null : parseClock(_to.text),
+          title: title,
         );
         messenger.showSnackBar(const SnackBar(content: Text('وصل اقتراحك. يراجعه المشرف خلال أسبوع.')));
       } else {
@@ -145,8 +156,9 @@ class _SuggestFormState extends State<SuggestForm> {
           audioUrl: audioUrl,
           babId: _babId!,
           reason: reason,
-          startSec: parseClock(_from.text),
-          endSec: parseClock(_to.text),
+          startSec: _playlist ? null : parseClock(_from.text),
+          endSec: _playlist ? null : parseClock(_to.text),
+          title: title,
         );
         messenger.showSnackBar(const SnackBar(content: Text(SuggestForm.editSaved)));
       }
@@ -195,7 +207,7 @@ class _SuggestFormState extends State<SuggestForm> {
           kind: LinkKind.video,
           helper: startFromLink(_url.text) != null
               ? 'وجدنا وقت البداية في الرابط: ${clock(_linkStart!)}'
-              : '${fromSites(LinkKind.video)}وقت البداية في الرابط (t=) نستخدمه تلقائيًا',
+              : 'وقت البداية في الرابط (t=) نستخدمه تلقائيًا',
           highlightHelper: startFromLink(_url.text) != null,
           validator: (v) {
             final text = v?.trim() ?? '';
@@ -209,7 +221,7 @@ class _SuggestFormState extends State<SuggestForm> {
           kind: LinkKind.audio,
           helper: startFromLink(_url.text) == null && startFromLink(_audioUrl.text) != null
               ? 'وجدنا وقت البداية في الرابط: ${clock(_linkStart!)}'
-              : fromSites(LinkKind.audio),
+              : null,
           highlightHelper: startFromLink(_url.text) == null && startFromLink(_audioUrl.text) != null,
           validator: (v) {
             final text = v?.trim() ?? '';
@@ -248,11 +260,24 @@ class _SuggestFormState extends State<SuggestForm> {
           },
         ),
         const SizedBox(height: 14),
-        _TimeFields(
-          // «من» shows 00:00 (or the start found in the link); «إلى» shows nothing (Adel, doc 39).
-          from: _timeField(_from, 'من (اختياري)', 'startSec', hint: _linkStart == null ? '00:00' : clock(_linkStart!)),
-          to: _timeField(_to, 'إلى (اختياري)', 'endSec'),
+        // The clip's title as the user would call it (N17); the admin starts from it and can change it.
+        TextFormField(
+          controller: _title,
+          maxLength: 200,
+          buildCounter: (context, {required currentLength, required isFocused, maxLength}) =>
+              maxLength == null || currentLength < maxLength - 20 ? null : Text('$currentLength / $maxLength'),
+          decoration: const InputDecoration(labelText: 'عنوان المقطع (اختياري)'),
+          validator: (_) => _serverError('title'),
         ),
+        const SizedBox(height: 14),
+        if (_playlist)
+          Text('قائمة تشغيل كاملة: لا أوقات لها.', style: TextStyle(fontSize: 13.5, color: colors.muted))
+        else
+          _TimeFields(
+            // «من» shows 00:00 (or the start found in the link); «إلى» shows nothing (Adel, doc 39).
+            from: _timeField(_from, 'من (اختياري)', 'startSec', hint: _linkStart == null ? '00:00' : clock(_linkStart!)),
+            to: _timeField(_to, 'إلى (اختياري)', 'endSec'),
+          ),
         const SizedBox(height: 16),
         TextFormField(
           controller: _reason,

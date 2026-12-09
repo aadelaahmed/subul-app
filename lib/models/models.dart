@@ -1,6 +1,8 @@
 // The JSON shapes the Subul backend returns, one class per shape.
 // Field names match the API exactly; nullable fields are the ones the API may send as null.
 
+import '../common/playlists.dart';
+
 int? _int(Object? v) => v == null ? null : (v as num).toInt();
 
 DateTime? _date(Object? v) => v == null ? null : DateTime.parse(v as String);
@@ -92,6 +94,7 @@ class LengthBands {
   /// [url] is short; otherwise the span ([endSec], or without one [durationSec], minus [startSec]). Null
   /// when the span can't be known; the server then needs the admin to pick.
   ClipLength? classify({int? durationSec, required int startSec, int? endSec, String? url}) {
+    if (isPlaylistLink(url)) return ClipLength.long; // a whole playlist (N17), as on the server
     if (url != null && _shortForm.hasMatch(url)) return ClipLength.short;
     final stop = endSec ?? durationSec;
     if (stop == null) return null;
@@ -302,6 +305,9 @@ class Clip {
   ClipLink? get videoLink => ways.where((l) => !l.isAudio).firstOrNull;
   ClipLink? get audioLink => ways.where((l) => l.isAudio).firstOrNull;
 
+  /// Its main link is a whole playlist (N17): no times, «قائمة تشغيل» instead of the length.
+  bool get isPlaylist => isPlaylistLink(ways.first.url);
+
   /// Whether the clip shows its link's picture (the admin's «استخدم صورة الفيديو»). Off: Subul's own picture.
   /// The public API already leaves the picture out when it is off; admin views keep it, to show it in the editor.
   final bool useVideoPicture;
@@ -510,6 +516,7 @@ class MySubmission {
     this.clipId,
     this.version = 1,
     this.editedAt,
+    this.title,
   });
 
   final int id;
@@ -553,6 +560,12 @@ class MySubmission {
   /// The user can still change it: it waits for review and its week has not run out (doc 39).
   bool canEdit(DateTime now) => status == SubmissionStatus.pending && expiresAt.isAfter(now);
 
+  /// The clip title the user gave, if any (N17).
+  final String? title;
+
+  /// Its main link is a whole playlist (N17).
+  bool get isPlaylist => mainIsPlaylist(url, audioUrl);
+
   factory MySubmission.fromJson(Map<String, dynamic> j) => MySubmission(
         id: _int(j['id'])!,
         url: j['url'] as String?,
@@ -570,6 +583,7 @@ class MySubmission {
         clipId: _int(j['clipId']),
         version: _int(j['version']) ?? 1,
         editedAt: _date(j['editedAt']),
+        title: j['title'] as String?,
       );
 }
 
@@ -769,6 +783,7 @@ class Submission {
     this.clipId,
     this.version = 1,
     this.editedAt,
+    this.title,
   });
 
   final int id;
@@ -807,6 +822,12 @@ class Submission {
   final int version;
   final DateTime? editedAt;
 
+  /// The clip title the user gave, if any (N17): the review page starts with it.
+  final String? title;
+
+  /// Its main link is a whole playlist (N17).
+  bool get isPlaylist => mainIsPlaylist(url, audioUrl);
+
   factory Submission.fromJson(Map<String, dynamic> j) => Submission(
         id: _int(j['id'])!,
         userId: _int(j['userId'])!,
@@ -830,6 +851,7 @@ class Submission {
         clipId: _int(j['clipId']),
         version: _int(j['version']) ?? 1,
         editedAt: _date(j['editedAt']),
+        title: j['title'] as String?,
       );
 }
 
@@ -881,14 +903,39 @@ class DeleteResult {
 
 /// A clip that already exists for the video being reviewed.
 class ExistingClip {
-  const ExistingClip({required this.videoKey, required this.clipId, required this.title});
+  const ExistingClip({
+    required this.videoKey,
+    required this.clipId,
+    required this.title,
+    this.startSec = 0,
+    this.endSec,
+    this.published = true,
+    this.babs = const [],
+    this.durationSec,
+  });
 
   final String videoKey;
   final int clipId;
   final String title;
 
-  factory ExistingClip.fromJson(Map<String, dynamic> j) =>
-      ExistingClip(videoKey: j['videoKey'] as String, clipId: _int(j['clipId'])!, title: j['title'] as String);
+  /// What the admin compares on the review page (doc 41): the clip's minutes, whether users see it, its abwab' names,
+  /// and the length of the episode it was matched by (null when unknown).
+  final int startSec;
+  final int? endSec;
+  final bool published;
+  final List<String> babs;
+  final int? durationSec;
+
+  factory ExistingClip.fromJson(Map<String, dynamic> j) => ExistingClip(
+        videoKey: j['videoKey'] as String,
+        clipId: _int(j['clipId'])!,
+        title: j['title'] as String,
+        startSec: _int(j['startSec']) ?? 0,
+        endSec: _int(j['endSec']),
+        published: j['published'] as bool? ?? true,
+        babs: [for (final b in (j['babs'] as List? ?? const [])) b as String],
+        durationSec: _int(j['durationSec']),
+      );
 }
 
 /// All suggestions for one video, so every reason is read together.

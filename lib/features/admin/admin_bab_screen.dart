@@ -490,7 +490,7 @@ class _AdminClipRow extends StatelessWidget {
                       spacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        LengthTag(length: c.length, onChanged: busy ? null : onLength),
+                        if (c.isPlaylist) const PlaylistTag() else LengthTag(length: c.length, onChanged: busy ? null : onLength),
                         // Which links it has, so the admin sees the clips still missing their audio link.
                         if (c.links.isNotEmpty) LinkMarks(links: c.links),
                       ],

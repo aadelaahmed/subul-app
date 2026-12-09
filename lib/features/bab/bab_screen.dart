@@ -309,7 +309,7 @@ class ClipCard extends StatelessWidget {
     final meta = [
       if (hidden) 'مخفي عن المستخدمين',
       if (clip.source != null) clip.source!.name,
-      'يبدأ عند ${clock(clip.startSec)}',
+      clip.isPlaylist ? 'قائمة تشغيل كاملة' : 'يبدأ عند ${clock(clip.startSec)}',
     ].join(' · ');
     final row = Material(
       color: Colors.transparent,
@@ -346,7 +346,7 @@ class ClipCard extends StatelessWidget {
                 Text(meta, style: TextStyle(fontSize: 13, color: colors.muted, height: 1.5)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  LengthTag(length: clip.length),
+                  if (clip.isPlaylist) const PlaylistTag() else LengthTag(length: clip.length),
                   // Where it can be watched or listened to: people looking for audio see it at a glance.
                   if (clip.links.isNotEmpty) LinkMarks(links: clip.links),
                 ]),

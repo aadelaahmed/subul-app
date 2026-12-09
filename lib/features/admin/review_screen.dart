@@ -164,7 +164,7 @@ class ReviewRowCard extends StatelessWidget {
                         runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          if (s.length != null) LengthTag(length: s.length!),
+                          if (s.isPlaylist) const PlaylistTag() else if (s.length != null) LengthTag(length: s.length!),
                           if (row.sameLinkCount > 1)
                             Pill(
                               text: 'اقتُرح ${row.sameLinkCount} مرات',
@@ -175,6 +175,15 @@ class ReviewRowCard extends StatelessWidget {
                             Pill(text: 'عدّله صاحبه', background: colors.pendingBg, foreground: colors.pendingFg),
                         ],
                       ),
+                      if (s.title != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          s.title!,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.5, color: colors.ink),
+                        ),
+                      ],
                       if (s.reason != null) ...[
                         const SizedBox(height: 6),
                         Text(

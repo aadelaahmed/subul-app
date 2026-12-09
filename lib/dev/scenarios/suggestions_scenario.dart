@@ -1,3 +1,4 @@
+import '../../models/models.dart';
 import 'scenario.dart';
 
 /// What a signed-in user does on the suggest tab: the form's checks, sending, and "my suggestions".
@@ -60,6 +61,15 @@ class SuggestionsScenario extends Scenario {
         ids.length == 3 && ids[0] == typed?.id && ids[1] == fromLink?.id && ids[2] == noReason?.id, ids.join(','));
     r.check('All are waiting, in the right bab',
         mine?.items.every((s) => s.status.name == 'pending' && s.babName == open.name) ?? false);
+
+    // N17: a whole playlist (no times, long) with the user's own title for the clip.
+    final playlist = await r.step('Suggest a whole playlist, with a title',
+        () => r.api.suggest(url: 'https://www.youtube.com/playlist?list=PL${r.tag}', babId: open.id, startSec: 60,
+            endSec: 300, title: 'Playlist ${r.tag}'),
+        (s) => 'from ${s.startSec}, to ${s.endSec}, ${s.length?.name}, "${s.title}"');
+    r.check('A playlist keeps no times and is long, with its title',
+        playlist != null && playlist.startSec == null && playlist.endSec == null &&
+            playlist.length == ClipLength.long && playlist.title == 'Playlist ${r.tag}' && playlist.isPlaylist);
 
     final other = await r.signIn('Suggest Other ${r.tag}');
     if (other != null) {

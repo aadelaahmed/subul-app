@@ -7,6 +7,7 @@ import '../app/theme.dart';
 import '../core/config.dart';
 import '../models/models.dart';
 import 'messages.dart';
+import 'playlists.dart';
 
 class LoadingView extends StatelessWidget {
   const LoadingView({super.key});
@@ -520,6 +521,31 @@ class LengthTag extends StatelessWidget {
           ),
       ],
       child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: tag),
+    );
+  }
+}
+
+/// «قائمة تشغيل» in place of the length tag, for a clip or suggestion whose link is a whole playlist (N17).
+class PlaylistTag extends StatelessWidget {
+  const PlaylistTag({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(color: c.chip, borderRadius: BorderRadius.circular(999)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(Icons.playlist_play_rounded, size: 15, color: c.primary),
+        const SizedBox(width: 3),
+        Flexible(
+          child: Text(playlistLabel,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.fade,
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: c.ink)),
+        ),
+      ]),
     );
   }
 }

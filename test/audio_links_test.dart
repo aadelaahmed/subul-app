@@ -141,7 +141,7 @@ void main() {
 
     testWidgets('an audio link alone is enough: it is sent as audioUrl, with no video link', (tester) async {
       final backend = await open(tester);
-      expect(find.text('من ساوند كلاود أو سبوتيفاي أو يوتيوب ميوزك.'), findsOneWidget);
+      expect(find.textContaining('من ساوند كلاود أو'), findsNothing, reason: 'no list of sites up front (N17)');
       await send(tester, audio: '$soundcloud#t=1:30');
       final body = jsonDecode(backend.requests.singleWhere((r) => r.method == 'POST').body) as Map;
       expect(body['url'], isNull);
@@ -167,14 +167,14 @@ void main() {
       await open(tester);
       await tester.enterText(find.widgetWithText(TextFormField, 'الرابط السمعي'), '$soundcloud#t=1:30');
       await tester.pump();
-      expect(find.text('وجدنا وقت البداية في الرابط: 1:30'), findsOneWidget);
+      expect(find.text('✓ ساوند كلاود · وجدنا وقت البداية في الرابط: 1:30'), findsOneWidget);
     });
 
     testWidgets('the server refusing the audio link is shown under the audio field', (tester) async {
       final backend = await open(tester);
       backend.fail('POST /api/v1/submissions', 400, detail: 'audioUrl: not accepted',
           errors: {'audioUrl': 'Links from x are not accepted'});
-      await send(tester, video: youtube, audio: 'https://anghami.com/episode/1');
+      await send(tester, video: youtube, audio: 'https://open.spotify.com/episode/1');
       expect(find.text(fieldMessage('audioUrl')!), findsOneWidget);
       expect(find.text(fieldMessage('url')!), findsNothing);
     });
@@ -324,18 +324,29 @@ void main() {
       expect(body['audioUrl'], soundcloud);
     });
 
-    testWidgets('clearing both links (or putting one in the wrong field) blocks accepting', (tester) async {
-      await openReviewPage(tester, suggestion(url: youtube));
+    testWidgets('clearing both links (or putting one in the wrong field): «قبول» says so and does not accept', (tester) async {
+      final backend = await openReviewPage(tester, suggestion(url: youtube));
       await typeInto(tester, 'عنوان المقطع', 'الأمل');
       await typeInto(tester, 'رابط الفيديو', '');
       await reveal(tester, find.text(needOneLink));
       await reveal(tester, acceptButton());
-      expect(tester.widget<FilledButton>(acceptButton()).onPressed, isNull);
+      // Still active (doc 41): tapping it says what to fix and sends nothing.
+      await tester.tap(acceptButton());
+      await tester.pumpAndSettle();
+      expect(find.text('أكمل الحقول المعلّمة بالأحمر.'), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first)).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
 
       await typeInto(tester, 'الرابط السمعي', youtube);
       await reveal(tester, find.text('هذا رابط فيديو من يوتيوب: ضعه في خانة رابط الفيديو.'));
       await reveal(tester, acceptButton());
-      expect(tester.widget<FilledButton>(acceptButton()).onPressed, isNull);
+      // Still active (doc 41): tapping it says what to fix and sends nothing.
+      await tester.tap(acceptButton());
+      await tester.pumpAndSettle();
+      expect(find.text('أكمل الحقول المعلّمة بالأحمر.'), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first)).removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+      expect(backend.requests.where((r) => r.url.path.endsWith('/accept')), isEmpty);
     });
 
     testWidgets('the editor shows the clip\'s links, and removes one by sending it empty', (tester) async {

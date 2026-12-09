@@ -2,6 +2,7 @@
 // sheet import and messages all use the same rules.
 import '../app/link_sites.dart';
 import '../models/models.dart';
+import 'playlists.dart';
 
 /// The Arabic name of a site from its short name ([ClipLink.site]); a site we have no name for keeps its domain.
 String siteName(String site) => switch (site) {
@@ -51,6 +52,36 @@ String? sitesText(LinkKind kind, [LinkSites? sites]) {
   final hosts = kind == LinkKind.audio ? s.audio : s.video;
   if (hosts.isEmpty || hosts.contains('*')) return null;
   return {for (final h in hosts) siteName(siteOfHost(h))}.join(' أو ');
+}
+
+/// The accepted sites for one field, short (N17): "يوتيوب، فيسبوك، إنستغرام، تيك توك"; null when any site is accepted.
+String? sitesShort(LinkKind kind, [LinkSites? sites]) {
+  final s = sites ?? linkSites.value;
+  final hosts = kind == LinkKind.audio ? s.audio : s.video;
+  if (hosts.isEmpty || hosts.contains('*')) return null;
+  return {for (final h in hosts) siteName(siteOfHost(h))}.join('، ');
+}
+
+/// Under a link field once its link is on a site we take for that field (N17): «✓ يوتيوب», or «✓ قائمة تشغيل من
+/// يوتيوب» for a whole playlist. Null while there is no link, or when it is not one for this field.
+String? siteFound(String link, LinkKind kind, [LinkSites? sites]) {
+  final text = link.trim();
+  final host = text.isEmpty ? null : LinkSites.hostOf(text);
+  if (host == null || !(sites ?? linkSites.value).kindsOf(text).contains(kind)) return null;
+  final site = siteOfHost(host);
+  final name = isNamedSite(site) ? siteName(site) : host;
+  return isPlaylistLink(text) ? '✓ $playlistLabel من $name' : '✓ $name';
+}
+
+/// A link from a site we take in neither field: the sites we take for [kind], short (N17). Null otherwise (the server
+/// has the last word).
+String? siteRefusedMessage(String link, LinkKind kind, [LinkSites? sites]) {
+  final s = sites ?? linkSites.value;
+  final text = link.trim();
+  final host = text.isEmpty ? null : LinkSites.hostOf(text);
+  if (host == null || s.kindsOf(text).isNotEmpty) return null;
+  final list = sitesShort(kind, s);
+  return list == null ? null : 'لا نأخذ روابط هذا الموقع. نأخذ: $list.';
 }
 
 /// Why a link does not belong in the [kind] field, or null when it may (the server has the last word).
