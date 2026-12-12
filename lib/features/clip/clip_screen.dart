@@ -204,7 +204,11 @@ class _ClipScreenState extends State<ClipScreen> {
     ].join(' · ');
     const glass = Color(0xB80B1220);
     return Scaffold(
-      body: ListView(padding: EdgeInsets.zero, children: [
+      // An iPhone on its side: nothing under the notch or the Dynamic Island at either side.
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: ListView(padding: EdgeInsets.zero, children: [
         // The picture across the top (Siraj): back and where you are in the bab over it, the lamp-lit play button in
         // the middle opens the main link, the clip's length at the corner.
         AspectRatio(
@@ -412,6 +416,7 @@ class _ClipScreenState extends State<ClipScreen> {
           ]),
         ),
       ]),
+      ),
     );
   }
 }

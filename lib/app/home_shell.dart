@@ -75,7 +75,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (payload == null || !mounted) return;
     _reminders!.tapped.value = null;
     if (ReminderPayload.isDaily(payload)) {
-      _openDailyClip(ReminderPayload.kindOf(payload));
+      _openDailyClip(ReminderPayload.kindOf(payload), bab: ReminderPayload.babOf(payload));
     } else if (payload == ReminderPayload.suggest) {
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SuggestScreen()));
     } else if (AccountPayload.acceptedClip(payload) case final clipId?) {
@@ -91,23 +91,30 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  /// The next clip of the daily bab, in order, one per reminder, however many clips the bab has.
-  /// A reminder for a [kind] (short most days, medium mid-week, long on Friday) opens the next clip of
-  /// that kind; when the bab has none of it, the next clip of any kind.
-  Future<void> _openDailyClip(ClipLength? kind) async {
+  /// The next clip of the reminder's bab, in order, one per reminder, however many clips the bab has.
+  /// The bab is the one the notification named ([bab], a different one each day, N21), else the
+  /// server's bab, else one picked now. A reminder for a [kind] (short most days, medium mid-week, long
+  /// on Friday) opens the next clip of that kind; when the bab has none of it, the next clip of any kind.
+  Future<void> _openDailyClip(ClipLength? kind, {String? bab}) async {
     final scope = AppScope.of(context);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final reminders = scope.reminders;
-    final slug = reminders?.config.daily.babSlug;
-    if (reminders == null || slug == null) return;
+    if (reminders == null) return;
+    final slug = bab ?? await reminders.babForTap(kind);
+    if (slug == null) {
+      messenger.showSnackBar(const SnackBar(content: Text('لا مقاطع في الأبواب بعد.')));
+      return;
+    }
+    // Each bab keeps its own place; the server's one bab keeps the place it always had.
+    final place = reminders.config.randomBab ? slug : null;
     var length = kind;
     Future<BabClips> page(String? cursor) => scope.api.babClips(slug, length: length, cursor: cursor, limit: 100);
     try {
-      var pick = await reminders.nextDailyClip(page, kind: kind);
+      var pick = await reminders.nextDailyClip(page, kind: kind, bab: place);
       if (pick == null && kind != null) {
         length = null;
-        pick = await reminders.nextDailyClip(page);
+        pick = await reminders.nextDailyClip(page, bab: place);
       }
       final found = pick;
       if (found == null) {

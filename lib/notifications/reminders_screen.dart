@@ -192,10 +192,16 @@ class _Blocked extends StatelessWidget {
 }
 
 /// What the daily reminder brings over the week, e.g. "مقطع متوسط يوم الثلاثاء، ومقطع طويل يوم الجمعة،
-/// ومقطع قصير في باقي الأيام". Without a plan (an older server), the reminder's own text.
+/// ومقطع قصير في باقي الأيام، كل يوم من باب مختلف". Without a plan (an older server), the reminder's own
+/// text (in general words when it names the bab).
 String dailyPlanText(ReminderConfig c) {
   final lengths = c.dailyLengths;
-  if (!lengths.enabled) return c.daily.body;
+  if (!lengths.enabled) {
+    if (c.daily.body.contains(ReminderConfig.babSlot)) {
+      return c.randomBab ? 'مقطع كل يوم من باب مختلف.' : ReminderConfig.generalDailyBody;
+    }
+    return c.daily.body;
+  }
   final days = c.daily.days;
   String when(List<int> d) =>
       d.length == 7 ? 'كل يوم' : (d.length == 1 ? 'يوم ${weekdaysLabel(d)}' : 'أيام ${weekdaysLabel(d)}');
@@ -207,7 +213,8 @@ String dailyPlanText(ReminderConfig c) {
     if (long.isNotEmpty) 'مقطع طويل ${when(long)}',
     if (short.isNotEmpty) 'مقطع قصير ${medium.isEmpty && long.isEmpty ? when(short) : 'في باقي الأيام'}',
   ];
-  return '${[for (var i = 0; i < parts.length; i++) i == 0 ? parts[i] : 'و${parts[i]}'].join('، ')}.';
+  final text = [for (var i = 0; i < parts.length; i++) i == 0 ? parts[i] : 'و${parts[i]}'].join('، ');
+  return c.randomBab ? '$text، كل يوم من باب مختلف.' : '$text.';
 }
 
 /// The home card, shown when reminders are on but the phone refused notifications at the first start:
