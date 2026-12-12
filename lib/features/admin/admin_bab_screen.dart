@@ -316,7 +316,8 @@ class _AdminBabViewState extends State<AdminBabView> {
                     ),
                   ButtonRow(
                     flex: const [1, 0],
-                    minWidth: 300,
+                    // Side by side only with room for both labels on one line (a 375-wide iPhone stacks them).
+                    minWidth: 340,
                     spacing: 10,
                     children: [
                       FilledButton.icon(

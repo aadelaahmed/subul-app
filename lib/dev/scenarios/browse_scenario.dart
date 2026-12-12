@@ -49,7 +49,7 @@ class BrowseScenario extends Scenario {
     }
     await r.step('Sources list', r.api.sources, (l) => '${l.length} sources');
     final reminders = await r.step('Reminder settings (no account)', r.api.reminders,
-        (c) => 'daily ${c.daily.enabled ? 'on' : 'off'} at ${c.daily.hour}:${c.daily.minute}, bab ${c.daily.babSlug}; '
+        (c) => 'daily ${c.daily.enabled ? 'on' : 'off'} at ${c.daily.hour}:${c.daily.minute}, bab ${c.daily.babSlug ?? 'a different one each day'}; '
             'suggest ${c.suggest.enabled ? 'on' : 'off'} on days ${c.suggest.days.join(',')}');
     r.check('Both reminders have their wording', reminders != null &&
         (!reminders.daily.enabled || reminders.daily.body.isNotEmpty) &&

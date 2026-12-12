@@ -122,7 +122,7 @@ class AccountScreen extends StatelessWidget {
                     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BackendCheckScreen())),
               ),
           ];
-          return ListView(padding: const EdgeInsets.fromLTRB(20, 18, 20, 28), children: [
+          return ListView(padding: EdgeInsets.fromLTRB(20, 18, 20, 28 + MediaQuery.paddingOf(context).bottom), children: [
             const PageHeader(title: 'حسابي', back: false, padding: EdgeInsets.only(bottom: 8)),
             _Profile(name: user?.displayName, email: user?.email),
             const SizedBox(height: 14),

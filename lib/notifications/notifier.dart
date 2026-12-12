@@ -18,7 +18,8 @@ abstract class Notifier {
   /// back on) in the phone's settings at any time. Null where the phone cannot say.
   Future<bool?> notificationsEnabled();
 
-  /// Shows [title]/[body] every week on [weekday] (1 = Monday) at [hour]:[minute], phone time.
+  /// Shows [title]/[body] every week on [weekday] (1 = Monday) at [hour]:[minute], phone time; the first
+  /// time on or after the day [from] (today when null).
   Future<void> scheduleWeekly({
     required int id,
     required String channel,
@@ -27,6 +28,18 @@ abstract class Notifier {
     required int weekday,
     required int hour,
     required int minute,
+    required String payload,
+    DateTime? from,
+  });
+
+  /// Shows [title]/[body] once, at [at] on the phone's clock (only the date, hour and minute count).
+  /// A time already past shows nothing.
+  Future<void> scheduleOnce({
+    required int id,
+    required String channel,
+    required String title,
+    required String body,
+    required DateTime at,
     required String payload,
   });
 
@@ -70,6 +83,17 @@ class NoNotifier implements Notifier {
     required int weekday,
     required int hour,
     required int minute,
+    required String payload,
+    DateTime? from,
+  }) async {}
+
+  @override
+  Future<void> scheduleOnce({
+    required int id,
+    required String channel,
+    required String title,
+    required String body,
+    required DateTime at,
     required String payload,
   }) async {}
 

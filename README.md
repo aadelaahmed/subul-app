@@ -133,7 +133,7 @@ To share with testers outside Play (a WhatsApp message, Drive): `build-apk.bat` 
 universal APK built against the same `release.json`. Testers allow "install unknown apps" and tap it. It is signed
 with the upload key, so once the app is on Play they must uninstall it before installing the Play version.
 
-Store graphics: `store/icon-512.png`, `store/feature-1024x500.png` (sources in `tool/icon/`).
+Store graphics: `store/icon-512.png`, `store/feature-1024x500.png`. The icon (the word سُبُل in Kufi, gold on night navy, N22) and every PNG of it on Android, iOS and the web are drawn by `tool/icon/render_icons_test.dart`: `flutter test tool/icon` rewrites them all (`--dart-define=PREVIEW=<folder>` only draws a preview sheet).
 
 ## CI
 

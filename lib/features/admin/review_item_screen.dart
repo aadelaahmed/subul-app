@@ -318,7 +318,8 @@ class _ReviewItemScreenState extends State<ReviewItemScreen> {
     final colors = context.colors;
     final item = _item;
     const title = PageHeader(title: 'مراجعة الاقتراح', back: true, padding: EdgeInsets.fromLTRB(0, 12, 0, 8));
-    const padding = EdgeInsets.fromLTRB(20, 0, 20, 28);
+    // The last buttons stay above the phone's home bar or button bar.
+    final padding = EdgeInsets.fromLTRB(20, 0, 20, 28 + MediaQuery.paddingOf(context).bottom);
     if (item == null) {
       return Scaffold(
         body: LitBody(

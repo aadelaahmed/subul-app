@@ -100,19 +100,48 @@ class LocalNotifier implements Notifier {
     required int hour,
     required int minute,
     required String payload,
+    DateTime? from,
   }) async {
     final (name, description) = _channels[channel] ?? (channel, channel);
+    final now = tz.TZDateTime.now(tz.local);
+    final start = from == null ? null : tz.TZDateTime(tz.local, from.year, from.month, from.day);
     await _plugin.zonedSchedule(
       id: id,
       title: title,
       body: body,
-      scheduledDate: nextWeekly(tz.TZDateTime.now(tz.local), weekday, hour, minute),
+      scheduledDate: nextWeekly(start != null && start.isAfter(now) ? start : now, weekday, hour, minute),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(channel, name, channelDescription: description),
         iOS: const DarwinNotificationDetails(),
       ),
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime,
+      payload: payload,
+    );
+  }
+
+  @override
+  Future<void> scheduleOnce({
+    required int id,
+    required String channel,
+    required String title,
+    required String body,
+    required DateTime at,
+    required String payload,
+  }) async {
+    final when = tz.TZDateTime(tz.local, at.year, at.month, at.day, at.hour, at.minute);
+    if (!when.isAfter(tz.TZDateTime.now(tz.local))) return;
+    final (name, description) = _channels[channel] ?? (channel, channel);
+    await _plugin.zonedSchedule(
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: when,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(channel, name, channelDescription: description),
+        iOS: const DarwinNotificationDetails(),
+      ),
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       payload: payload,
     );
   }

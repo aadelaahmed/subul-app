@@ -179,6 +179,31 @@ Future<Finder> _reach(WidgetTester tester, Finder finder, {bool first = false}) 
   return one;
 }
 
+/// `ensureVisible` puts a widget at the very top of its list, which on a real phone is under the status
+/// bar or the notch: a person scrolls only as far as needed. So scroll the list it is in until the
+/// widget is inside [safe], as far as the list allows. If even the list's start or end leaves it under
+/// a bar (no room kept for the bar), the check after this fails, as it should.
+Future<void> _intoSafeArea(WidgetTester tester, Finder widget, Rect safe) async {
+  for (final element in find.ancestor(of: widget, matching: find.byType(Scrollable)).evaluate()) {
+    final scrollable = element.widget as Scrollable;
+    if (scrollable.axis != Axis.vertical) continue;
+    final position = (element as StatefulElement).state is ScrollableState
+        ? (element.state as ScrollableState).position
+        : null;
+    if (position == null) continue;
+    final rect = tester.getRect(widget);
+    // In a reversed list, more scroll moves the content down instead of up.
+    final sign = scrollable.axisDirection == AxisDirection.up ? -1.0 : 1.0;
+    double? by;
+    if (rect.top < safe.top) by = rect.top - safe.top - 8;
+    if (rect.bottom > safe.bottom && rect.height <= safe.height) by = rect.bottom - safe.bottom + 8;
+    if (by == null) return;
+    position.jumpTo((position.pixels + sign * by).clamp(position.minScrollExtent, position.maxScrollExtent));
+    await tester.pumpAndSettle();
+    return;
+  }
+}
+
 Future<void> _tapAction(WidgetTester tester, String label, {bool first = false}) async {
   final one = await _reach(tester, _action(label), first: first);
   await tester.tap(one);
@@ -461,8 +486,12 @@ const _keyboards = <String, (Size, double)>{
 };
 
 Future<void> _check(WidgetTester tester, _Case c, Size screen, double scale,
-    {double keyboard = 0, ThemeMode themeMode = ThemeMode.light}) async {
-  useViewport(tester, screen, keyboard: keyboard);
+    {double keyboard = 0, ThemeMode themeMode = ThemeMode.light, Device? device}) async {
+  if (device != null) {
+    useDevice(tester, device, keyboard: keyboard);
+  } else {
+    useViewport(tester, screen, keyboard: keyboard);
+  }
   final backend = FakeBackend();
   c.routes.forEach(backend.on);
   final session = c.signedIn ? await signedInSession(admin: c.admin) : null;
@@ -489,9 +518,11 @@ Future<void> _check(WidgetTester tester, _Case c, Size screen, double scale,
     _expectNoError(tester, 'typing into "$label"');
   }
 
-  final visible = Rect.fromLTWH(0, 0, screen.width, screen.height - keyboard);
+  // On a real device: only the part the notch, the bars and the home bar leave clear.
+  final visible = device?.safe(keyboard: keyboard) ?? Rect.fromLTWH(0, 0, screen.width, screen.height - keyboard);
   for (final label in c.actions) {
     final action = await _reach(tester, _action(label));
+    if (device != null) await _intoSafeArea(tester, action, visible);
     _expectNoError(tester, 'scrolling to "$label"');
     final rect = tester.getRect(action);
     // The room it can be shown in: the list around it (e.g. a dialog's body), within the screen.
@@ -503,9 +534,9 @@ Future<void> _check(WidgetTester tester, _Case c, Size screen, double scale,
     }
     // Whole on screen; a text taller than its list (a long label at large text) at least starts in view.
     final fits = rect.height <= room.height + 1.5
-        ? rect.top >= -1.5 && rect.bottom <= visible.bottom + 1.5
+        ? rect.top >= visible.top - 1.5 && rect.bottom <= visible.bottom + 1.5
         : rect.top >= room.top - 1.5 && rect.top < visible.bottom;
-    expect(fits && rect.left >= -1.5 && rect.right <= visible.right + 1.5, isTrue,
+    expect(fits && rect.left >= visible.left - 1.5 && rect.right <= visible.right + 1.5, isTrue,
         reason: '"$label" at $rect is not inside the visible screen $visible');
     // A tap on its visible part (inside its list, e.g. not behind a dialog's buttons) reaches it.
     final shown = rect.intersect(room);
@@ -533,6 +564,22 @@ void main() {
           }
         }
       }
+      // Real phones and tablets, Android and iOS (N23): their notch, bars and home bar, as that platform.
+      for (final device in devices) {
+        for (final scale in _deviceScales) {
+          testWidgets('fits on $device at text x$scale',
+              (tester) => _check(tester, c, device.size, scale, device: device),
+              variant: deviceVariant(device));
+        }
+        if (c.fields.isNotEmpty && device.keyboard > 0) {
+          testWidgets('with the keyboard up on $device',
+              (tester) => _check(tester, c, device.size, 1.0, device: device, keyboard: device.keyboard),
+              variant: deviceVariant(device));
+        }
+      }
     });
   }
 }
+
+/// The text sizes for the device runs: the usual one and a step larger (x2.0 runs on the sizes above).
+const _deviceScales = [1.0, 1.3];

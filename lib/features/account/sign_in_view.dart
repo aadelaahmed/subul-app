@@ -72,7 +72,9 @@ class _SignInViewState extends State<SignInView> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final appearance = AppScope.of(context).appearance;
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 28, 20, 28), children: [
+    // Room for the phone's own bar at the bottom when shown on a screen of its own (the suggest form); in
+    // the tabs the tab bar already keeps it, and this adds nothing.
+    return ListView(padding: EdgeInsets.fromLTRB(20, 28, 20, 28 + MediaQuery.paddingOf(context).bottom), children: [
       Center(
         child: Text('سُبُل',
             style: TextStyle(

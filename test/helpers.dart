@@ -197,6 +197,81 @@ void useViewport(WidgetTester tester, Size size, {double devicePixelRatio = 2.0,
   if (keyboard > 0) tester.view.viewInsets = FakeViewPadding(bottom: keyboard * devicePixelRatio);
 }
 
+/// A real phone or tablet (NEXT-TASKS N23): its screen in logical pixels, the parts the system keeps for
+/// itself (status bar, notch or Dynamic Island, the iPhone home bar, Android's navigation bar: what
+/// `SafeArea` and `MediaQuery.padding` see), its pixel ratio, and the platform it runs.
+class Device {
+  const Device(
+    this.name,
+    this.size, {
+    this.top = 0,
+    this.bottom = 0,
+    this.left = 0,
+    this.right = 0,
+    this.ratio = 3,
+    this.platform = TargetPlatform.android,
+    this.keyboard = 0,
+  });
+
+  final String name;
+  final Size size;
+  final double top;
+  final double bottom;
+  final double left;
+  final double right;
+  final double ratio;
+  final TargetPlatform platform;
+
+  /// The on-screen keyboard's height in portrait (suggestions bar included); 0 where no keyboard run.
+  final double keyboard;
+
+  /// The screen minus the system's parts, and minus the keyboard when it is up (the home bar's space
+  /// is under the keyboard then).
+  Rect safe({double keyboard = 0}) =>
+      Rect.fromLTRB(left, top, size.width - right, size.height - (keyboard > 0 ? keyboard : bottom));
+
+  @override
+  String toString() => name;
+}
+
+/// The phones and tablets every screen is checked on (N23): small and large iPhones (notch, Dynamic
+/// Island, home bar), an iPhone on its side, iPads, and Android phones from a small one with buttons to
+/// a foldable and a tablet. Sizes and insets as the devices report them.
+const devices = <Device>[
+  Device('iPhone SE', Size(375, 667), top: 20, ratio: 2, platform: TargetPlatform.iOS, keyboard: 260),
+  Device('iPhone 13 mini', Size(375, 812), top: 50, bottom: 34, platform: TargetPlatform.iOS),
+  Device('iPhone 15', Size(393, 852), top: 59, bottom: 34, platform: TargetPlatform.iOS, keyboard: 336),
+  Device('iPhone 15 Pro Max', Size(430, 932), top: 59, bottom: 34, platform: TargetPlatform.iOS),
+  Device('iPhone 15 on its side', Size(852, 393), left: 59, right: 59, bottom: 21, platform: TargetPlatform.iOS),
+  Device('iPad mini', Size(744, 1133), top: 24, bottom: 20, ratio: 2, platform: TargetPlatform.iOS),
+  Device('iPad Pro 11 on its side', Size(1194, 834), top: 24, bottom: 20, ratio: 2, platform: TargetPlatform.iOS),
+  Device('Galaxy A05 (small, with buttons)', Size(360, 800), top: 24, bottom: 48, ratio: 2, keyboard: 280),
+  Device('Galaxy A57 (Adel\'s)', Size(384, 832), top: 32, bottom: 48, ratio: 2.8125),
+  Device('Pixel 8 (gestures)', Size(412, 915), top: 24, bottom: 24, ratio: 2.625),
+  Device('Galaxy Z Fold, open', Size(674, 810), top: 24, bottom: 24, ratio: 2.6875),
+  Device('Android tablet', Size(800, 1280), top: 24, bottom: 48, ratio: 2),
+];
+
+/// Makes the test window [device]: its size, pixel ratio and system insets, with the keyboard
+/// [keyboard] logical pixels tall when it is up. Put back when the test ends. The platform comes from
+/// the test's `variant` ([deviceVariant]).
+void useDevice(WidgetTester tester, Device device, {double keyboard = 0}) {
+  addTearDown(tester.view.reset);
+  final r = device.ratio;
+  tester.view.devicePixelRatio = r;
+  tester.view.physicalSize = device.size * r;
+  final insets = FakeViewPadding(left: device.left * r, top: device.top * r, right: device.right * r, bottom: device.bottom * r);
+  tester.view.viewPadding = insets;
+  // With the keyboard up the home bar sits under it, so the screen keeps no padding at the bottom.
+  tester.view.padding = keyboard > 0
+      ? FakeViewPadding(left: device.left * r, top: device.top * r, right: device.right * r)
+      : insets;
+  if (keyboard > 0) tester.view.viewInsets = FakeViewPadding(bottom: keyboard * r);
+}
+
+/// Runs a device's test as its platform (scrolling, page transitions and the theme follow it).
+TargetPlatformVariant deviceVariant(Device device) => TargetPlatformVariant.only(device.platform);
+
 /// Stands in for the phone's notifications: records what is scheduled, answers the permission dialog
 /// with [allow], and lets a test "tap" a notification with [tap].
 class FakeNotifier implements Notifier {
@@ -244,8 +319,20 @@ class FakeNotifier implements Notifier {
     required int hour,
     required int minute,
     required String payload,
+    DateTime? from,
   }) async =>
-      scheduled[id] = ScheduledReminder(channel, title, body, weekday, hour, minute, payload);
+      scheduled[id] = ScheduledReminder(channel, title, body, weekday, hour, minute, payload, from: from);
+
+  @override
+  Future<void> scheduleOnce({
+    required int id,
+    required String channel,
+    required String title,
+    required String body,
+    required DateTime at,
+    required String payload,
+  }) async =>
+      scheduled[id] = ScheduledReminder(channel, title, body, at.weekday, at.hour, at.minute, payload, at: at);
 
   /// What was shown at once (a broadcast that arrived while the app was open).
   final List<ScheduledReminder> shown = [];
@@ -271,7 +358,8 @@ class FakeNotifier implements Notifier {
 }
 
 class ScheduledReminder {
-  const ScheduledReminder(this.channel, this.title, this.body, this.weekday, this.hour, this.minute, this.payload);
+  const ScheduledReminder(this.channel, this.title, this.body, this.weekday, this.hour, this.minute, this.payload,
+      {this.at, this.from});
 
   final String channel;
   final String title;
@@ -280,6 +368,12 @@ class ScheduledReminder {
   final int hour;
   final int minute;
   final String payload;
+
+  /// A planned day (shown once): its date and time. Null for a weekly one.
+  final DateTime? at;
+
+  /// A weekly one that starts only after the planned days.
+  final DateTime? from;
 }
 
 /// The server's GET /api/v1/reminders answer.
@@ -287,7 +381,7 @@ Map<String, dynamic> remindersJson({
   bool daily = true,
   String dailyTime = '20:00',
   List<int> dailyDays = const [1, 2, 3, 4, 5, 6, 7],
-  String babSlug = 'tazkiya',
+  String? babSlug = 'tazkiya',
   bool suggest = true,
   String suggestTime = '21:00',
   List<int> suggestDays = const [2, 5],

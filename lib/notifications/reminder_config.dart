@@ -23,7 +23,7 @@ class ReminderSpec {
   final int minute;
   final List<int> days;
 
-  /// The daily reminder opens the next clip of this bab.
+  /// The daily reminder opens the next clip of this bab; null: a different bab each day (N21).
   final String? babSlug;
 
   static const off = ReminderSpec(enabled: false, title: '', body: '', hour: 20, minute: 0, days: []);
@@ -143,8 +143,27 @@ class ReminderConfig {
   /// The daily reminder's kind of clip on [weekday] (null: any clip).
   ClipLength? dailyKindOn(int weekday) => dailyLengths.kindOn(weekday);
 
-  /// The daily notification's text on a day of this [kind].
-  String dailyBody(ClipLength? kind) => dailyLengths.bodyFor(kind) ?? daily.body;
+  /// Where the server's texts put the bab's name (NEXT-TASKS N21).
+  static const babSlot = '{bab}';
+
+  /// The daily text when the bab is not known yet (the weekly reminder after the planned days, or
+  /// before the app has read the abwab once).
+  static const generalDailyBody = 'مقطع اليوم في انتظارك';
+
+  /// The daily notification's text on a day of this [kind], with [bab]'s name in its `{bab}`. A text
+  /// that needs a name we don't have falls back to the daily body, then to [generalDailyBody].
+  String dailyBody(ClipLength? kind, {String? bab}) {
+    String? fill(String? text) {
+      if (text == null || text.isEmpty) return null;
+      if (!text.contains(babSlot)) return text;
+      return bab == null ? null : text.replaceAll(babSlot, bab);
+    }
+
+    return fill(dailyLengths.bodyFor(kind)) ?? fill(daily.body) ?? generalDailyBody;
+  }
+
+  /// A different bab every day (no fixed bab from the server).
+  bool get randomBab => daily.babSlug == null;
 
   bool get anyEnabled => daily.enabled || suggest.enabled;
 
@@ -154,11 +173,10 @@ class ReminderConfig {
     daily: ReminderSpec(
       enabled: true,
       title: 'دقيقة لقلبك',
-      body: 'مقطع اليوم من باب تزكية النفس في انتظارك',
+      body: 'مقطع اليوم من باب {bab} في انتظارك',
       hour: 20,
       minute: 0,
       days: [6, 7, 1, 2, 3, 4, 5],
-      babSlug: 'tazkiya',
     ),
     suggest: ReminderSpec(
       enabled: true,
@@ -172,9 +190,9 @@ class ReminderConfig {
       enabled: true,
       mediumDays: [2],
       longDays: [5],
-      shortBody: 'مقطع قصير لليوم من باب تزكية النفس في انتظارك',
-      mediumBody: 'منتصف الأسبوع: مقطع متوسط من باب تزكية النفس في انتظارك',
-      longBody: 'يوم الجمعة: مقطع طويل من باب تزكية النفس تختم به أسبوعك',
+      shortBody: 'مقطع قصير لليوم من باب {bab} في انتظارك',
+      mediumBody: 'منتصف الأسبوع: مقطع متوسط من باب {bab} في انتظارك',
+      longBody: 'يوم الجمعة: مقطع طويل من باب {bab} تختم به أسبوعك',
     ),
   );
 
