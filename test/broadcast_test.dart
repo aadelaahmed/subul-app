@@ -21,7 +21,9 @@ class FakePush implements PushChannel {
   bool fails;
   final List<String> calls = [];
   void Function(String payload)? tap;
-  void Function(String title, String body, String payload)? foreground;
+  void Function(String title, String body, String payload, String channel)? foreground;
+  void Function(String token)? tokenChanged;
+  String? phoneToken = 'phone-token-1';
 
   @override
   bool get supported => true;
@@ -29,11 +31,13 @@ class FakePush implements PushChannel {
   @override
   Future<void> init({
     required void Function(String payload) onTap,
-    required void Function(String title, String body, String payload) onForeground,
+    required void Function(String title, String body, String payload, String channel) onForeground,
+    void Function(String token)? onToken,
   }) async {
     if (fails) throw Exception('no Google services');
     tap = onTap;
     foreground = onForeground;
+    tokenChanged = onToken;
     calls.add('init');
   }
 
@@ -42,6 +46,9 @@ class FakePush implements PushChannel {
 
   @override
   Future<void> unsubscribe(String topic) async => calls.add('unsubscribe $topic');
+
+  @override
+  Future<String?> token() async => phoneToken;
 }
 
 void main() {
@@ -69,7 +76,7 @@ void main() {
       String? tapped;
       final b = Broadcasts(push: push, notifier: phone, store: MemoryTokenStore(), onTap: (p) => tapped = p);
       await b.start();
-      push.foreground!('مقطع مهم', 'شاهده الآن', BroadcastPayload.of(5));
+      push.foreground!('مقطع مهم', 'شاهده الآن', BroadcastPayload.of(5), 'broadcast');
       expect(phone.shown.single.channel, 'broadcast');
       expect(phone.shown.single.title, 'مقطع مهم');
       expect(phone.shown.single.payload, 'broadcast:5');

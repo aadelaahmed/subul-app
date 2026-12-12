@@ -51,7 +51,12 @@ Future<void> main() async {
     notifier: notifier,
     store: const SecureTokenStore(),
     onTap: (payload) => reminders.tapped.value = payload,
+    // Personal notifications (N19): this phone's token goes with the signed-in account.
+    register: api.registerPushDevice,
+    unregister: api.unregisterPushDevice,
+    signedIn: () => session.isSignedIn,
   );
+  session.addListener(broadcasts.syncAccount); // signed in: register this phone
   // Never holds up the first screen; a tap that started the app waits in `tapped`. Broadcasts start after the
   // reminders, once the notification channels exist.
   unawaited(reminders.start().whenComplete(broadcasts.start));

@@ -69,6 +69,7 @@ class _RemindersScreenState extends State<RemindersScreen> {
                     ),
                   if (!config.anyEnabled) const EmptyView(message: 'لا توجد تذكيرات الآن.'),
                   const BroadcastsSwitch(),
+                  const AccountPushSwitch(),
                   if (config.anyEnabled) ...[
                     const SizedBox(height: 16),
                     Text('تصلك التذكيرات على هذا الجهاز فقط. يمكنك إيقافها في أي وقت.',
@@ -293,6 +294,37 @@ class BroadcastsSwitch extends StatelessWidget {
             onChanged: broadcasts.setOn,
             title: const Text(title, style: TextStyle(fontWeight: FontWeight.w700)),
             subtitle: const Text('رسائل قليلة من فريق سُبُل، مثل مقطع مهم. تظهر أيضًا في أعلى الأبواب.'),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// «تنبيهات حسابي» (N19): a signed-in user hears when a suggestion of theirs is accepted; an admin also hears of each
+/// new suggestion. On by default; shown only where push works and someone is signed in.
+class AccountPushSwitch extends StatelessWidget {
+  const AccountPushSwitch({super.key});
+
+  static const title = 'تنبيهات حسابي';
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
+    final broadcasts = scope.broadcasts;
+    if (broadcasts == null || !broadcasts.supported || !scope.session.isSignedIn) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: broadcasts,
+      builder: (context, _) => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Card(
+          child: SwitchListTile(
+            value: broadcasts.accountOn,
+            onChanged: broadcasts.setAccountOn,
+            title: const Text(title, style: TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(scope.session.isAdmin
+                ? 'حين يُقبل اقتراحك، وحين يصل اقتراح جديد للمراجعة.'
+                : 'حين يُقبل اقتراح أرسلته.'),
           ),
         ),
       ),

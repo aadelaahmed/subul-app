@@ -20,6 +20,7 @@ class LocalNotifier implements Notifier {
     'daily': ('مقطع اليوم', 'تذكير يومي بمقطع: قصير، أو متوسط منتصف الأسبوع، أو طويل يوم الجمعة'),
     'suggest': ('اقتراح مقطع', 'تذكير باقتراح مقطع نفعك'),
     'broadcast': ('تنبيهات مهمة', 'رسائل من فريق سُبُل، مثل مقطع مهم'),
+    'account': ('تنبيهات حسابي', 'حين يُقبل اقتراحك، وللمشرفين: اقتراح جديد ينتظر المراجعة'),
   };
 
   @override
@@ -52,11 +53,13 @@ class LocalNotifier implements Notifier {
       },
     );
     // The broadcasts' channel exists before the first one arrives: Firebase shows them on it (N18), loud enough to notice.
-    final (name, description) = _channels['broadcast']!;
-    await _plugin
-        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(
-            AndroidNotificationChannel('broadcast', name, description: description, importance: Importance.high));
+    // The same for personal notifications (N19).
+    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    for (final channel in ['broadcast', 'account']) {
+      final (name, description) = _channels[channel]!;
+      await android?.createNotificationChannel(
+          AndroidNotificationChannel(channel, name, description: description, importance: Importance.high));
+    }
   }
 
   @override

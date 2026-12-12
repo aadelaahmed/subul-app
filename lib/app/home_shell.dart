@@ -5,6 +5,7 @@ import '../core/api_exception.dart';
 import '../features/abwab/abwab_screen.dart';
 import '../features/account/account_screen.dart';
 import '../features/admin/pending_reviews.dart';
+import '../features/admin/review_item_screen.dart';
 import '../features/clip/clip_screen.dart';
 import '../features/suggest/suggest_screen.dart';
 import '../features/suggestions/my_suggestions_screen.dart';
@@ -77,6 +78,12 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       _openDailyClip(ReminderPayload.kindOf(payload));
     } else if (payload == ReminderPayload.suggest) {
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SuggestScreen()));
+    } else if (AccountPayload.acceptedClip(payload) case final clipId?) {
+      openBroadcastClip(context, clipId, crumb: acceptedClipCrumb); // the clip of the user's accepted suggestion (N19)
+    } else if (AccountPayload.reviewSubmission(payload) case final submissionId?) {
+      if (AppScope.of(context).session.isAdmin) {
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReviewItemScreen(submissionId: submissionId)));
+      }
     } else if (BroadcastPayload.isBroadcast(payload)) {
       final clipId = BroadcastPayload.clipIdOf(payload);
       if (clipId != null) openBroadcastClip(context, clipId);
@@ -246,8 +253,11 @@ class _Never implements Listenable {
 /// The crumb over a clip opened from a broadcast (N18).
 const broadcastClipCrumb = 'تنبيه من سُبُل';
 
+/// The crumb over the clip of an accepted suggestion, opened from its notification (N19).
+const acceptedClipCrumb = 'من اقتراحاتك';
+
 /// Opens the clip a broadcast points to, on its own (N18). Hidden or deleted since: says so.
-Future<void> openBroadcastClip(BuildContext context, int clipId) async {
+Future<void> openBroadcastClip(BuildContext context, int clipId, {String crumb = broadcastClipCrumb}) async {
   final api = AppScope.of(context).api;
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -259,7 +269,7 @@ Future<void> openBroadcastClip(BuildContext context, int clipId) async {
         clips: [clip],
         index: 0,
         total: 1,
-        crumb: broadcastClipCrumb,
+        crumb: crumb,
       ),
     ));
   } on ApiException catch (e) {

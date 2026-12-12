@@ -71,6 +71,15 @@ class SuggestionsScenario extends Scenario {
         playlist != null && playlist.startSec == null && playlist.endSec == null &&
             playlist.length == ClipLength.long && playlist.title == 'Playlist ${r.tag}' && playlist.isPlaylist);
 
+    // N19: this phone gets the account's personal notifications; the token goes in the body, and only its owner removes it.
+    await r.step('Personal notifications: register this phone', () =>
+        r.api.registerPushDevice('scenario-phone-${r.tag}', 'android'));
+    await r.expectError('A phone on an unknown platform is refused, naming platform', 400,
+        () => r.api.registerPushDevice('scenario-phone-${r.tag}', 'web'),
+        also: (e) => e.fieldErrors.containsKey('platform'));
+    await r.step('Personal notifications: remove this phone', () =>
+        r.api.unregisterPushDevice('scenario-phone-${r.tag}'));
+
     final other = await r.signIn('Suggest Other ${r.tag}');
     if (other != null) {
       final theirs = await r.step('Another user\'s list', () => r.api.mySuggestions(), (p) => '${p.items.length} items');
