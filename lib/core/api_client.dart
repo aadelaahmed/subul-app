@@ -20,7 +20,8 @@ class ApiClient {
     http.Client? httpClient,
     TokenReader? token,
     this.onUnauthorized,
-    this.timeout = const Duration(seconds: 20),
+    // 60 s: on Render's free plan a server asleep after 15 idle minutes takes 30-60 s to answer its first request.
+    this.timeout = const Duration(seconds: 60),
   })  : _base = _withoutTrailingSlash(baseUrl),
         _http = httpClient ?? http.Client(),
         _token = token ?? _noToken;

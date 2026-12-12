@@ -29,6 +29,12 @@ class SubulApi {
             query: {'length': length?.name, 'cursor': cursor, 'limit': limit}) as Map<String, dynamic>,
       );
 
+  /// The newest broadcast of the last week for the home screen (N18); null when there is none (204).
+  Future<Announcement?> announcement() async {
+    final json = await _client.get('/api/v1/announcement');
+    return json is Map<String, dynamic> ? Announcement.fromJson(json) : null;
+  }
+
   Future<Clip> clip(int id) async => Clip.fromJson(await _client.get('/api/v1/clips/$id') as Map<String, dynamic>);
 
   Future<List<Source>> sources() async => (await _client.get('/api/v1/sources') as List)

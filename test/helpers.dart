@@ -16,6 +16,7 @@ import 'package:subul/core/session.dart';
 import 'package:subul/features/admin/pending_reviews.dart';
 import 'package:subul/models/models.dart';
 import 'package:subul/notifications/notifier.dart';
+import 'package:subul/notifications/push.dart';
 import 'package:subul/notifications/reminders.dart';
 
 /// A fake backend: answers by "METHOD /path", records every request.
@@ -120,7 +121,8 @@ Widget wrap(Widget child,
     Notifier? notifier,
     bool badges = false,
     ThemeMode themeMode = ThemeMode.light,
-    Appearance? appearance}) {
+    Appearance? appearance,
+    Broadcasts? broadcasts}) {
   final s = session ?? Session(store: MemoryTokenStore());
   final client = ApiClient(baseUrl: Uri.parse('http://localhost:8080'), httpClient: backend.client, token: () => s.token);
   final api = SubulApi(client);
@@ -135,6 +137,7 @@ Widget wrap(Widget child,
     reminders: reminders,
     pendingReviews: badges ? PendingReviews(admin: admin, session: s) : null,
     appearance: appearance,
+    broadcasts: broadcasts,
     child: ListenableBuilder(
       listenable: appearance ?? const AlwaysStoppedAnimation<double>(0),
       builder: (context, _) => MaterialApp(
@@ -243,6 +246,19 @@ class FakeNotifier implements Notifier {
     required String payload,
   }) async =>
       scheduled[id] = ScheduledReminder(channel, title, body, weekday, hour, minute, payload);
+
+  /// What was shown at once (a broadcast that arrived while the app was open).
+  final List<ScheduledReminder> shown = [];
+
+  @override
+  Future<void> show({
+    required int id,
+    required String channel,
+    required String title,
+    required String body,
+    required String payload,
+  }) async =>
+      shown.add(ScheduledReminder(channel, title, body, 0, 0, 0, payload));
 
   @override
   Future<void> cancel(Iterable<int> ids) async => ids.forEach(scheduled.remove);

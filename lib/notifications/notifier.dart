@@ -30,6 +30,15 @@ abstract class Notifier {
     required String payload,
   });
 
+  /// Shows [title]/[body] now (a broadcast that arrived while the app was open, NEXT-TASKS N18).
+  Future<void> show({
+    required int id,
+    required String channel,
+    required String title,
+    required String body,
+    required String payload,
+  });
+
   Future<void> cancel(Iterable<int> ids);
 }
 
@@ -61,6 +70,15 @@ class NoNotifier implements Notifier {
     required int weekday,
     required int hour,
     required int minute,
+    required String payload,
+  }) async {}
+
+  @override
+  Future<void> show({
+    required int id,
+    required String channel,
+    required String title,
+    required String body,
     required String payload,
   }) async {}
 

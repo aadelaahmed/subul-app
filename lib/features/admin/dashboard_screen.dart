@@ -7,6 +7,7 @@ import '../../common/messages.dart';
 import '../../common/widgets.dart';
 import '../../models/models.dart';
 import 'admin_bab_screen.dart';
+import 'broadcast_screen.dart';
 import 'admin_search_screen.dart';
 import 'admin_babs_screen.dart';
 import 'import/import_screen.dart';
@@ -138,6 +139,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   void _openSources() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SourcesScreen()));
 
+  void _openBroadcast() =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BroadcastScreen()));
+
   /// The admin's search (NEXT-TASKS N8); what was found may have been changed there, so the list reloads.
   Future<void> _openSearch() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AdminSearchScreen()));
@@ -172,6 +176,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     onReview: _openReview,
                     onImport: _openImport,
                     onSources: _openSources,
+                    onBroadcast: _openBroadcast,
                     onRefresh: _load,
                     onCreate: _createBab,
                     wide: wide,
@@ -264,6 +269,7 @@ class _Totals extends StatelessWidget {
     required this.onReview,
     required this.onImport,
     required this.onSources,
+    required this.onBroadcast,
     required this.onRefresh,
     required this.onCreate,
     required this.wide,
@@ -275,6 +281,9 @@ class _Totals extends StatelessWidget {
   final VoidCallback onReview;
   final VoidCallback onImport;
   final VoidCallback onSources;
+
+  /// «تنبيه للجميع» (N18).
+  final VoidCallback onBroadcast;
   final VoidCallback onRefresh;
   final VoidCallback onCreate;
   final bool wide;
@@ -397,6 +406,12 @@ class _Totals extends StatelessWidget {
               onPressed: onSources,
               icon: const Icon(Icons.mic_none),
               label: const Text('المصادر'),
+            ),
+            TextButton.icon(
+              style: tool(),
+              onPressed: onBroadcast,
+              icon: const Icon(Icons.campaign_outlined),
+              label: const Text(BroadcastScreen.screenTitle),
             ),
             TextButton.icon(
               style: tool(),

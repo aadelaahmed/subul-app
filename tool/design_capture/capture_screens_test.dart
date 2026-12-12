@@ -18,6 +18,7 @@ import 'package:subul/app/home_shell.dart';
 import 'package:subul/core/session.dart';
 import 'package:subul/features/admin/admin_bab_screen.dart';
 import 'package:subul/features/admin/admin_search_screen.dart';
+import 'package:subul/features/admin/broadcast_screen.dart';
 import 'package:subul/features/admin/clip_editor_screen.dart';
 import 'package:subul/features/admin/dashboard_screen.dart';
 import 'package:subul/features/admin/import/import_screen.dart';
@@ -264,8 +265,6 @@ final _shots = <_Shot>[
   _Shot('04-clip', () => ClipScreen(bab: Bab.fromJson(_bab(0)), clips: _clips.map(Clip.fromJson).toList(), index: 0)),
   _Shot('05-clip-site-without-start-time',
       () => ClipScreen(bab: Bab.fromJson(_bab(0)), clips: _clips.map(Clip.fromJson).toList(), index: 2)),
-  _Shot('04c-clip-playlist',
-      () => ClipScreen(bab: Bab.fromJson(_bab(0)), clips: _clips.map(Clip.fromJson).toList(), index: 4)),
   _Shot('06-suggest', () => const SuggestScreen(initialBabId: 1), session: _user,
       routes: {'GET /api/v1/babs': _babsJson}),
   _Shot('07-my-suggestions', () => const HomeShell(), session: _user, routes: {
@@ -419,6 +418,39 @@ final _shots = <_Shot>[
     await _tap(t, find.text('اقتراحاتي'));
     await _tap(t, find.text('عدّل الاقتراح'));
   }),
+  _Shot('36-clip-playlist',
+      () => ClipScreen(bab: Bab.fromJson(_bab(0)), clips: _clips.map(Clip.fromJson).toList(), index: 4)),
+  // N18: the newest broadcast on the home screen, and the admin's send screen.
+  _Shot('37-home-announcement', () => const HomeShell(), routes: {
+    'GET /api/v1/babs': _babsJson,
+    'GET /api/v1/announcement': _announcement,
+  }),
+  _Shot('38-admin-broadcast', () => const BroadcastScreen(), session: _admin, routes: {
+    'GET /api/v1/admin/broadcasts': _broadcastsSent,
+  }, then: (t) async {
+    await t.enterText(find.widgetWithText(TextFormField, 'العنوان'), 'مقطع مهم الليلة');
+    await t.enterText(find.widgetWithText(TextFormField, 'الرسالة'), 'شاهدوا «إزاي تسيبها على ربنا»: عن التوكل والراحة بعد بذل السبب.');
+    await t.pumpAndSettle();
+  }),
+];
+
+/// The newest broadcast of the week, on the home screen (N18).
+final _announcement = {
+  'id': 4, 'title': 'مقطع مهم الليلة', 'body': 'شاهدوا «إزاي تسيبها على ربنا»: عن التوكل والراحة بعد بذل السبب.',
+  'clipId': 11, 'sentAt': '2026-12-10T18:00:00Z',
+};
+
+/// What the admin sent before: one reached the phones, one did not (no Firebase key on that server).
+final _broadcastsSent = [
+  {
+    'id': 3, 'title': 'سلسلة تزكية النفس كاملة', 'body': 'كل حلقات السلسلة بالترتيب، في قائمة واحدة.', 'clipId': 15,
+    'clipTitle': 'سلسلة تزكية النفس كاملة', 'sentAt': '2026-12-08T19:00:00Z', 'pushed': true, 'pushError': null,
+  },
+  {
+    'id': 2, 'title': 'رمضان قريب', 'body': 'جهّز قلبك: مقاطع قصيرة كل يوم في باب تزكية النفس.', 'clipId': null,
+    'clipTitle': null, 'sentAt': '2026-12-05T19:00:00Z', 'pushed': false,
+    'pushError': 'Push is not set up on this server (app.push)',
+  },
 ];
 
 /// A bab with no clips yet, for the empty bab page.

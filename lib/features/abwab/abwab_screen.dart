@@ -8,6 +8,7 @@ import '../../common/widgets.dart';
 import '../../models/models.dart';
 import '../../notifications/reminders_screen.dart';
 import '../bab/bab_screen.dart';
+import 'announcement_card.dart';
 
 /// Home (design 9 «السراج», screens 1–2): the lamp's light at the top, «نورٌ لكل حال», then every published bab in
 /// the admin's order, one card per row with a glowing amber edge. Tapping one opens its clips.
@@ -24,6 +25,9 @@ class AbwabScreen extends StatefulWidget {
 class _AbwabScreenState extends State<AbwabScreen> {
   Future<List<Bab>>? _babs;
 
+  /// Pull to refresh asks for the newest announcement too.
+  int _generation = 0;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -35,6 +39,7 @@ class _AbwabScreenState extends State<AbwabScreen> {
     // A block body: an arrow would return the Future, which setState rejects (retry used to throw).
     setState(() {
       _babs = next;
+      _generation++;
     });
     await next.catchError((Object _) => <Bab>[]);
   }
@@ -48,6 +53,7 @@ class _AbwabScreenState extends State<AbwabScreen> {
           onRefresh: _reload,
           child: CustomScrollView(slivers: [
             const SliverToBoxAdapter(child: _Header()),
+            SliverToBoxAdapter(child: AnnouncementCard(generation: _generation)),
             const SliverToBoxAdapter(child: ReminderPromptCard()),
             FutureBuilder<List<Bab>>(
               future: _babs,

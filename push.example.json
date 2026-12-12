@@ -1,0 +1,7 @@
+{
+  "FIREBASE_API_KEY": "from google-services.json: client[0].api_key[0].current_key",
+  "FIREBASE_PROJECT_ID": "from google-services.json: project_info.project_id",
+  "FIREBASE_SENDER_ID": "from google-services.json: project_info.project_number",
+  "FIREBASE_ANDROID_APP_ID": "from google-services.json: client[0].client_info.mobilesdk_app_id",
+  "FIREBASE_IOS_APP_ID": "from GoogleService-Info.plist: GOOGLE_APP_ID"
+}

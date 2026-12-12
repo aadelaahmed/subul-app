@@ -196,6 +196,16 @@ class AdminApi {
   Future<void> deleteClip(int id) => _client.delete('$_base/clips/$id');
 
   /// Deletes several clips at once (all or none). Returns how many.
+  /// Sends a notification to every user and shows it in the app for a week (N18). 429 past the daily limit.
+  Future<AdminBroadcast> sendBroadcast({required String title, required String body, int? clipId}) async =>
+      AdminBroadcast.fromJson(await _client.post('$_base/broadcasts', {'title': title, 'body': body, 'clipId': clipId})
+          as Map<String, dynamic>);
+
+  /// The broadcasts sent, newest first.
+  Future<List<AdminBroadcast>> broadcasts() async => (await _client.get('$_base/broadcasts') as List)
+      .map((e) => AdminBroadcast.fromJson(e as Map<String, dynamic>))
+      .toList();
+
   Future<int> deleteClips(List<int> ids) async =>
       ((await _client.post('$_base/clips/delete', {'ids': ids}) as Map<String, dynamic>)['clips'] as num?)?.toInt() ?? 0;
 
