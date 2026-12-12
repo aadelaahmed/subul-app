@@ -38,6 +38,7 @@ class AccountScreen extends StatelessWidget {
       ),
     );
     if (sure != true) return;
+    await scope.broadcasts?.beforeSignOut(); // while still signed in: this phone stops getting the account's news (N19)
     await scope.session.signOut();
     await scope.google.signOut(); // so the next sign-in shows the account picker again
   }

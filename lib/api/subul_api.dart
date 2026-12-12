@@ -35,6 +35,13 @@ class SubulApi {
     return json is Map<String, dynamic> ? Announcement.fromJson(json) : null;
   }
 
+  /// This phone gets the signed-in account's personal notifications (N19): its Firebase token, in the body.
+  Future<void> registerPushDevice(String token, String platform) =>
+      _client.put('/api/v1/me/push-device', {'token': token, 'platform': platform});
+
+  /// This phone stops getting them (switched off, or before signing out).
+  Future<void> unregisterPushDevice(String token) => _client.post('/api/v1/me/push-device/delete', {'token': token});
+
   Future<Clip> clip(int id) async => Clip.fromJson(await _client.get('/api/v1/clips/$id') as Map<String, dynamic>);
 
   Future<List<Source>> sources() async => (await _client.get('/api/v1/sources') as List)
