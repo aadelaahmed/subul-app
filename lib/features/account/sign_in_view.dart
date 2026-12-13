@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_scope.dart';
@@ -25,8 +27,18 @@ class _SignInViewState extends State<SignInView> {
   final _devName = TextEditingController(text: 'مستخدم تجريبي');
   bool _busy = false;
 
+  /// On the web (N25) Google's own button signs in; its ID tokens arrive here.
+  StreamSubscription<String>? _webTokens;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _webTokens ??= AppScope.of(context).google.webIdTokens.listen(_withGoogleToken);
+  }
+
   @override
   void dispose() {
+    _webTokens?.cancel();
     _devName.dispose();
     super.dispose();
   }
@@ -54,6 +66,21 @@ class _SignInViewState extends State<SignInView> {
     }
   }
 
+  /// A sign-in from Google's web button: the token goes to our server like the phone's.
+  Future<void> _withGoogleToken(String idToken) async {
+    if (!mounted) return;
+    final scope = AppScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      await scope.session.signedIn(await scope.api.signInWithGoogle(idToken));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _devSignIn({required bool admin}) async {
     final scope = AppScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -72,6 +99,8 @@ class _SignInViewState extends State<SignInView> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final appearance = AppScope.of(context).appearance;
+    // On the web Google draws its own button, and Apple's sign-in is not set up there (N25).
+    final webGoogle = AppScope.of(context).google.webButton();
     // Room for the phone's own bar at the bottom when shown on a screen of its own (the suggest form); in
     // the tabs the tab bar already keeps it, and this adds nothing.
     return ListView(padding: EdgeInsets.fromLTRB(20, 28, 20, 28 + MediaQuery.paddingOf(context).bottom), children: [
@@ -93,14 +122,18 @@ class _SignInViewState extends State<SignInView> {
       Text(widget.reason ?? 'التصفح لا يحتاج حسابًا. الحساب فقط لإرسال اقتراحاتك ومتابعتها.',
           textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.6, color: colors.muted)),
       const SizedBox(height: 22),
-      OutlinedButton(onPressed: _busy ? null : _google, child: const Text('المتابعة بحساب Google')),
-      const SizedBox(height: 12),
-      FilledButton(
-        style: FilledButton.styleFrom(
-            backgroundColor: colors.ink, foregroundColor: colors.ground, shadowColor: Colors.transparent),
-        onPressed: _busy ? null : () => _notReady('Apple'),
-        child: const Text('المتابعة بحساب Apple'),
-      ),
+      if (webGoogle != null)
+        Center(child: IgnorePointer(ignoring: _busy, child: webGoogle))
+      else ...[
+        OutlinedButton(onPressed: _busy ? null : _google, child: const Text('المتابعة بحساب Google')),
+        const SizedBox(height: 12),
+        FilledButton(
+          style: FilledButton.styleFrom(
+              backgroundColor: colors.ink, foregroundColor: colors.ground, shadowColor: Colors.transparent),
+          onPressed: _busy ? null : () => _notReady('Apple'),
+          child: const Text('المتابعة بحساب Apple'),
+        ),
+      ],
       const SizedBox(height: 16),
       Text('نحفظ اسمك وبريدك فقط. لا نعرض اقتراحاتك لأحد غير المشرف.',
           textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: colors.muted, height: 1.6)),

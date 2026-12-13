@@ -14,6 +14,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0     # keeps the access token in Keychain / Keystore
   url_launcher: ^6.3.1               # opens a clip in YouTube at its start time
   google_sign_in: ^7.2.0             # Google account picker -> ID token for our backend
+  google_sign_in_web: ^1.1.3         # the web app: Google's own sign-in button (N25)
   flutter_local_notifications: ^23.0.4  # the daily and the suggest reminders, scheduled on the phone
   timezone: '>=0.10.0 <0.12.0'       # time-zone aware dates for scheduling (flutter_local_notifications needs it)
   flutter_timezone: ^5.0.2           # the phone's time zone name, e.g. Africa/Cairo
