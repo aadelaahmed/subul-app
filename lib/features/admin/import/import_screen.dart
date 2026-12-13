@@ -10,8 +10,8 @@ import '../../../models/models.dart';
 import 'clip_import.dart';
 
 /// Admin: add many clips at once. Copy rows from a sheet (or CSV), paste, check the preview, import.
-/// Rows go into abwab that already exist; missing sources are created by name. Each row reports its
-/// own result, so a bad row never stops the others.
+/// Rows go into abwab that already exist, or that the sheet's bab rows create (N24); missing sources are created by
+/// name. Each row reports its own result, so a bad row never stops the others.
 class ImportScreen extends StatefulWidget {
   const ImportScreen({super.key});
 
@@ -85,6 +85,40 @@ class _ImportScreenState extends State<ImportScreen> {
         ..addEntries(ready.map((r) => MapEntry(r.line, null)));
     });
 
+    // The sheet's abwab first: the new ones are created, and with the publish switch on, every one of them is
+    // published (an existing one also takes the sheet's description when it gives a different one).
+    final babErrors = <ImportBab, String>{};
+    for (final bab in sheet.babs.where((b) => b.ok)) {
+      _results[bab.line] = null;
+    }
+    for (final bab in sheet.babs.where((b) => b.ok)) {
+      if (!mounted) return;
+      String result = '';
+      try {
+        final existing = bab.existing;
+        if (existing == null) {
+          bab.createdId =
+              (await scope.admin.createBab(slug: bab.slug, name: bab.name, description: bab.description, published: _publish))
+                  .id;
+        } else {
+          final description = bab.description ?? existing.description;
+          final publish = _publish || existing.published;
+          if (description != existing.description || publish != existing.published) {
+            await scope.admin.updateBab(existing.id,
+                slug: existing.slug,
+                name: existing.name,
+                description: description,
+                sortOrder: existing.sortOrder,
+                published: publish);
+          }
+        }
+      } on ApiException catch (e) {
+        result = errorMessage(e);
+        babErrors[bab] = result;
+      }
+      if (mounted) setState(() => _results[bab.line] = result);
+    }
+
     // Sources by name; the ones the sheet names but the server lacks are created once each.
     final sourceIds = <String, int>{};
     final sourceErrors = <String, String>{};
@@ -114,7 +148,10 @@ class _ImportScreenState extends State<ImportScreen> {
       if (!mounted) return;
       final sourceKey = row.sourceName?.trim().toLowerCase();
       String result;
-      if (sourceKey != null && sourceErrors.containsKey(sourceKey)) {
+      final babId = row.babId ?? row.newBab?.id;
+      if (babId == null) {
+        result = 'لم يُنشأ الباب «${row.newBab?.name ?? row.babText}»: ${babErrors[row.newBab] ?? ''}';
+      } else if (sourceKey != null && sourceErrors.containsKey(sourceKey)) {
         result = sourceErrors[sourceKey]!;
       } else {
         Future<void> add(ClipLength? length) => scope.admin.createClip(
@@ -128,7 +165,7 @@ class _ImportScreenState extends State<ImportScreen> {
               sourceId: sourceKey == null ? null : sourceIds[sourceKey],
               published: _publish,
               useVideoPicture: _useVideoPicture,
-              babIds: [row.babId!],
+              babIds: [babId],
             );
         try {
           try {
@@ -177,7 +214,8 @@ class _ImportScreenState extends State<ImportScreen> {
         const SizedBox(height: 6),
         Text(
           'الأعمدة: الباب، العنوان، والرابط (فيديو) أو الرابط السمعي أو كلاهما (مطلوبة)، ثم من، إلى، الملخص، المصدر '
-          '(اختيارية). الباب يجب أن يكون موجودًا. إن تُرك «من» فارغًا يُؤخذ الوقت من الرابط.',
+          '(اختيارية). إن تُرك «من» فارغًا يُؤخذ الوقت من الرابط. صف فيه اسم الباب و«العنوان في الرابط» أو '
+          '«وصف الباب» بلا رابط يُنشئ الباب إن لم يكن موجودًا.',
           style: TextStyle(fontSize: 13, color: context.colors.muted, height: 1.6),
         ),
         const SizedBox(height: 12),
@@ -213,9 +251,13 @@ class _ImportScreenState extends State<ImportScreen> {
 
   Widget _rowsView() {
     final sheet = _sheet!;
-    final ready = sheet.readyCount, skipped = sheet.rows.length - ready;
+    final ready = sheet.readyCount, readyBabs = sheet.readyBabCount, skipped = sheet.problemCount;
+    final total = ready + readyBabs;
     final added = _results.values.where((r) => r == '').length;
     final failed = _results.values.where((r) => r != null && r.isNotEmpty).length;
+    // Bab rows and clip rows in the sheet's order.
+    final items = <Object>[...sheet.babs, ...sheet.rows]
+      ..sort((a, b) => _lineOf(a).compareTo(_lineOf(b)));
     // The summary and the publish switch scroll with the rows; only the buttons stay at the bottom.
     final header = Padding(
       padding: const EdgeInsets.only(bottom: 4),
@@ -223,8 +265,8 @@ class _ImportScreenState extends State<ImportScreen> {
         _title,
         Text(
           switch (_stage) {
-            _Stage.preview => '$ready جاهز للاستيراد${skipped > 0 ? ' · $skipped فيه مشكلة ولن يُستورد' : ''}',
-            _Stage.importing => 'جارٍ الاستيراد… $added من $ready',
+            _Stage.preview => '${_readyText(ready, readyBabs)}${skipped > 0 ? ' · $skipped فيه مشكلة ولن يُستورد' : ''}',
+            _Stage.importing => 'جارٍ الاستيراد… $added من $total',
             _ => 'انتهى: أُضيف $added${failed > 0 ? ' · تعذّر $failed' : ''}${skipped > 0 ? ' · تُرك $skipped' : ''}',
           },
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
@@ -232,8 +274,10 @@ class _ImportScreenState extends State<ImportScreen> {
         if (_stage == _Stage.preview) ...[
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('انشر المقاطع مباشرة'),
-            subtitle: const Text('تظهر للمستخدمين في الأبواب المنشورة'),
+            title: Text(sheet.babs.isEmpty ? 'انشر المقاطع مباشرة' : 'انشر الأبواب والمقاطع مباشرة'),
+            subtitle: Text(sheet.babs.isEmpty
+                ? 'تظهر للمستخدمين في الأبواب المنشورة'
+                : 'أبواب الجدول تُنشر، ومقاطعها تظهر للمستخدمين'),
             value: _publish,
             onChanged: (v) => setState(() => _publish = v),
           ),
@@ -264,12 +308,17 @@ class _ImportScreenState extends State<ImportScreen> {
       Expanded(
         child: ListView.separated(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-          itemCount: sheet.rows.length + 1,
+          itemCount: items.length + 1,
           separatorBuilder: (context, index) => const SizedBox(height: 6),
           itemBuilder: (context, i) => i == 0
               ? header
-              : _RowCard(row: sheet.rows[i - 1], result: _results[sheet.rows[i - 1].line],
-                  started: _stage != _Stage.preview),
+              : switch (items[i - 1]) {
+                  final ImportBab bab => _BabCard(
+                      bab: bab, result: _results[bab.line], started: _stage != _Stage.preview, publish: _publish),
+                  final ImportRow row =>
+                    _RowCard(row: row, result: _results[row.line], started: _stage != _Stage.preview),
+                  _ => const SizedBox.shrink(),
+                },
         ),
       ),
       SafeArea(
@@ -279,8 +328,8 @@ class _ImportScreenState extends State<ImportScreen> {
           child: switch (_stage) {
             _Stage.preview => ButtonRow(flex: const [1, 0], children: [
                 FilledButton(
-                  onPressed: ready == 0 ? null : _import,
-                  child: Text(ready == 0 ? 'لا صفوف جاهزة' : 'استورد $ready'),
+                  onPressed: total == 0 ? null : _import,
+                  child: Text(total == 0 ? 'لا صفوف جاهزة' : 'استورد $total'),
                 ),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
@@ -301,6 +350,56 @@ class _ImportScreenState extends State<ImportScreen> {
         ),
       ),
     ]);
+  }
+}
+
+int _lineOf(Object item) => switch (item) {
+      final ImportBab b => b.line,
+      final ImportRow r => r.line,
+      _ => 0,
+    };
+
+/// "5 جاهز للاستيراد" as before; with bab rows "12 مقطع و3 باب جاهزة للاستيراد".
+String _readyText(int clips, int babs) =>
+    babs == 0 ? '$clips جاهز للاستيراد' : '$clips مقطع و$babs باب جاهزة للاستيراد';
+
+/// A bab row of the sheet (N24): whether it is created or already there, and what the import does to it.
+class _BabCard extends StatelessWidget {
+  const _BabCard({required this.bab, required this.result, required this.started, required this.publish});
+
+  final ImportBab bab;
+  final String? result;
+  final bool started;
+  final bool publish;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final existing = bab.existing;
+    final plan = [
+      existing == null ? 'باب جديد (${bab.slug})' : 'باب موجود',
+      if (publish && (existing == null || !existing.published)) 'يُنشر',
+      if (existing != null && bab.description != null && bab.description != existing.description) 'يُحدَّث وصفه',
+    ].join(' · ');
+    final (IconData icon, Color color, String? note) = switch ((bab.ok, started, result)) {
+      (false, _, _) => (Icons.block, c.rejectedFg, bab.problems.join(' · ')),
+      (true, false, _) => (Icons.folder_outlined, c.primary, null),
+      (true, true, null) => (Icons.schedule, c.muted, null),
+      (true, true, '') => (Icons.check_circle, c.primary, existing == null ? 'أُنشئ' : 'تم'),
+      (true, true, final String reason) => (Icons.error_outline, c.rejectedFg, reason),
+    };
+    return Card(
+      color: c.chip,
+      child: ListTile(
+        leading: Icon(icon, color: color),
+        title: Text(bab.name.isEmpty ? '(باب بلا اسم)' : bab.name,
+            maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800)),
+        subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('سطر ${bab.line} · $plan'),
+          if (note != null) Text(note, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+        ]),
+      ),
+    );
   }
 }
 
