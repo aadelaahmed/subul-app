@@ -10,11 +10,18 @@
 //   end / إلى            optional
 //   summary / الملخص     optional
 //   source / المصدر      optional: a source by name; one that does not exist yet is created
+//
+// One sheet can also carry the abwab (NEXT-TASKS N24): a row with a bab's name and its address (slug) or description
+// but no link and no title is a bab row. A bab the server lacks is created from it (it needs the address); with the
+// publish switch on, the abwab of the sheet are published too. A row with only a bab name (the template's empty rows
+// under each bab) is skipped.
+//   slug / العنوان في الرابط   a bab row: the bab's address, e.g. tawba (lowercase letters, digits, dashes)
+//   description / وصف الباب   a bab row: the line under its name (optional)
 import '../../../common/format.dart';
 import '../../../common/sites.dart';
 import '../../../models/models.dart';
 
-enum ImportField { bab, link, audio, title, start, end, summary, source }
+enum ImportField { bab, link, audio, title, start, end, summary, source, slug, description }
 
 const Map<ImportField, List<String>> importHeaders = {
   ImportField.bab: ['bab', 'الباب', 'باب'],
@@ -25,7 +32,36 @@ const Map<ImportField, List<String>> importHeaders = {
   ImportField.end: ['end', 'to', 'إلى', 'الى', 'النهاية'],
   ImportField.summary: ['summary', 'الملخص', 'ملخص'],
   ImportField.source: ['source', 'المصدر', 'مصدر'],
+  ImportField.slug: ['slug', 'address', 'العنوان في الرابط', 'عنوان الباب في الرابط'],
+  ImportField.description: ['description', 'وصف الباب', 'الوصف', 'وصف'],
 };
+
+/// The address rule the server applies (AdminBabController.SLUG).
+final babSlugPattern = RegExp(r'^[a-z0-9]+(-[a-z0-9]+)*$');
+
+/// A bab row of the sheet (N24): one bab to create, or to publish (and describe) if it exists.
+class ImportBab {
+  ImportBab({required this.line, required this.name, required this.slug, this.description, List<String>? problems})
+      : problems = problems ?? [];
+
+  final int line;
+  final String name;
+
+  /// Empty when the sheet gives none (enough for a bab that exists).
+  final String slug;
+  final String? description;
+
+  /// The bab it is, when it already exists (filled by [resolveBabs]); null: it is created.
+  AdminBab? existing;
+
+  /// Filled once created during the import.
+  int? createdId;
+  final List<String> problems;
+
+  bool get ok => problems.isEmpty;
+  bool get isNew => existing == null;
+  int? get id => existing?.id ?? createdId;
+}
 
 /// One pasted row, checked. [problems] empty = ready to import.
 class ImportRow {
@@ -57,6 +93,9 @@ class ImportRow {
 
   /// Filled by [resolveBabs].
   int? babId;
+
+  /// Its bab comes from a bab row of the sheet and is created during the import: its id is known only then.
+  ImportBab? newBab;
   final List<String> problems;
 
   bool get ok => problems.isEmpty;
@@ -64,14 +103,19 @@ class ImportRow {
 
 /// The whole paste: rows, or a reason nothing could be read.
 class ImportSheet {
-  ImportSheet(this.rows, {this.error});
+  ImportSheet(this.rows, {this.error, this.babs = const []});
 
   final List<ImportRow> rows;
+
+  /// The bab rows, in sheet order (N24).
+  final List<ImportBab> babs;
 
   /// Set when the paste itself cannot be read (no header, required column missing).
   final String? error;
 
   int get readyCount => rows.where((r) => r.ok).length;
+  int get readyBabCount => babs.where((b) => b.ok).length;
+  int get problemCount => rows.where((r) => !r.ok).length + babs.where((b) => !b.ok).length;
 }
 
 /// Reads the pasted text. Tabs win over commas when both appear (cells copied from a sheet).
@@ -86,17 +130,25 @@ ImportSheet parseImport(String text) {
     final i = header.indexWhere((h) => entry.value.contains(h));
     if (i >= 0) columns[entry.key] = i;
   }
+  // A sheet of abwab only (an address or description column, no clip columns) needs no title or link column.
+  final babsOnly = (columns.containsKey(ImportField.slug) || columns.containsKey(ImportField.description)) &&
+      !columns.containsKey(ImportField.title) &&
+      !columns.containsKey(ImportField.link) &&
+      !columns.containsKey(ImportField.audio);
   final missing = [
-    for (final f in [ImportField.bab, ImportField.title])
-      if (!columns.containsKey(f)) importHeaders[f]![1],
+    if (!columns.containsKey(ImportField.bab)) importHeaders[ImportField.bab]![1],
+    if (!babsOnly && !columns.containsKey(ImportField.title)) importHeaders[ImportField.title]![1],
     // A link column: the video one, the audio one, or both.
-    if (!columns.containsKey(ImportField.link) && !columns.containsKey(ImportField.audio)) 'الرابط أو الرابط السمعي',
+    if (!babsOnly && !columns.containsKey(ImportField.link) && !columns.containsKey(ImportField.audio))
+      'الرابط أو الرابط السمعي',
   ];
   if (missing.isNotEmpty) {
     return ImportSheet([], error: 'الصف الأول يجب أن يحوي أسماء الأعمدة. ناقص: ${missing.join('، ')}');
   }
 
   final rows = <ImportRow>[];
+  final babs = <ImportBab>[];
+  final babLines = <String, int>{};
   final seen = <String, int>{};
   for (var n = 1; n < lines.length; n++) {
     final cells = _cells(lines[n], delimiter);
@@ -109,6 +161,30 @@ ImportSheet parseImport(String text) {
     final problems = <String>[];
     final bab = cell(ImportField.bab), title = cell(ImportField.title);
     final link = cell(ImportField.link), audio = cell(ImportField.audio);
+    final clipCells = [ImportField.link, ImportField.audio, ImportField.title, ImportField.start, ImportField.end,
+        ImportField.summary, ImportField.source].map(cell);
+    if (clipCells.every((c) => c.isEmpty)) {
+      final slug = cell(ImportField.slug).toLowerCase(), description = cell(ImportField.description);
+      // Only the bab's name: an empty row of the template, waiting for a clip.
+      if (slug.isEmpty && description.isEmpty) continue;
+      if (bab.isEmpty) problems.add('اسم الباب فارغ');
+      if (bab.length > 120) problems.add('اسم الباب أطول من 120 حرفًا');
+      if (slug.isNotEmpty && (slug.length > 60 || !babSlugPattern.hasMatch(slug))) {
+        problems.add('العنوان في الرابط: حروف إنجليزية صغيرة وأرقام وشرطات، مثل tawba');
+      }
+      if (description.length > 500) problems.add('وصف الباب أطول من 500 حرف');
+      final key = _norm(bab);
+      if (bab.isNotEmpty && babLines.containsKey(key)) problems.add('الباب مكرر مع السطر ${babLines[key]}');
+      babLines.putIfAbsent(key, () => n + 1);
+      babs.add(ImportBab(
+        line: n + 1,
+        name: bab.trim().replaceAll(RegExp(r'\s+'), ' '),
+        slug: slug,
+        description: description.isEmpty ? null : description,
+        problems: problems,
+      ));
+      continue;
+    }
     if (bab.isEmpty) problems.add('الباب فارغ');
     if (link.isEmpty && audio.isEmpty) problems.add('لا رابط: ضع رابط الفيديو أو الرابط السمعي');
     for (final (text, kind, label) in [(link, LinkKind.video, 'الرابط'), (audio, LinkKind.audio, 'الرابط السمعي')]) {
@@ -155,25 +231,50 @@ ImportSheet parseImport(String text) {
       problems: problems,
     ));
   }
-  if (rows.isEmpty) return ImportSheet([], error: 'لا صفوف تحت صف أسماء الأعمدة.');
-  return ImportSheet(rows);
+  if (rows.isEmpty && babs.isEmpty) return ImportSheet([], error: 'لا صفوف تحت صف أسماء الأعمدة.');
+  return ImportSheet(rows, babs: babs);
 }
 
-/// Matches each row's bab to an existing one, by name or address, ignoring case and extra spaces.
+String _norm(String s) => s.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+
+/// Matches each bab row and each clip row's bab to an existing bab, by name or address, ignoring case and extra
+/// spaces. A bab row with no match is a new bab (it needs a free address); a clip row whose bab is a new bab of the
+/// sheet goes into it once it is created.
 void resolveBabs(ImportSheet sheet, List<AdminBab> babs) {
-  String norm(String s) => s.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
   final byKey = <String, AdminBab>{};
+  final bySlug = {for (final b in babs) b.slug: b};
   for (final b in babs) {
-    byKey[norm(b.name)] = b;
-    byKey[norm(b.slug)] = b;
+    byKey[_norm(b.name)] = b;
+    byKey[_norm(b.slug)] = b;
+  }
+  final sheetBabs = <String, ImportBab>{};
+  for (final b in sheet.babs) {
+    // By its name only: an address that is another bab's must not turn this row into that bab.
+    final found = byKey[_norm(b.name)];
+    if (found != null) {
+      b.existing = found;
+    } else if (b.slug.isEmpty) {
+      b.problems.add('باب جديد: اكتب عنوانه في الرابط (حروف إنجليزية، مثل tawba)');
+    } else if (bySlug[b.slug] case final other?) {
+      b.problems.add('العنوان في الرابط «${b.slug}» لباب آخر: «${other.name}»');
+    }
+    sheetBabs.putIfAbsent(_norm(b.name), () => b);
+    if (b.slug.isNotEmpty) sheetBabs.putIfAbsent(b.slug, () => b);
   }
   for (final row in sheet.rows) {
     if (row.babText.isEmpty) continue;
-    final bab = byKey[norm(row.babText)];
-    if (bab == null) {
-      row.problems.add('لا يوجد باب باسم «${row.babText}»: أنشئه من لوحة التحكم أولًا');
-    } else {
+    final bab = byKey[_norm(row.babText)];
+    final fromSheet = sheetBabs[_norm(row.babText)];
+    if (bab != null) {
       row.babId = bab.id;
+    } else if (fromSheet != null) {
+      if (fromSheet.ok) {
+        row.newBab = fromSheet;
+      } else {
+        row.problems.add('صف الباب «${fromSheet.name}» (سطر ${fromSheet.line}) فيه مشكلة');
+      }
+    } else {
+      row.problems.add('لا يوجد باب باسم «${row.babText}»: أضف له صفًا في الجدول أو أنشئه من لوحة التحكم');
     }
   }
 }

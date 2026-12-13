@@ -112,9 +112,16 @@ Every failed call throws `ApiException`:
 
 Dashboard › the upload icon (استيراد مقاطع). Copy rows from Google Sheets or Excel, header row included, and
 paste. Columns, in any order, Arabic or English names: **الباب / bab**, **الرابط / link**, **العنوان / title**
-(required), then **من / start**, **إلى / end**, **الملخص / summary**, **المصدر / source**. The bab must already
-exist (by name or address); a source that does not exist yet is created. The preview marks every row that has a
-problem; only good rows are imported, each with its own result.
+(required), then **من / start**, **إلى / end**, **الملخص / summary**, **المصدر / source**. A source that does not
+exist yet is created. The preview marks every row that has a problem; only good rows are imported, each with its own
+result.
+
+The same paste can carry the abwab (N24): with the columns **العنوان في الرابط / slug** and **وصف الباب / description**, a
+row with a bab's name and its address or description but no link and no title is a bab row. A bab that does not exist
+is created from it (it needs a free address); with **انشر الأبواب والمقاطع مباشرة** on, the sheet's abwab are
+published too, and an existing bab takes the sheet's description. Clips go into existing abwab or into those the sheet
+creates; a row with only a bab name (the template's empty rows) is skipped. The workbook to fill:
+`subul-handoff/content/subul-abwab-and-clips.xlsx` (one sheet, «المحتوى»: each bab row, then its clip rows).
 
 ## Release build (Google Play)
 
