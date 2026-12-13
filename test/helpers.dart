@@ -88,7 +88,7 @@ Future<Session> signedInSession({bool admin = false}) async {
 
 /// Stands in for Google's account picker.
 class FakeGoogle implements GoogleIdTokens {
-  FakeGoogle({this.available = true, this.token = 'google-id-token'});
+  FakeGoogle({this.available = true, this.token = 'google-id-token', this.web = false});
 
   @override
   final bool available;
@@ -97,11 +97,24 @@ class FakeGoogle implements GoogleIdTokens {
   final String? token;
   int signOuts = 0;
 
+  /// Acts as the web app (N25): Google's own button, its sign-ins on [webIdTokens] ([webSignIn] sends one).
+  final bool web;
+  final _webTokens = StreamController<String>.broadcast();
+
+  /// A click on Google's web button that signed in.
+  void webSignIn(String idToken) => _webTokens.add(idToken);
+
   @override
   Future<String?> signIn() async => token;
 
   @override
   Future<void> signOut() async => signOuts++;
+
+  @override
+  Widget? webButton() => web ? const Text('زر Google (الويب)') : null;
+
+  @override
+  Stream<String> get webIdTokens => web ? _webTokens.stream : const Stream.empty();
 }
 
 /// Wraps [child] the way the app does: scope, theme, Arabic locale.

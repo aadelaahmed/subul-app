@@ -336,7 +336,8 @@ class _Totals extends StatelessWidget {
       backgroundColor: colors.chip,
       foregroundColor: colors.ink,
       iconColor: colors.primary,
-      minimumSize: const Size.fromHeight(56),
+      minimumSize: const Size(0, 52),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: kUiFont),
     );
@@ -392,8 +393,11 @@ class _Totals extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        ButtonRow(
-          minWidth: 300,
+        // Each tool keeps its natural width and they flow onto a second line when the column is narrow (the
+        // phone, or the 380 list column beside an open bab on a wide screen, N25): never a label broken per letter.
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
             TextButton.icon(
               style: tool(),

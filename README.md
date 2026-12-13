@@ -91,6 +91,21 @@ Material widgets come from the `material_ui` package (moved out of the Flutter S
 The admin dashboard also runs in a browser on the laptop: `flutter run -d edge` (or `-d chrome`), sign in
 with **دخول كمشرف** (dev backend), then حسابي › لوحة التحكم.
 
+## The web version (N25)
+
+The whole app also runs in a browser, served by the backend at `https://<server>/app/` (`/admin` leads there), for
+anyone. It talks to the API on the same address, so no CORS setting is needed. No reminders or notifications on the web.
+
+- **Sign-in:** Google draws its own button there (Google Identity Services) and the ID token goes to
+  `POST /api/v1/auth/google` like the phone's. It uses the same Web OAuth client (`GOOGLE_SERVER_CLIENT_ID`), whose
+  **Authorized JavaScript origins** in Google Cloud must list the server's address. Apple sign-in is not offered on
+  the web.
+- **Release:** `build-web.bat` builds it against `release.json` (`--base-href /app/`) and copies it into
+  `../subul-backend/src/main/resources/static/app` (about 6 MB: CanvasKit, Flutter's ~37 MB drawing engine, is left
+  out and loads from Google's CDN). Commit that with the backend and deploy.
+- **Laptop test:** with the laptop server running, `build-web.bat dev` (dev login on) copies into the server's
+  `target/test-classes`, then open `http://127.0.0.1:8080/app/`.
+
 Another server: `flutter run --dart-define=API_BASE_URL=https://api.example.com --dart-define=DEV_LOGIN=false`.
 
 ## Errors
