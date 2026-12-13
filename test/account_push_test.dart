@@ -10,7 +10,6 @@ import 'package:subul/features/account/account_screen.dart';
 import 'package:subul/features/admin/review_item_screen.dart';
 import 'package:subul/features/clip/clip_screen.dart';
 import 'package:subul/notifications/push.dart';
-import 'package:subul/notifications/reminders_screen.dart';
 
 import 'broadcast_test.dart' show FakePush;
 import 'helpers.dart';
@@ -60,21 +59,13 @@ void main() {
       expect(calls.last, 'register phone-token-2 android');
     });
 
-    test('switched off: removed from the account, and kept off', () async {
+    test('no switch since N26: an "off" saved by the old screen is cleared and the phone is registered', () async {
       final store = MemoryTokenStore();
+      await store.write('account-push.off', 'true');
       final b = make(FakePush(), store);
       await b.start();
-      await b.setAccountOn(false);
-      expect(calls.last, 'unregister phone-token-1');
-      expect(b.registered, isFalse);
-
-      calls.clear();
-      final again = make(FakePush(), store);
-      await again.start();
-      expect(again.accountOn, isFalse);
-      expect(calls, isEmpty, reason: 'off is kept');
-      await again.setAccountOn(true);
       expect(calls, ['register phone-token-1 android']);
+      expect(await store.read('account-push.off'), isNull);
     });
 
     test('before signing out the phone is removed; a phone without Firebase does nothing', () async {
@@ -187,21 +178,6 @@ void main() {
       expect(removed.headers['Authorization'], 'Bearer token', reason: 'sent before the session was cleared');
       expect(jsonDecode(removed.body), {'token': 'phone-token-1'});
       expect(session.isSignedIn, isFalse);
-    });
-
-    testWidgets('the switch shows for a signed-in user only', (tester) async {
-      final b = Broadcasts(push: FakePush(), notifier: FakeNotifier(), store: MemoryTokenStore(), onTap: (_) {});
-      await b.start();
-      final backend = FakeBackend()..on('GET /api/v1/reminders', remindersJson());
-      await tester.pumpWidget(wrap(const RemindersScreen(),
-          backend: backend, notifier: FakeNotifier(), broadcasts: b, session: await signedInSession()));
-      await tester.pumpAndSettle();
-      await reveal(tester, find.text(AccountPushSwitch.title));
-      expect(find.text('حين يُقبل اقتراح أرسلته.'), findsOneWidget);
-
-      await tester.pumpWidget(wrap(const RemindersScreen(), backend: backend, notifier: FakeNotifier(), broadcasts: b));
-      await tester.pumpAndSettle();
-      expect(find.text(AccountPushSwitch.title), findsNothing);
     });
   });
 }

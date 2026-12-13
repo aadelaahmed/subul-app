@@ -85,8 +85,9 @@ class _ImportScreenState extends State<ImportScreen> {
         ..addEntries(ready.map((r) => MapEntry(r.line, null)));
     });
 
-    // The sheet's abwab first: the new ones are created, and with the publish switch on, every one of them is
-    // published (an existing one also takes the sheet's description when it gives a different one).
+    // The sheet's abwab first: the new ones are created, and with the publish switch on, the ones that have clips
+    // (in this paste, or already) are published; the others stay hidden so the home screen never lists an empty bab
+    // (N28). An existing one also takes the sheet's description when it gives a different one.
     final babErrors = <ImportBab, String>{};
     for (final bab in sheet.babs.where((b) => b.ok)) {
       _results[bab.line] = null;
@@ -97,12 +98,12 @@ class _ImportScreenState extends State<ImportScreen> {
       try {
         final existing = bab.existing;
         if (existing == null) {
-          bab.createdId =
-              (await scope.admin.createBab(slug: bab.slug, name: bab.name, description: bab.description, published: _publish))
-                  .id;
+          bab.createdId = (await scope.admin.createBab(
+                  slug: bab.slug, name: bab.name, description: bab.description, published: _publishes(sheet, bab)))
+              .id;
         } else {
           final description = bab.description ?? existing.description;
-          final publish = _publish || existing.published;
+          final publish = _publishes(sheet, bab) || existing.published;
           if (description != existing.description || publish != existing.published) {
             await scope.admin.updateBab(existing.id,
                 slug: existing.slug,
@@ -184,6 +185,13 @@ class _ImportScreenState extends State<ImportScreen> {
     }
     if (mounted) setState(() => _stage = _Stage.done);
   }
+
+  /// With the switch on, a bab of the sheet is published only when it has clips: ready rows of this paste go into
+  /// it, or it already has some.
+  bool _publishes(ImportSheet sheet, ImportBab bab) =>
+      _publish &&
+      ((bab.existing?.clipCount ?? 0) > 0 ||
+          sheet.rows.any((r) => r.ok && (identical(r.newBab, bab) || (r.babId != null && r.babId == bab.existing?.id))));
 
   void _startOver({bool keepText = false}) => setState(() {
         if (!keepText) _text.clear();
@@ -314,7 +322,11 @@ class _ImportScreenState extends State<ImportScreen> {
               ? header
               : switch (items[i - 1]) {
                   final ImportBab bab => _BabCard(
-                      bab: bab, result: _results[bab.line], started: _stage != _Stage.preview, publish: _publish),
+                      bab: bab,
+                      result: _results[bab.line],
+                      started: _stage != _Stage.preview,
+                      publish: _publishes(sheet, bab),
+                      waitsForClips: _publish && !_publishes(sheet, bab)),
                   final ImportRow row =>
                     _RowCard(row: row, result: _results[row.line], started: _stage != _Stage.preview),
                   _ => const SizedBox.shrink(),
@@ -365,12 +377,16 @@ String _readyText(int clips, int babs) =>
 
 /// A bab row of the sheet (N24): whether it is created or already there, and what the import does to it.
 class _BabCard extends StatelessWidget {
-  const _BabCard({required this.bab, required this.result, required this.started, required this.publish});
+  const _BabCard(
+      {required this.bab, required this.result, required this.started, required this.publish, this.waitsForClips = false});
 
   final ImportBab bab;
   final String? result;
   final bool started;
   final bool publish;
+
+  /// The switch is on but the bab has no clips yet: it stays hidden until it has some (N28).
+  final bool waitsForClips;
 
   @override
   Widget build(BuildContext context) {
@@ -379,6 +395,7 @@ class _BabCard extends StatelessWidget {
     final plan = [
       existing == null ? 'باب جديد (${bab.slug})' : 'باب موجود',
       if (publish && (existing == null || !existing.published)) 'يُنشر',
+      if (waitsForClips && (existing == null || !existing.published)) 'مخفي حتى تُضاف مقاطعه',
       if (existing != null && bab.description != null && bab.description != existing.description) 'يُحدَّث وصفه',
     ].join(' · ');
     final (IconData icon, Color color, String? note) = switch ((bab.ok, started, result)) {

@@ -85,31 +85,6 @@ void main() {
     expect(find.text('سجّل الدخول لتقترح مقاطع'), findsOneWidget);
   });
 
-  testWidgets('deleting the account asks first, then signs out', (tester) async {
-    final backend = FakeBackend()..on('DELETE /api/v1/me', null, status: 204);
-    final google = FakeGoogle();
-    await tester.pumpWidget(
-        wrap(const Scaffold(body: AccountScreen()), backend: backend, session: await signedInSession(), google: google));
-    await tester.pumpAndSettle();
-
-    await reveal(tester, find.text('حذف الحساب'));
-    await tester.tap(find.text('حذف الحساب'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('إلغاء'));
-    await tester.pumpAndSettle();
-    expect(backend.requests, isEmpty);
-
-    await tester.tap(find.text('حذف الحساب'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('احذف حسابي'));
-    await tester.pumpAndSettle();
-    expect(backend.requests.single.method, 'DELETE');
-    expect(backend.requests.single.url.path, '/api/v1/me');
-    expect(google.signOuts, 1);
-    expect(find.text('سجّل الدخول لتقترح مقاطع'), findsOneWidget);
-    expect(find.text('حُذف حسابك.'), findsOneWidget);
-  });
-
   group('clip screen "next"', () {
     final bab = Bab.fromJson(babJson(1, 'tawba', 'باب التوبة', clips: 2));
 

@@ -10,7 +10,7 @@ import 'package:subul/features/clip/clip_screen.dart';
 import 'package:subul/models/models.dart';
 import 'package:subul/notifications/reminder_config.dart';
 import 'package:subul/notifications/reminders.dart';
-import 'package:subul/notifications/reminders_screen.dart';
+import 'package:subul/notifications/reminder_card.dart';
 
 import 'helpers.dart';
 
@@ -238,19 +238,26 @@ void main() {
       expect(weekly().every((r) => r.body.contains('باب الصبر') && r.from == null), isTrue);
     });
 
-    test('the daily reminder off: nothing planned; on again: planned', () async {
+    test('the server switches the daily reminder off: nothing planned; on again: planned', () async {
       final r = make();
       await r.start();
-      await r.setDailyOn(false);
+      final off = randomJson();
+      (off['daily'] as Map)['enabled'] = false;
+      backend.on('GET /api/v1/reminders', off);
+      await r.refresh();
       expect(phone.of(ReminderPayload.daily), isEmpty);
-      await r.setDailyOn(true);
+      backend.on('GET /api/v1/reminders', randomJson());
+      await r.refresh();
       expect(planned(), hasLength(30));
     });
 
-    test('a new time moves every planned day', () async {
+    test('the server moves the time: every planned day moves (users no longer choose it, N26)', () async {
       final r = make();
       await r.start();
-      await r.setDailyTime(7, 30);
+      final early = randomJson();
+      (early['daily'] as Map)['time'] = '07:30';
+      backend.on('GET /api/v1/reminders', early);
+      await r.refresh();
       expect(planned().every((d) => d.at!.hour == 7 && d.at!.minute == 30), isTrue);
       expect(planned().first.at, DateTime(2026, 12, 13, 7, 30)); // 7:30 today has passed
     });

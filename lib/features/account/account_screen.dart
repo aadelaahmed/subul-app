@@ -3,12 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_scope.dart';
 import '../../app/appearance.dart';
 import '../../app/theme.dart';
-import '../../common/messages.dart';
 import '../../common/widgets.dart';
-import '../../core/api_exception.dart';
 import '../../core/config.dart';
 import '../../dev/backend_check_screen.dart';
-import '../../notifications/reminders_screen.dart';
 import '../admin/dashboard_screen.dart';
 import '../admin/pending_reviews.dart';
 import '../admin/review_screen.dart';
@@ -17,9 +14,6 @@ import 'sign_in_view.dart';
 /// "حسابي": sign-in when signed out; the user's name, admin tools and sign-out when signed in.
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
-
-  /// Shown when deleting answers 401: we can't tell "already deleted" from "session ended".
-  static const accountGoneMessage = 'انتهت جلستك أو حُذف حسابك بالفعل. سجّلنا خروجك من هذا الجهاز.';
 
   /// The confirm button of «تسجيل الخروج؟» (doc 41: Adel asked for a confirmation on his phone).
   static const signOutConfirm = 'خروج';
@@ -43,51 +37,11 @@ class AccountScreen extends StatelessWidget {
     await scope.google.signOut(); // so the next sign-in shows the account picker again
   }
 
-  Future<void> _deleteAccount(BuildContext context) async {
-    final scope = AppScope.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('حذف الحساب؟'),
-        content: const Text('يُحذف حسابك وكل اقتراحاتك نهائيًا، ولا يمكن التراجع. '
-            'المقاطع التي قُبلت من اقتراحاتك تبقى في التطبيق دون اسمك. '
-            'يمكنك التصفح بعدها بلا حساب.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: context.colors.danger, foregroundColor: Colors.white),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('احذف حسابي'),
-          ),
-        ],
-      ),
-    );
-    if (sure != true) return;
-    try {
-      await scope.api.deleteMe();
-      await scope.session.signOut();
-      await scope.google.signOut();
-      messenger.showSnackBar(const SnackBar(content: Text('حُذف حسابك.')));
-    } on ApiException catch (e) {
-      if (e.isUnauthorized) {
-        // The server no longer accepts this sign-in: the account was already deleted (e.g. a retry
-        // after a lost response) or the session ended. Either way, finish signing out cleanly.
-        await scope.session.signOut();
-        await scope.google.signOut();
-        messenger.showSnackBar(const SnackBar(content: Text(accountGoneMessage)));
-        return;
-      }
-      messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final scope = AppScope.of(context);
     final session = scope.session;
     final appearance = scope.appearance;
-    final colors = context.colors;
     return LitBody(
       child: ListenableBuilder(
         listenable: session,
@@ -105,13 +59,6 @@ class AccountScreen extends StatelessWidget {
               ),
               _ReviewRow(pending: scope.pendingReviews),
             ],
-            if (scope.reminders?.supported ?? false)
-              GroupRow(
-                icon: Icons.notifications_none,
-                title: 'التذكيرات',
-                subtitle: 'مقطع اليوم ودعوة الاقتراح: شغّلها أو غيّر وقتها',
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
-              ),
             if (appearance != null) AppearanceSection(appearance: appearance, card: false),
             if (AppConfig.devLogin)
               GroupRow(
@@ -133,15 +80,8 @@ class AccountScreen extends StatelessWidget {
               icon: const Icon(Icons.logout),
               label: const Text('تسجيل الخروج'),
             ),
-            const SizedBox(height: 4),
-            TextButton(
-              style: TextButton.styleFrom(
-                  foregroundColor: colors.error, // the text red: readable on both grounds
-                  minimumSize: const Size.fromHeight(48),
-                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, fontFamily: kUiFont)),
-              onPressed: () => _deleteAccount(context),
-              child: const Text('حذف الحساب'),
-            ),
+            // No «حذف الحساب» here since N27 (Adel's call): the account is deleted by email, as the delete-account web
+            // page says. Both stores require an in-app way before the first upload: see NEXT-TASKS N27.
           ]);
         },
       ),

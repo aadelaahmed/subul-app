@@ -2,8 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:subul/common/messages.dart';
 import 'package:subul/common/widgets.dart';
-import 'package:subul/core/api_exception.dart';
-import 'package:subul/features/account/account_screen.dart';
 import 'package:subul/features/admin/clip_editor_screen.dart';
 import 'package:subul/features/admin/review_screen.dart';
 import 'package:subul/features/clip/clip_screen.dart';
@@ -140,47 +138,7 @@ void main() {
     expect(find.text('رُوجع هذا الاقتراح بالفعل. حدّث القائمة.'), findsOneWidget);
   });
 
-  // ---------- Account deletion (Task 3 follow-up) ----------
-
-  group('deleting the account', () {
-    Future<void> deleteIt(WidgetTester tester) async {
-      await reveal(tester, find.text('حذف الحساب'));
-      await tester.tap(find.text('حذف الحساب'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('احذف حسابي'));
-      await tester.pumpAndSettle();
-    }
-
-    testWidgets('a 401 (already deleted, or the session ended) signs out cleanly', (tester) async {
-      final backend = FakeBackend()..fail('DELETE /api/v1/me', 401, detail: 'User no longer exists');
-      final google = FakeGoogle();
-      final session = await signedInSession();
-      await tester.pumpWidget(wrap(const Scaffold(body: AccountScreen()), backend: backend, session: session, google: google));
-      await tester.pumpAndSettle();
-
-      await deleteIt(tester);
-
-      expect(session.isSignedIn, isFalse);
-      expect(google.signOuts, 1);
-      expect(find.text(AccountScreen.accountGoneMessage), findsOneWidget);
-      expect(find.text(errorMessage(const ApiException(statusCode: 401, message: ''))), findsNothing);
-      expect(find.text('سجّل الدخول لتقترح مقاطع'), findsOneWidget);
-    });
-
-    testWidgets('any other failure keeps the user signed in and says why', (tester) async {
-      final backend = FakeBackend()..fail('DELETE /api/v1/me', 500);
-      final google = FakeGoogle();
-      final session = await signedInSession();
-      await tester.pumpWidget(wrap(const Scaffold(body: AccountScreen()), backend: backend, session: session, google: google));
-      await tester.pumpAndSettle();
-
-      await deleteIt(tester);
-
-      expect(session.isSignedIn, isTrue);
-      expect(google.signOuts, 0);
-      expect(find.text('حدث خطأ في الخادم (500). حاول بعد قليل.'), findsOneWidget);
-    });
-  });
+  // Account deletion has no button in the app since N27 (by email, as the web page says): its tests went with it.
 
   // ---------- Clip screen: only promise the start minute when the link goes there (Task 3) ----------
 

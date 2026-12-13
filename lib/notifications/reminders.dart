@@ -52,9 +52,9 @@ abstract final class ReminderPayload {
 ///   that names one bab ([ReminderSpec.babSlug]) gets the weekly reminder from that bab only;
 /// * **suggest**: on a couple of days a week, an invitation to suggest a clip that helped you.
 ///
-/// The server decides the wording, days and default time ([ReminderConfig]); the user may switch each
-/// one off or move it to another time. Both are on from the first start, which asks the phone for
-/// permission straight away. If the user refuses, the home card ([shouldAsk]) offers to turn them on.
+/// The server decides the wording, days and time ([ReminderConfig]) for everyone: there is no screen to switch them
+/// off or move them (N26). Both are on from the first start, which asks the phone for permission straight away. If
+/// the user refuses, the home card ([shouldAsk]) offers to ask again; only the phone's settings turn them off.
 class Reminders extends ChangeNotifier {
   Reminders({
     required SubulApi api,
@@ -80,10 +80,9 @@ class Reminders extends ChangeNotifier {
   static const _kAnswered = 'reminders.answered';
   static const _kAsked = 'reminders.asked';
   static const _kCardDismissed = 'reminders.card.dismissed';
-  static const _kDailyOn = 'reminders.daily.on';
-  static const _kDailyTime = 'reminders.daily.time';
-  static const _kSuggestOn = 'reminders.suggest.on';
-  static const _kSuggestTime = 'reminders.suggest.time';
+  // The choices of the old reminders screen (on/off and time per reminder), removed in N26: the reminders follow the
+  // server's settings for everyone. Cleared at start.
+  static const _kOldChoices = ['reminders.daily.on', 'reminders.daily.time', 'reminders.suggest.on', 'reminders.suggest.time'];
   static const _kConfig = 'reminders.config';
   static const _kDailyIndex = 'reminders.daily.index';
   static const _kDailyLastId = 'reminders.daily.lastId';
@@ -115,10 +114,6 @@ class Reminders extends ChangeNotifier {
   bool _asked = false;
   bool _cardDismissed = false;
   bool _askedAgain = false;
-  bool _dailyOn = true;
-  bool _suggestOn = true;
-  (int, int)? _dailyTime;
-  (int, int)? _suggestTime;
   bool? _permission;
   DateTime? _fetchedAt;
   bool _loaded = false;
@@ -140,24 +135,23 @@ class Reminders extends ChangeNotifier {
   /// Show the home card: a reminder is on but the phone refused notifications, and the user has not
   /// said "not now" (or "OK" to the explanation after a second refusal).
   bool get shouldAsk =>
-      _loaded && supported && _config.anyEnabled && (dailyOn || suggestOn) && _permission == false && !_cardDismissed;
+      _loaded && supported && _config.anyEnabled && _permission == false && !_cardDismissed;
 
   /// "Yes" on the card was refused again: the phone no longer shows its dialog (Android stops after two
   /// refusals), so the card explains where to switch notifications on instead.
   bool get askedAgain => _askedAgain;
 
-  bool get dailyOn => _dailyOn;
-  bool get suggestOn => _suggestOn;
 
   /// False once the phone said no to notifications, or they were switched off in its settings;
   /// null until we know.
   bool? get permission => _permission;
 
   /// A reminder is on but the phone will not show it: the screen explains how to fix that.
-  bool get blocked => _permission == false && (dailyOn || suggestOn);
+  bool get blocked => _permission == false && _config.anyEnabled;
 
-  (int, int) get dailyTime => _dailyTime ?? (_config.daily.hour, _config.daily.minute);
-  (int, int) get suggestTime => _suggestTime ?? (_config.suggest.hour, _config.suggest.minute);
+  /// The times the server sets for everyone (N26: users no longer change them).
+  (int, int) get dailyTime => (_config.daily.hour, _config.daily.minute);
+  (int, int) get suggestTime => (_config.suggest.hour, _config.suggest.minute);
 
   /// Loads the user's choices and the last known server settings, sets up notifications, notes a
   /// notification that started the app, then refreshes the settings from the server.
@@ -174,7 +168,7 @@ class Reminders extends ChangeNotifier {
       debugPrint('Notifications unavailable: $e');
       return;
     }
-    if (!_asked && (_dailyOn || _suggestOn)) {
+    if (!_asked && _config.anyEnabled) {
       // First start: reminders are on, so ask the phone now, once. A refusal shows the home card.
       _asked = true;
       await _store.write(_kAsked, 'true');
@@ -246,9 +240,9 @@ class Reminders extends ChangeNotifier {
         'longCount': b.longCount,
       };
 
-  /// The home card's answer. Yes asks the phone again and keeps both reminders on; if the phone still
-  /// refuses, the card says where to allow notifications ([askedAgain]). "Not now" switches both off:
-  /// the user can turn them on again from the bell.
+  /// The home card's answer. Yes asks the phone again; if the phone still refuses, the card says where to allow
+  /// notifications ([askedAgain]). "Not now" only hides the card: the reminders stay scheduled, and the phone shows
+  /// them once its notifications are allowed (N26: there is no switch to turn them off in the app).
   Future<void> answer(bool yes) async {
     if (yes) {
       _permission = await _ask();
@@ -257,8 +251,6 @@ class Reminders extends ChangeNotifier {
       _cardDismissed = true;
     }
     _answered = true;
-    _dailyOn = yes;
-    _suggestOn = yes;
     await _save();
     notifyListeners();
     await _reschedule();
@@ -270,14 +262,6 @@ class Reminders extends ChangeNotifier {
     await _save();
     notifyListeners();
   }
-
-  Future<void> setDailyOn(bool on) => _set(() => _dailyOn = on, askFirst: on);
-
-  Future<void> setSuggestOn(bool on) => _set(() => _suggestOn = on, askFirst: on);
-
-  Future<void> setDailyTime(int hour, int minute) => _set(() => _dailyTime = (hour, minute));
-
-  Future<void> setSuggestTime(int hour, int minute) => _set(() => _suggestTime = (hour, minute));
 
   /// The clip a daily reminder opens: the one after the clip opened last time, reading the bab page by
   /// page so every clip gets its turn however long the bab grows; after the last one, the first again.
@@ -334,7 +318,7 @@ class Reminders extends ChangeNotifier {
   /// The daily one carries the kind of clip for its day (and the bab it names) in the payload, and its
   /// own text.
   List<PlannedReminder> plan() {
-    final daily = _dailyOn && _config.daily.enabled;
+    final daily = _config.daily.enabled;
     final start = _firstDailyDay();
     final planned = daily && _config.randomBab
         ? [for (final d in _dailyPlan) if (!d.day.isBefore(start)) d].take(planDays).toList()
@@ -366,7 +350,7 @@ class Reminders extends ChangeNotifier {
             // After the planned days (the app not opened for a while), in general words.
             from: planned.isEmpty ? null : DateTime(start.year, start.month, start.day + planDays),
           ),
-      if (_suggestOn && _config.suggest.enabled)
+      if (_config.suggest.enabled)
         for (final day in _config.suggest.days)
           PlannedReminder(
             id: suggestIdBase + day,
@@ -395,7 +379,7 @@ class Reminders extends ChangeNotifier {
   /// the app opens. A new pick skips the abwab of the last [_spread] days (as many as the abwab allow)
   /// and the next planned day's. Only with a different bab each day, and once the abwab are known.
   Future<void> _updateDailyPlan() async {
-    if (!_dailyOn || !_config.daily.enabled || !_config.randomBab) return;
+    if (!_config.daily.enabled || !_config.randomBab) return;
     final start = _firstDailyDay();
     final past = [for (final d in _dailyPlan) if (d.day.isBefore(start)) d];
     final history = past.sublist(max(0, past.length - _spread));
@@ -434,21 +418,6 @@ class Reminders extends ChangeNotifier {
   }
 
   static String _dayKey(DateTime d) => '${d.year}-${d.month}-${d.day}';
-
-  Future<void> _set(void Function() change, {bool askFirst = false}) async {
-    if (askFirst && _permission != true) {
-      _permission = await _ask();
-      if (!_asked) {
-        _asked = true;
-        await _store.write(_kAsked, 'true');
-      }
-    }
-    _answered = true;
-    change();
-    await _save();
-    notifyListeners();
-    await _reschedule();
-  }
 
   Future<bool> _ask() async {
     try {
@@ -498,10 +467,9 @@ class Reminders extends ChangeNotifier {
     // A user who answered the old opt-in card was already asked by the phone.
     _asked = _answered || await _store.read(_kAsked) == 'true';
     _cardDismissed = await _store.read(_kCardDismissed) == 'true';
-    _dailyOn = await _store.read(_kDailyOn) != 'false';
-    _suggestOn = await _store.read(_kSuggestOn) != 'false';
-    _dailyTime = parseTime(await _store.read(_kDailyTime));
-    _suggestTime = parseTime(await _store.read(_kSuggestTime));
+    for (final key in _kOldChoices) {
+      await _store.delete(key);
+    }
     _fetchedAt = DateTime.tryParse(await _store.read(_kFetchedAt) ?? '');
     final cached = await _store.read(_kConfig);
     if (cached != null) {
@@ -531,14 +499,7 @@ class Reminders extends ChangeNotifier {
   Future<void> _save() async {
     await _store.write(_kAnswered, '$_answered');
     await _store.write(_kCardDismissed, '$_cardDismissed');
-    await _store.write(_kDailyOn, '$_dailyOn');
-    await _store.write(_kSuggestOn, '$_suggestOn');
-    await _writeTime(_kDailyTime, _dailyTime);
-    await _writeTime(_kSuggestTime, _suggestTime);
   }
-
-  Future<void> _writeTime(String key, (int, int)? time) =>
-      time == null ? _store.delete(key) : _store.write(key, formatTime(time.$1, time.$2));
 
   @override
   void dispose() {

@@ -6,7 +6,7 @@ import '../../app/theme.dart';
 import '../../common/format.dart';
 import '../../common/widgets.dart';
 import '../../models/models.dart';
-import '../../notifications/reminders_screen.dart';
+import '../../notifications/reminder_card.dart';
 import '../bab/bab_screen.dart';
 import 'announcement_card.dart';
 
@@ -104,18 +104,8 @@ class _Header extends StatelessWidget {
                 style: TextStyle(
                     fontFamily: kDisplayFont, fontSize: 26, fontWeight: FontWeight.w800, color: colors.ink, height: 1.3)),
           ),
-          if (appearance != null) ...[
-            AppearanceButton(appearance: appearance, style: squareIconButton(context)),
-            const SizedBox(width: 8),
-          ],
-          if (AppScope.of(context).reminders?.supported ?? false)
-            IconButton(
-              tooltip: 'التذكيرات',
-              style: squareIconButton(context),
-              onPressed: () =>
-                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
-              icon: const Icon(Icons.notifications_none),
-            ),
+          // No bell since N26: the reminders follow the server's settings and have no screen.
+          if (appearance != null) AppearanceButton(appearance: appearance, style: squareIconButton(context)),
         ]),
         const SizedBox(height: 14),
         const Text('نورٌ لكل حال',

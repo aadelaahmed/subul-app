@@ -170,6 +170,36 @@ void main() {
       expect(sent(b, 'POST', '/api/v1/admin/clips').every((c) => c['published'] == false), isTrue);
     });
 
+    testWidgets('N28: a bab with no clips yet stays hidden even with the switch on, so home never lists it empty',
+        (tester) async {
+      final b = FakeBackend()
+        ..on('GET /api/v1/admin/babs', [_babJson(1, 'tawba', 'التوبة', published: false)])
+        ..on('POST /api/v1/admin/babs', _babJson(7, 'riyad-001', 'الإخلاص وإحضار النية'), status: 201)
+        ..on('PUT /api/v1/admin/babs/1', _babJson(1, 'tawba', 'التوبة'));
+      useViewport(tester, viewports['large phone 412x915']!);
+      await tester.pumpWidget(wrap(const ImportScreen(), backend: b, session: await signedInSession(admin: true)));
+      await tester.enterText(find.byType(TextField), [
+        _header,
+        _row(bab: 'التوبة', description: 'للي وقع في ذنب'), // exists, hidden, no clips anywhere
+        _row(bab: 'التوبة'),
+        _row(bab: 'الإخلاص وإحضار النية', slug: 'riyad-001', description: 'من رياض الصالحين · كتاب المقدمات'),
+        _row(bab: 'الإخلاص وإحضار النية'),
+      ].join('\n'));
+      await tester.tap(find.text('معاينة'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('باب موجود · مخفي حتى تُضاف مقاطعه'), findsOneWidget);
+      await reveal(tester, find.textContaining('باب جديد (riyad-001) · مخفي حتى تُضاف مقاطعه'));
+      expect(find.textContaining('يُنشر'), findsNothing);
+      await tester.drag(find.byType(ListView), const Offset(0, 2000));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('استورد 2'));
+      await tester.pumpAndSettle();
+      expect(sent(b, 'POST', '/api/v1/admin/babs').single, containsPair('published', false));
+      // Only its description changes; it stays hidden until it has clips.
+      expect(sent(b, 'PUT', '/api/v1/admin/babs/1').single, containsPair('published', false));
+    });
+
     testWidgets('the new bab could not be created: its clips say so and are not sent; the others go in',
         (tester) async {
       final b = backend(createStatus: 409);
