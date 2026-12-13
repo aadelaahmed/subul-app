@@ -28,7 +28,6 @@ import 'package:subul/features/bab/bab_screen.dart';
 import 'package:subul/features/clip/clip_screen.dart';
 import 'package:subul/features/suggest/suggest_screen.dart';
 import 'package:subul/models/models.dart';
-import 'package:subul/notifications/reminders_screen.dart';
 
 import '../../test/helpers.dart';
 
@@ -278,16 +277,7 @@ final _shots = <_Shot>[
     await _tap(t, find.text('ليس الآن'));
     await _tap(t, find.text('حسابي'));
   }),
-  _Shot('10-reminders', () => const RemindersScreen(), reminders: true,
-      routes: {'GET /api/v1/reminders': remindersJson()}, then: (t) async {
-    await _tap(t, find.text('مقطع اليوم'));
-    await _tap(t, find.text('اقتراح مقطع'));
-  }),
-  _Shot('11-delete-account-dialog', () => const HomeShell(), session: _user,
-      routes: {'GET /api/v1/babs': _babsJson}, then: (t) async {
-    await _tap(t, find.text('حسابي'));
-    await _tap(t, find.text('حذف الحساب'));
-  }),
+  // 10 (the reminders screen) and 11 (the delete-account dialog) were removed in N26 and N27.
   // Admin
   _Shot('12-admin-account-with-badge', () => const HomeShell(), session: _admin, badges: true, routes: {
     'GET /api/v1/babs': _babsJson,

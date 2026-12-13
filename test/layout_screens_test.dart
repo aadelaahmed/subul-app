@@ -14,7 +14,6 @@ import 'package:subul/features/clip/clip_screen.dart';
 import 'package:subul/features/suggestions/my_suggestions_screen.dart';
 import 'package:subul/features/abwab/abwab_screen.dart';
 import 'package:subul/models/models.dart';
-import 'package:subul/notifications/reminders_screen.dart';
 
 import 'helpers.dart';
 
@@ -263,14 +262,7 @@ final _cases = <_Case>[
     build: () => const Scaffold(body: AccountScreen()),
     signedIn: true,
     admin: true,
-    actions: ['لوحة التحكم', 'مراجعة الاقتراحات', 'تسجيل الخروج', 'حذف الحساب'],
-  ),
-  _Case(
-    'delete-account dialog',
-    build: () => const Scaffold(body: AccountScreen()),
-    signedIn: true,
-    open: (tester) => _tapAction(tester, 'حذف الحساب'),
-    actions: ['احذف حسابي', 'إلغاء'],
+    actions: ['لوحة التحكم', 'مراجعة الاقتراحات', 'تسجيل الخروج'],
   ),
   _Case(
     'my suggestions',
@@ -293,14 +285,7 @@ final _cases = <_Case>[
       'GET /api/v1/reminders': remindersJson(),
       'GET /api/v1/babs': [babJson(1, 'tawba', _longBab, clips: 3, description: _longText)],
     },
-    actions: ['التذكيرات', 'نعم، ذكّرني', 'ليس الآن', _longBab],
-  ),
-  _Case(
-    'reminders screen (both on)',
-    build: () => const RemindersScreen(),
-    reminders: true,
-    routes: {'GET /api/v1/reminders': remindersJson()},
-    actions: ['مقطع اليوم', 'كل يوم · 8:00 م', 'اقتراح مقطع', 'الثلاثاء والجمعة · 9:00 م'],
+    actions: ['نعم، ذكّرني', 'ليس الآن', _longBab],
   ),
 
   // Admin

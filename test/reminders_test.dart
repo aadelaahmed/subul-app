@@ -13,7 +13,7 @@ import 'package:subul/features/suggest/suggest_screen.dart';
 import 'package:subul/models/models.dart';
 import 'package:subul/notifications/reminder_config.dart';
 import 'package:subul/notifications/reminders.dart';
-import 'package:subul/notifications/reminders_screen.dart';
+import 'package:subul/notifications/reminder_card.dart';
 
 import 'helpers.dart';
 
@@ -156,20 +156,20 @@ void main() {
       expect(phone.of(ReminderPayload.daily).first.body, 'مقطع اليوم من باب تزكية النفس في انتظارك');
     });
 
-    test('refused at first start: the card offers it; "not now" switches both off for good', () async {
+    test('refused at first start: the card offers it; "not now" hides it for good', () async {
       phone.allow = false;
       final r = make();
       await r.start();
       expect(r.permission, isFalse);
       expect(r.shouldAsk, isTrue);
       await r.answer(false);
-      expect(phone.scheduled, isEmpty);
+      // N26: "not now" only hides the card; the reminders stay scheduled for when the phone allows them.
+      expect(phone.of(ReminderPayload.daily), hasLength(7));
       expect(r.shouldAsk, isFalse);
 
       final again = make();
       await again.start();
       expect(again.shouldAsk, isFalse);
-      expect(again.dailyOn, isFalse);
       expect(phone.permissionRequests, 1);
     });
 
@@ -191,7 +191,7 @@ void main() {
       await r.answer(true);
       expect(r.askedAgain, isTrue);
       expect(r.shouldAsk, isTrue);
-      expect(r.dailyOn, isTrue); // still on: allowing notifications in the phone settings is enough
+      expect(phone.of(ReminderPayload.daily), hasLength(7)); // still on: allowing them in the phone settings is enough
       await r.dismissCard();
       expect(r.shouldAsk, isFalse);
 
@@ -200,32 +200,21 @@ void main() {
       expect(again.shouldAsk, isFalse);
     });
 
-    test('someone who said no to the old opt-in card keeps their choice and is not asked', () async {
+    test('N26: choices saved by the old reminders screen are cleared; the server settings apply', () async {
       await store.write('reminders.answered', 'true');
       await store.write('reminders.daily.on', 'false');
       await store.write('reminders.suggest.on', 'false');
+      await store.write('reminders.daily.time', '07:30');
       final r = make();
       await r.start();
-      expect(phone.permissionRequests, 0);
-      expect(phone.scheduled, isEmpty);
-      expect(r.shouldAsk, isFalse);
-    });
-
-    test('switching one off and moving the other keeps only what the user wants', () async {
-      final r = make();
-      await r.start();
-      await r.setSuggestOn(false);
-      await r.setDailyTime(7, 30);
-      expect(phone.of(ReminderPayload.suggest), isEmpty);
-      expect(phone.of(ReminderPayload.daily).every((d) => d.hour == 7 && d.minute == 30), isTrue);
-
-      // Remembered after a restart.
-      phone.scheduled.clear();
-      final again = make();
-      await again.start();
-      expect(again.dailyTime, (7, 30));
-      expect(again.suggestOn, isFalse);
+      expect(phone.permissionRequests, 0, reason: 'they answered the old card: not asked again');
       expect(phone.of(ReminderPayload.daily), hasLength(7));
+      expect(phone.of(ReminderPayload.suggest), hasLength(2));
+      expect(phone.of(ReminderPayload.daily).every((d) => d.hour == 20 && d.minute == 0), isTrue);
+      expect(r.dailyTime, (20, 0));
+      for (final key in ['reminders.daily.on', 'reminders.suggest.on', 'reminders.daily.time']) {
+        expect(await store.read(key), isNull, reason: key);
+      }
     });
 
     test('the server can change the wording and the days without an app update', () async {
@@ -335,10 +324,10 @@ void main() {
       expect(phone.permissionRequests, 1); // checked, never asked again
     });
 
-    test('with both reminders off, a blocked phone needs no banner', () async {
+    test('with both reminders off on the server, a blocked phone needs no banner', () async {
+      backend.on('GET /api/v1/reminders', remindersJson(daily: false, suggest: false));
       final r = make();
       await r.start();
-      await r.answer(false);
       phone.enabled = false;
       await r.checkPermission();
       expect(r.permission, isFalse);
@@ -420,14 +409,15 @@ void main() {
       expect(find.text('الإشعارات مقفلة لسُبُل'), findsNothing);
     });
 
-    testWidgets('"ليس الآن" hides the card and schedules nothing', (tester) async {
+    testWidgets('"ليس الآن" hides the card; the reminders stay scheduled for when the phone allows them', (tester) async {
       final phone = FakeNotifier(allow: false);
       await tester.pumpWidget(wrap(const AbwabScreen(), backend: home(), notifier: phone));
       await tester.pumpAndSettle();
+      expect(find.textContaining('زر الجرس'), findsNothing, reason: 'N26: there is no bell to point to');
       await tester.tap(find.text('ليس الآن'));
       await tester.pumpAndSettle();
       expect(find.text('نذكّرك بمقطع كل يوم؟'), findsNothing);
-      expect(phone.scheduled, isEmpty);
+      expect(phone.of(ReminderPayload.daily), hasLength(7));
     });
 
     testWidgets('no card and no bell where reminders do not exist', (tester) async {
@@ -437,58 +427,25 @@ void main() {
       expect(find.byTooltip('التذكيرات'), findsNothing);
     });
 
-    testWidgets('the bell opens the reminders screen, where each one can be switched', (tester) async {
-      final phone = FakeNotifier();
-      await tester.pumpWidget(wrap(const AbwabScreen(), backend: home(), notifier: phone));
+    testWidgets('N26: no bell on the home screen, even where reminders work', (tester) async {
+      await tester.pumpWidget(wrap(const AbwabScreen(), backend: home(), notifier: FakeNotifier()));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('التذكيرات'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(RemindersScreen), findsOneWidget);
-      expect(find.text('مقطع اليوم'), findsOneWidget);
-      expect(find.text('اقتراح مقطع'), findsOneWidget);
-      expect(find.text('كل يوم · 8:00 م'), findsOneWidget); // on from the first start
-      expect(find.text('مقطع متوسط يوم الثلاثاء، ومقطع طويل يوم الجمعة، ومقطع قصير في باقي الأيام.'), findsOneWidget);
-
-      await tester.tap(find.widgetWithText(SwitchListTile, 'مقطع اليوم'));
-      await tester.pumpAndSettle();
-      expect(find.text('كل يوم · 8:00 م'), findsNothing);
-      expect(phone.of(ReminderPayload.daily), isEmpty);
-      expect(phone.of(ReminderPayload.suggest), hasLength(2));
+      expect(find.byTooltip('التذكيرات'), findsNothing);
+      expect(find.byIcon(Icons.notifications_none), findsNothing);
     });
 
-    testWidgets('a blocked phone is explained on the reminders screen', (tester) async {
-      final phone = FakeNotifier(allow: false);
-      await tester.pumpWidget(wrap(const RemindersScreen(), backend: home(), notifier: phone));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('الإشعارات مقفلة لسُبُل'), findsOneWidget);
-    });
-
-    testWidgets('notifications switched off while away: the open reminders screen says so on return',
+    testWidgets('notifications switched off in the phone while away: the home card asks again on return',
         (tester) async {
       final phone = FakeNotifier();
       await tester.pumpWidget(wrap(const HomeShell(), backend: home(), notifier: phone));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('التذكيرات'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('الإشعارات مقفلة لسُبُل'), findsNothing);
+      expect(find.text('نذكّرك بمقطع كل يوم؟'), findsNothing);
 
       phone.enabled = false; // the user went to the phone's settings and came back
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(find.textContaining('الإشعارات مقفلة لسُبُل'), findsOneWidget);
-    });
-
-    testWidgets('the reminders screen checks the phone when it opens', (tester) async {
-      final phone = FakeNotifier();
-      await tester.pumpWidget(wrap(const AbwabScreen(), backend: home(), notifier: phone));
-      await tester.pumpAndSettle();
-      phone.enabled = false;
-
-      await tester.tap(find.byTooltip('التذكيرات'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('الإشعارات مقفلة لسُبُل'), findsOneWidget);
+      expect(find.text('نذكّرك بمقطع كل يوم؟'), findsOneWidget);
     });
 
     testWidgets('a daily reminder in a long bab: "next" goes on into the following page', (tester) async {
@@ -617,13 +574,15 @@ void main() {
       expect(backend.count('GET /api/v1/admin/submissions/count'), 0);
     });
 
-    testWidgets('the account screen lists the reminders for signed-in users', (tester) async {
+    testWidgets('N26, N27: the account screen has no reminders entry and no delete button', (tester) async {
       final backend = FakeBackend()..on('GET /api/v1/reminders', remindersJson());
       await tester.pumpWidget(wrap(const Scaffold(body: AccountScreen()),
           backend: backend, session: await signedInSession(), notifier: FakeNotifier()));
       await tester.pumpAndSettle();
-      expect(find.text('التذكيرات'), findsOneWidget);
       expect(AppScope.of(tester.element(find.byType(AccountScreen))).reminders, isNotNull);
+      expect(find.text('التذكيرات'), findsNothing);
+      expect(find.text('حذف الحساب'), findsNothing);
+      expect(find.text('تسجيل الخروج'), findsOneWidget);
     });
   });
 }

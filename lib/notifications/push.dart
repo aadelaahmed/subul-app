@@ -189,11 +189,11 @@ class FirebasePush implements PushChannel {
 }
 
 /// Push on this phone, both kinds:
-/// * the admin's broadcasts (NEXT-TASKS N18): on by default; «تنبيهات مهمة من سُبُل» in التذكيرات turns them off (the phone
-///   leaves the topic). When push can't start, the home screen still shows the newest one.
-/// * personal notifications (N19): «تنبيهات حسابي», on by default for a signed-in user: the phone's token is registered
-///   with the account (a suggestion accepted; for admins, each new suggestion), and removed when the switch goes off or
-///   before signing out.
+/// * the admin's broadcasts (NEXT-TASKS N18): every phone joins the topic. When push can't start, the home screen
+///   still shows the newest one.
+/// * personal notifications (N19), for a signed-in user: the phone's token is registered with the account (a
+///   suggestion accepted; for admins, each new suggestion), and removed before signing out.
+/// There are no switches for either since N26: only the phone's own notification settings turn them off.
 class Broadcasts extends ChangeNotifier {
   Broadcasts({
     required PushChannel push,
@@ -219,15 +219,14 @@ class Broadcasts extends ChangeNotifier {
   final Future<void> Function(String token)? _unregister;
   final bool Function()? _signedIn;
 
-  static const _kOff = 'broadcasts.off';
-  static const _kAccountOff = 'account-push.off';
+  // The switches of the old reminders screen (N18, N19), removed in N26: every phone gets broadcasts and, signed in,
+  // its account's notifications. Their saved choices are cleared at start.
+  static const _kOldSwitches = ['broadcasts.off', 'account-push.off'];
 
   /// Ids of the notifications shown while the app was open: far from the reminders' (1-14).
   static const _foregroundIds = 9000;
   int _shown = 0;
 
-  bool _on = true;
-  bool _accountOn = true;
   bool _ready = false;
   bool _started = false;
 
@@ -236,13 +235,7 @@ class Broadcasts extends ChangeNotifier {
 
   bool get supported => _push.supported;
 
-  /// The user wants broadcasts (the default).
-  bool get on => _on;
-
-  /// The user wants their personal notifications (the default, N19).
-  bool get accountOn => _accountOn;
-
-  /// Firebase started and the phone joined (or left) the topic as [on] says.
+  /// Firebase started and the phone joined the broadcasts' topic.
   bool get ready => _ready;
 
   /// This phone's token is registered with the signed-in account.
@@ -250,9 +243,9 @@ class Broadcasts extends ChangeNotifier {
 
   Future<void> start() async {
     if (!_push.supported) return;
-    _on = await _store.read(_kOff) != 'true';
-    _accountOn = await _store.read(_kAccountOff) != 'true';
-    notifyListeners();
+    for (final key in _kOldSwitches) {
+      await _store.delete(key);
+    }
     try {
       await _push.init(
         onTap: _onTap,
@@ -266,7 +259,7 @@ class Broadcasts extends ChangeNotifier {
         onToken: (_) => syncAccount(),
       );
       _started = true;
-      await (_on ? _push.subscribe(PushConfig.topic) : _push.unsubscribe(PushConfig.topic));
+      await _push.subscribe(PushConfig.topic);
       _ready = true;
     } catch (_) {
       _ready = false; // no Google services on this phone, offline at first launch, …: the home screen still shows it
@@ -275,10 +268,10 @@ class Broadcasts extends ChangeNotifier {
     await syncAccount();
   }
 
-  /// Registers this phone with the signed-in account when the user wants personal notifications (after signing in,
-  /// at start, when Firebase renews the token). Never throws: personal notifications are a bonus.
+  /// Registers this phone with the signed-in account (after signing in, at start, when Firebase renews the token).
+  /// Never throws: personal notifications are a bonus.
   Future<void> syncAccount() async {
-    if (!_started || _register == null || !(_signedIn?.call() ?? false) || !_accountOn) return;
+    if (!_started || _register == null || !(_signedIn?.call() ?? false)) return;
     try {
       final token = await _push.token();
       if (token == null) return;
@@ -302,41 +295,10 @@ class Broadcasts extends ChangeNotifier {
     }
   }
 
-  Future<void> setAccountOn(bool on) async {
-    _accountOn = on;
-    notifyListeners();
-    if (on) {
-      await _store.delete(_kAccountOff);
-      await syncAccount();
-    } else {
-      await _store.write(_kAccountOff, 'true');
-      await beforeSignOut();
-      notifyListeners();
-    }
-  }
-
   static const _kHidden = 'broadcasts.hidden';
 
   /// The home screen's announcement the user hid («إخفاء»); the next broadcast shows again.
   Future<int?> hiddenId() async => int.tryParse(await _store.read(_kHidden) ?? '');
 
   Future<void> hide(int id) => _store.write(_kHidden, '$id');
-
-  Future<void> setOn(bool on) async {
-    _on = on;
-    notifyListeners();
-    if (on) {
-      await _store.delete(_kOff);
-    } else {
-      await _store.write(_kOff, 'true');
-    }
-    if (!_push.supported) return;
-    try {
-      await (on ? _push.subscribe(PushConfig.topic) : _push.unsubscribe(PushConfig.topic));
-      _ready = true;
-    } catch (_) {
-      _ready = false;
-    }
-    notifyListeners();
-  }
 }

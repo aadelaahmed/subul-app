@@ -9,7 +9,6 @@ import 'package:subul/features/abwab/announcement_card.dart';
 import 'package:subul/features/admin/broadcast_screen.dart';
 import 'package:subul/features/clip/clip_screen.dart';
 import 'package:subul/notifications/push.dart';
-import 'package:subul/notifications/reminders_screen.dart';
 
 import 'helpers.dart';
 
@@ -53,21 +52,15 @@ class FakePush implements PushChannel {
 
 void main() {
   group('on the phone', () {
-    test('joins the topic (all-dev in debug and test builds), and leaves it when switched off, kept', () async {
+    test('joins the topic (all-dev in debug and test builds), even if the old screen had switched it off', () async {
       final push = FakePush();
       final store = MemoryTokenStore();
+      await store.write('broadcasts.off', 'true'); // the switch removed in N26
       final b = Broadcasts(push: push, notifier: FakeNotifier(), store: store, onTap: (_) {});
       await b.start();
       expect(push.calls, ['init', 'subscribe all-dev']);
-      expect(b.on, isTrue);
       expect(b.ready, isTrue);
-
-      await b.setOn(false);
-      expect(push.calls.last, 'unsubscribe all-dev');
-      final again = Broadcasts(push: push, notifier: FakeNotifier(), store: store, onTap: (_) {});
-      await again.start();
-      expect(again.on, isFalse);
-      expect(push.calls.last, 'unsubscribe all-dev', reason: 'the choice is kept');
+      expect(await store.read('broadcasts.off'), isNull);
     });
 
     test('a broadcast while the app is open is shown on the «تنبيهات مهمة» channel; a tap goes to onTap', () async {
@@ -113,21 +106,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ClipScreen), findsOneWidget);
       expect(find.textContaining(broadcastClipCrumb), findsOneWidget);
-    });
-
-    testWidgets('the switch in التذكيرات turns them off', (tester) async {
-      final push = FakePush();
-      final b = Broadcasts(push: push, notifier: FakeNotifier(), store: MemoryTokenStore(), onTap: (_) {});
-      await b.start();
-      final backend = FakeBackend()..on('GET /api/v1/reminders', remindersJson());
-      await tester.pumpWidget(
-          wrap(const RemindersScreen(), backend: backend, notifier: FakeNotifier(), broadcasts: b));
-      await tester.pumpAndSettle();
-      await reveal(tester, find.text(BroadcastsSwitch.title));
-      await tester.tap(find.text(BroadcastsSwitch.title));
-      await tester.pumpAndSettle();
-      expect(b.on, isFalse);
-      expect(push.calls.last, 'unsubscribe all-dev');
     });
   });
 
